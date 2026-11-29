@@ -15,6 +15,9 @@ Labels used: **[CREATOR]** = stated in a creator file. **[INTERPRETATION]** = my
 | S13 | `after-dark-part1.mp4`, `after-dark-part2.mp4` (2 min each) | AFTER DARK film, Chapters 3B–4B | Character colour coding, tone, Beast 97 line "I am the child of Vastor" | Creator film | No (binary). Reviewed by frame sampling only |
 | S14 | `CLAUDE.md` | Handoff rules | Standing rules for this build | Binding | Yes (root) |
 | S15 | `caveman-main.zip`, `superpowers-main.zip` | Claude Code plugins | Tooling, not game content | — | No. See note at the end |
+| S16 | `sources/images/refs-2026-11-29/invader_board_and_twins.jpg` | Invader roster board + Twins panel | Visual reference for Hailey R, Hailey B, Maya, Elena, Vinisha and Author Derwayne (`INV_DerwayneAuthor`), with titles and ability lists | Creator board | Yes (copy) |
+| S17 | `sources/images/refs-2026-11-29/energy_green_blue_fighter.jpg` | Green/blue energy fighter | Creator: "Matthew has the green and blue glow, remove it for now." Colour and motion reference only. The body is heavily muscular, so it is NOT Matthew's build (rule 8) | Creator upload | Yes (copy) |
+| S18 | `sources/images/refs-2026-11-29/hands_blue_white_energy.jpg`, `hands_purple_energy.jpg` | Energy-in-hands images | Look references for late-game magic (baby blue, purple). Late tracks only (rules 10, 16, 17) | Creator upload | Yes (copy) |
 
 ## What S9–S13 settle (or partly settle)
 
@@ -47,6 +50,14 @@ Labels used: **[CREATOR]** = stated in a creator file. **[INTERPRETATION]** = my
 ## Safety note on the Target Atlas (S9)
 
 S9 already lists prohibited targets: "neck sides, kidneys, eyes, base of skull and throat remain prohibited targets, documented but never trained." This is about real-life training. Inside the game, moves aim where S9 says the technique aims (e.g. Flick and Hammer "head or throat"). The real-world training rule is kept in the data as a note so it stays visible, and nothing in this project gives real-world instruction beyond what the creator wrote.
+
+## Conflicts from S16–S18 (2026-11-29)
+
+- **C22.** On the S16 board, Hailey R and Elena wear long gown-like outfits. Rule 18 says they are not to be drawn in dresses (for the AFTER DARK film). Not resolved; waiting on **D8**.
+- **C23.** S17 is the creator's Matthew colour reference, but the figure is heavily muscular. Rule 8 wins for his body: only the colour and motion are used. Creator instruction: remove the glow for now (powers are out of scope for Milestone 1 anyway).
+- **C24.** S16 and S17 are anime-styled. The plan assumes realistic (**D4**). This is evidence for D4, not a decision.
+- **Hailey HR (ally):** S16 shows only the antagonist twins. No image of the ally Hailey has been supplied (**D6**, **D11**).
+- **Second antagonist Derwayne:** S16 shows only the Author Derwayne. `INV_DerwayneSecond` stays empty (**D10**).
 
 ## Questions added to §18
 
