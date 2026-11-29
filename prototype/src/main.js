@@ -558,7 +558,7 @@ g.advance = (seconds) => { const n = Math.round(seconds / FIXED); for (let i = 0
 g.input = inp; g.keys = keys; g.use = use; g.findFocus = () => findFocus(); g.throwBottle = throwBottle; g.pullSwitch = pullSwitch; g.probe = probe;
 
 $('loading').textContent = 'Loading body rig…';
-new GLTFLoader().load('assets/Xbot.glb', (gltf) => {
+new GLTFLoader().load('assets/Xbot.gltf.json', (gltf) => {
   g.player.attachModel(gltf, SkeletonUtils.clone);
   g.stalker.attachModel(gltf, SkeletonUtils.clone);
   let has = false; try { has = !!readSave(); } catch { /* fine */ }

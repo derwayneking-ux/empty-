@@ -28800,7 +28800,7 @@ fps ${fpsShown}`;
   g.pullSwitch = pullSwitch;
   g.probe = probe;
   $("loading").textContent = "Loading body rig\u2026";
-  new GLTFLoader().load("assets/Xbot.glb", (gltf) => {
+  new GLTFLoader().load("assets/Xbot.gltf.json", (gltf) => {
     g.player.attachModel(gltf, clone);
     g.stalker.attachModel(gltf, clone);
     let has = false;
