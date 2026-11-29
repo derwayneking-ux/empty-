@@ -1,0 +1,5 @@
+id,name,kind,source,licence,used_by,status,notes
+TP_MIXAMO_XBOT,Mixamo X Bot (via three.js r160 examples),character rig + animations,https://github.com/mrdoob/three.js/tree/r160/examples/models/gltf,Mixamo terms (Adobe; free use in projects; no redistribution as standalone asset),prototype/web,TEMPORARY,Stand-in body and stand-in creature in the browser prototype only
+TP_THREEJS,three.js r160,runtime library,https://github.com/mrdoob/three.js,MIT,prototype/web/game.js,IN_USE,Bundled by esbuild
+TP_BLENDER4UE,Blender for Unreal Engine add-on,DCC export pipeline,creator upload (sources/tools/Blender-For-UnrealEngine-Addons-release.zip),GPL-3.0,Blender on creator PC,PLANNED,Tool only; its code is not shipped in the game
+TP_UNREALCV,UnrealCV 1.1.2 (UE 5.2 build),UE plugin + Python client,creator upload (sources/tools/unrealcv-5.2.zip),MIT (OpticalFlowMaterial has its own licence file),optional test harness,PLANNED,Beta; built for UE 5.2; UE 5.8 compile not verified; nothing critical may depend on it (T2)
