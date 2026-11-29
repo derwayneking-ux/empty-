@@ -153,9 +153,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') pause();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
+addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas || (g.state === 'play' && (e.buttons & 1))) { mouseDX += e.movementX; mouseDY += e.movementY; } });
 canvas.addEventListener('click', () => { if (g.state === 'play' && !isTouch) canvas.requestPointerLock?.()?.catch?.(() => {}); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.state === 'play' && !isTouch && !TEST) pause(); });
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { hadLock = true; return; } if (hadLock && g.state === 'play' && !isTouch && !TEST) pause(); });
 
 // touch: left stick, right-side look, buttons
 const touch = { stick: null, look: null, sx: 0, sz: 0, runHeld: false };
@@ -558,13 +559,34 @@ g.advance = (seconds) => { const n = Math.round(seconds / FIXED); for (let i = 0
 g.input = inp; g.keys = keys; g.use = use; g.findFocus = () => findFocus(); g.throwBottle = throwBottle; g.pullSwitch = pullSwitch; g.probe = probe;
 
 $('loading').textContent = 'Loading body rig…';
-new GLTFLoader().load('assets/Xbot.gltf.json', (gltf) => {
-  g.player.attachModel(gltf, SkeletonUtils.clone);
-  g.stalker.attachModel(gltf, SkeletonUtils.clone);
+function onRig(gltf) {
+  if (gltf) { g.player.attachModel(gltf, SkeletonUtils.clone); g.stalker.attachModel(gltf, SkeletonUtils.clone); }
   let has = false; try { has = !!readSave(); } catch { /* fine */ }
   $('continuebtn').hidden = !has;
-  $('loading').hidden = true; $('startbtn').disabled = false;
+  $('loading').hidden = !!gltf; $('startbtn').disabled = false;
   g.state = 'title'; g.ready = true;
   setObjective('find_power');
   requestAnimationFrame((t) => { last = t; frame(t); });
-}, undefined, (err) => { $('loading').textContent = 'Could not load the character rig: ' + (err?.message || err); g.loadError = String(err?.message || err); });
+}
+// The rig ships as glTF JSON with the binary buffer as base64. We decode it here and rebuild a GLB in memory,
+// so no data: or blob: URL is fetched (the hosted page's security policy can block those).
+(async () => {
+  try {
+    const res = await fetch('assets/Xbot.gltf.json'); if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    const b64 = j.buffers[0].uri.split(',')[1]; const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    delete j.buffers[0].uri;
+    let js = new TextEncoder().encode(JSON.stringify(j)); const jp = (4 - js.length % 4) % 4;
+    const jsonChunk = new Uint8Array(js.length + jp).fill(0x20); jsonChunk.set(js);
+    const bp = (4 - bin.length % 4) % 4, binLen = bin.length + bp;
+    const total = 12 + 8 + jsonChunk.length + 8 + binLen, out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jsonChunk.length, true); dv.setUint32(16, 0x4E4F534A, true); u8.set(jsonChunk, 20);
+    const o = 20 + jsonChunk.length; dv.setUint32(o, binLen, true); dv.setUint32(o + 4, 0x004E4942, true); u8.set(bin, o + 8);
+    new GLTFLoader().parse(out, '', onRig, (err) => { throw err; });
+  } catch (err) {
+    g.loadError = String(err?.message || err);
+    $('loading').textContent = 'Character rig failed to load (' + g.loadError + '). You can still play; bodies are invisible.';
+    onRig(null);
+  }
+})();

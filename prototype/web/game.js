@@ -28036,7 +28036,7 @@
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("mousemove", (e) => {
-    if (document.pointerLockElement === canvas) {
+    if (document.pointerLockElement === canvas || g.state === "play" && e.buttons & 1) {
       mouseDX += e.movementX;
       mouseDY += e.movementY;
     }
@@ -28045,8 +28045,13 @@
     if (g.state === "play" && !isTouch) canvas.requestPointerLock?.()?.catch?.(() => {
     });
   });
+  var hadLock = false;
   document.addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement && g.state === "play" && !isTouch && !TEST) pause();
+    if (document.pointerLockElement) {
+      hadLock = true;
+      return;
+    }
+    if (hadLock && g.state === "play" && !isTouch && !TEST) pause();
   });
   var touch = { stick: null, look: null, sx: 0, sz: 0, runHeld: false };
   if (isTouch) {
@@ -28800,16 +28805,18 @@ fps ${fpsShown}`;
   g.pullSwitch = pullSwitch;
   g.probe = probe;
   $("loading").textContent = "Loading body rig\u2026";
-  new GLTFLoader().load("assets/Xbot.gltf.json", (gltf) => {
-    g.player.attachModel(gltf, clone);
-    g.stalker.attachModel(gltf, clone);
+  function onRig(gltf) {
+    if (gltf) {
+      g.player.attachModel(gltf, clone);
+      g.stalker.attachModel(gltf, clone);
+    }
     let has = false;
     try {
       has = !!readSave();
     } catch {
     }
     $("continuebtn").hidden = !has;
-    $("loading").hidden = true;
+    $("loading").hidden = !!gltf;
     $("startbtn").disabled = false;
     g.state = "title";
     g.ready = true;
@@ -28818,10 +28825,40 @@ fps ${fpsShown}`;
       last = t;
       frame(t);
     });
-  }, void 0, (err) => {
-    $("loading").textContent = "Could not load the character rig: " + (err?.message || err);
-    g.loadError = String(err?.message || err);
-  });
+  }
+  (async () => {
+    try {
+      const res = await fetch("assets/Xbot.gltf.json");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json();
+      const b64 = j.buffers[0].uri.split(",")[1];
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      delete j.buffers[0].uri;
+      let js = new TextEncoder().encode(JSON.stringify(j));
+      const jp = (4 - js.length % 4) % 4;
+      const jsonChunk = new Uint8Array(js.length + jp).fill(32);
+      jsonChunk.set(js);
+      const bp = (4 - bin.length % 4) % 4, binLen = bin.length + bp;
+      const total = 12 + 8 + jsonChunk.length + 8 + binLen, out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+      dv.setUint32(0, 1179937895, true);
+      dv.setUint32(4, 2, true);
+      dv.setUint32(8, total, true);
+      dv.setUint32(12, jsonChunk.length, true);
+      dv.setUint32(16, 1313821514, true);
+      u8.set(jsonChunk, 20);
+      const o = 20 + jsonChunk.length;
+      dv.setUint32(o, binLen, true);
+      dv.setUint32(o + 4, 5130562, true);
+      u8.set(bin, o + 8);
+      new GLTFLoader().parse(out, "", onRig, (err) => {
+        throw err;
+      });
+    } catch (err) {
+      g.loadError = String(err?.message || err);
+      $("loading").textContent = "Character rig failed to load (" + g.loadError + "). You can still play; bodies are invisible.";
+      onRig(null);
+    }
+  })();
 })();
 /*! Bundled license information:
 
