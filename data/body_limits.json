@@ -1,0 +1,6 @@
+{
+  "_doc": "Rule 8 leanness range for Matthew. muscularity_index: 0 = very slight, 0.5 = ordinary/athletic, 1 = bodybuilder. The 0.55 ceiling is a DESIGN INTERPRETATION of rule 8, not a creator number. Conflict C11 / question D16 still open.",
+  "limits": {
+    "ALLY_Matthew": {"metric": "muscularity_index", "min": 0.0, "max": 0.55, "tag": "TECH_REQUIREMENT", "source": "CLAUDE.md rule 8 (interpretation)"}
+  }
+}

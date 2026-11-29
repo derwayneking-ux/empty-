@@ -1,0 +1,5 @@
+{
+  "_doc": "Hidden mystery data (check 8). Only the story system may read it. The ledger entries themselves are kept out of this repo until the creator approves any.",
+  "allowed_readers": ["story"],
+  "declared_readers": ["story"]
+}

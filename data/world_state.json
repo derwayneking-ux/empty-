@@ -1,0 +1,8 @@
+{
+  "_doc": "World-state variables. Every variable needs at least one writer and one reader (check 6). Milestone 1 set only.",
+  "variables": [
+    {"id": "door.intake_01.open", "type": "bool", "writers": ["interaction"], "readers": ["save_load", "door_actor", "perception"]},
+    {"id": "objective.current", "type": "name", "writers": ["missions"], "readers": ["save_load", "ui_hud"]},
+    {"id": "enemy.stalker_01.pursuit_phase", "type": "name", "writers": ["enemy_brain"], "readers": ["save_load", "debug_view", "audio_music_layers"]}
+  ]
+}

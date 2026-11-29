@@ -1,0 +1,4 @@
+owner_id,stage,height_cm,height_source,story_gate,rig_scale,capsule_half_height_cm,capsule_radius_cm,camera_fp_offset_cm,anim_set,rig_test,anim_test,camera_test,collision_test,in_use
+PC_Derwayne,1,160,S9 roster 5'3",GATE_HEIGHT_STAGE_1,,,,,,false,false,false,false,false
+ALLY_Hailey,1,160,S9 roster 5'3",GATE_HEIGHT_STAGE_1,,,,,,false,false,false,false,false
+ALLY_Matthew,1,183,S9 roster 6',GATE_HEIGHT_STAGE_1,,,,,,false,false,false,false,false

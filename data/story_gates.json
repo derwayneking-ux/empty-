@@ -1,0 +1,9 @@
+{
+  "_doc": "Story gates. Acts are proposals (P2) until approved, so 'act' stays null. 'late' is set from the creator's rules.",
+  "gates": [
+    {"id": "GATE_START", "late": false, "act": null, "source": "TECH_REQUIREMENT"},
+    {"id": "GATE_COLOUR_MAGIC", "late": true, "act": null, "source": "S3: powers earned gradually, late-game"},
+    {"id": "GATE_TELEKINESIS_LATE", "late": true, "act": null, "source": "S1 rule 10 / §13: late ability"},
+    {"id": "GATE_HEIGHT_STAGE_1", "late": false, "act": null, "source": "TECH_REQUIREMENT (starting stage)"}
+  ]
+}

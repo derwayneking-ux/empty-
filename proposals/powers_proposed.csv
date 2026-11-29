@@ -1,0 +1,8 @@
+proposal_id,owner_id,track,stage,text,source_ref
+PP_DER_THEME,PC_Derwayne,COLOUR_MAGIC,,Theme: distortion / force / boundaries / resistance,S4 (P6)
+PP_HAI_THEME,ALLY_Hailey,COLOUR_MAGIC,,Theme: protection / preservation / perception / restoration,S4 (P6)
+PP_MAT_THEME,ALLY_Matthew,COLOUR_MAGIC,,Theme: adaptation / momentum / reaction / disruption,S4 (P6)
+PP_DER_NAMES,PC_Derwayne,COLOUR_MAGIC,,Violet Pulse; Distortion; Fracture; Violet Guard; Resonance; Rift Step; Null Interference,S4 (marked 'proposed')
+PP_HAI_NAMES,ALLY_Hailey,COLOUR_MAGIC,,Blue Veil; Pulse of Clarity; Stabilization; Safe Arc; Blue Resonance; Lightless Recovery; Containment,S4 (marked 'proposed')
+PP_MAT_NAMES,ALLY_Matthew,COLOUR_MAGIC,,Emerald Surge; Blue Shift; Momentum Break; Rebound; Emerald Trace; Vector Pulse; Adaptive Surge,S4 (marked 'proposed')
+PP_STAGES,ALL_TRIO,COLOUR_MAGIC,1-5,Five-stage tables per friend as written in project-definition §7,S4 (P6)

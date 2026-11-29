@@ -1,0 +1,20 @@
+move_id,creator_name,pillars,tag,source_ref,status_note
+MV_FLICK_AND_HAMMER,The Flick and Hammer,P01,CREATOR_INCOMPLETE,S9 Named Technique · Punches Pillar,Open question in source: hammer with lead two knuckles or leopard-fist middle knuckle. Two demo videos referenced (not received).
+MV_SPIN_EM_DOWN,Spin 'Em Down (working name),P07;P05,CREATOR_DEFINED,S9 Named Technique · Elbows + Grappling,Details 'locked in' per source: same-side shoulder throw; finish slam or knee + punches. Name is a working name.
+MV_ATTACK_OFFENSE_1,Attack Offense 1 — The Full Chain,P01;P07;P05,CREATOR_INCOMPLETE,S9 Combo Chain · Links Techniques 1 + 2,Wrestling-style entry 'details TBD' in source.
+MV_EAR_SLAP_ENTRY,The Ear-Slap Entry (working name),P01;P05,CREATOR_INCOMPLETE,S9 KO Attack · Attack Tier,Source: 'Test in decision sparring before promoting to keeper.'
+MV_TRIP_WIRE,Trip Wire,P02,CREATOR_INCOMPLETE,S9 Candidate Technique · Legs / Low Line,Source marks it 'Awaiting Test'. Real-world note in source: train with control gear only.
+MV_SNAP_PULL_FINISH,"Snap, Pull, Finish (working name)",P01;P05,CREATOR_INCOMPLETE,S9 Candidate Technique · Chain,Source marks it 'Awaiting Test'; open question jaw hinge vs temple. No owner named.
+MV_V1_ROTATIONAL_EXTENSION,V1 · Rotational Extension Series (placeholder name),,CLIP_INTERPRETED,S9 Video Catalogue,Placeholder summary from an outside pass; video not received; 9-point record owed.
+MV_V2_CROSS_BODY_TRANSITION,V2 · Cross-Body Transition Series (placeholder name),,CLIP_INTERPRETED,S9 Video Catalogue,As V1.
+MV_V3_ELEVATED_LEG_TRANSITION,V3 · Elevated Leg Transition (placeholder name),P02,CLIP_INTERPRETED,S9 Video Catalogue,As V1.
+MV_V4_PROP_INTERACTION,V4 · Prop-Interaction Series (placeholder name),,CLIP_INTERPRETED,S9 Video Catalogue,As V1.
+MV_V5_COMBINED_PROP_LEG,V5 · Combined Prop + Leg Series (placeholder name),P02,CLIP_INTERPRETED,S9 Video Catalogue,As V1.
+CT_VS_FLICK_AND_HAMMER,Response: vs. Flick and Hammer,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,'Responses to develop and test with Matthew.'
+CT_VS_SPIN_EM_DOWN,Response: vs. Spin 'Em Down,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,As above.
+CT_VS_TACKLE_STEP,Response: vs. Tackle step,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,As above.
+CT_VS_SNATCH,Response: vs. Snatch,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,As above.
+CT_SURPRISED,Response: Surprised / off-balance,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,As above.
+CT_OVERWHELMED,Response: Overwhelmed,P06,CREATOR_INCOMPLETE,S9 Counters & Responses,As above.
+ST_READ_STANCE,Mobile read-stance,P03,CREATOR_INCOMPLETE,S9 Reading Layer Rule 3,"Stance details still to fill in (foot position, weight, guard...). Big open question: striking-first vs throwing-first."
+ST_PLANTED_BASE,Planted base (when a chain fires),P03,CREATOR_INCOMPLETE,S9 Reading Layer Rule 3,As above.
