@@ -1,0 +1,13 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = []; p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); }); p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+await p.goto('http://localhost:8123/play.html?test=1&q=' + (process.argv[2] || 'high'));
+await p.waitForFunction(() => window.__kg?.ready || window.__kg?.loadError, null, { timeout: 60000 });
+console.log('ready', await p.evaluate(() => [window.__kg.ready, window.__kg.loadError]));
+await p.click('#startbtn');
+await p.waitForTimeout(2500);
+await p.screenshot({ path: '/tmp/claude-0/-home-user-empty-/167c23d1-f066-5e7d-9dda-e63a689bbcaa/scratchpad/s1.png' });
+console.log(await p.evaluate(() => ({ state: window.__kg.state, fps: window.__kg.fps, pos: window.__kg.player.pos.toArray(), st: window.__kg.stalker.phase })));
+console.log(errs.slice(0, 15).join('\n'));
+await b.close();

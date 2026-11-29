@@ -1,0 +1,14 @@
+import { chromium } from 'playwright-core';
+const OUT = process.argv[2];
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+await p.goto('http://localhost:8123/play.html?test=1&q=high');
+await p.waitForFunction(() => window.__kg?.ready); await p.click('#startbtn');
+await p.evaluate(() => { const g = window.__kg; g.manual = true; g.stalker.update = () => {}; });
+const shot = async (name, fn) => { await p.evaluate(fn); await p.waitForTimeout(1800); await p.screenshot({ path: `${OUT}/${name}.png` }); };
+await shot('a_corridor_tp', () => { const g = window.__kg; g.player.view = 'third'; g.player.pos.set(9, 0, 9); g.player.yaw = -Math.PI / 2; g.player.pitch = -0.05; g.stalker.pos.set(25, 0, 9); g.stalker.yaw = Math.PI / 2; g.advance(0.1); });
+await shot('b_corridor_fp_stalker', () => { const g = window.__kg; g.player.view = 'first'; g.player.pos.set(18, 0, 9.3); g.player.yaw = -Math.PI / 2; g.player.pitch = 0.08; g.stalker.pos.set(23.5, 0, 9.2); g.stalker.yaw = Math.PI / 2; g.stalker.speedNow = 0; g.advance(0.1); });
+await shot('c_yard_tp', () => { const g = window.__kg; g.player.view = 'third'; g.player.pos.set(51.5, 0, 9); g.player.yaw = -Math.PI / 2 + 0.3; g.player.pitch = 0.05; g.stalker.pos.set(61, 0, 6); g.stalker.yaw = Math.PI / 2; g.advance(0.1); });
+await shot('d_service_fp', () => { const g = window.__kg; g.player.view = 'first'; g.player.pos.set(12, 0, 14.4); g.player.yaw = -Math.PI / 2; g.player.pitch = 0; g.stalker.pos.set(84, 0, 10); g.advance(0.1); });
+await shot('e_locker', () => { const g = window.__kg; const L = g.level.lockers[1]; g.player.pos.set(L.pos[0], 0, L.pos[1] - 0.9); g.player.yaw = Math.PI; g.advance(0.05); g.use(g.findFocus()); g.stalker.pos.set(29.6, 0, 13.6); g.stalker.yaw = 0; g.advance(0.1); });
+await b.close();

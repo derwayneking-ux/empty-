@@ -1,0 +1,125 @@
+<title>King Gile After Dark</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a horror game, hushed and cold
+   IDEA the game itself, full screen; menus are stencilled facility signage
+   PICTURE the live 3D scene behind everything
+   COLOUR night #07090c, bone #e6e1d6, emergency red #d2382b, sodium amber #e3a04a
+   TYPE Oswald (signage) + Inter (text)
+   LAYOUT one full-screen canvas; HUD in corners; menus as a centred panel; touch controls on phones */
+:root{color-scheme:dark;--bg:#07090c;--ink:#e6e1d6;--dim:#9b978d;--red:#d2382b;--amber:#e3a04a;--panel:rgba(10,12,15,.86);--edge:rgba(230,225,214,.16)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #000}
+#objective{top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));font:500 15px Oswald,sans-serif;letter-spacing:.02em;max-width:60vw}
+#area{top:calc(36px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));color:var(--dim);font-size:13px}
+#tempbadge{bottom:calc(10px + env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));font-size:12px;color:var(--dim);text-align:right}
+#prompt{left:50%;top:58%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--edge);padding:6px 12px;border-radius:4px;font-weight:600}
+#holding{left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:var(--amber);font-size:14px}
+#dot{left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(230,225,214,.55)}
+#stambar{left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:160px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;transition:opacity .6s}
+#stamina{height:100%;background:var(--ink);border-radius:2px}#stamina.low{background:var(--red)}
+#captions{left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);text-align:center;white-space:pre-line;font-size:15px;max-width:min(90vw,640px);background:rgba(0,0,0,.45);padding:2px 10px;border-radius:3px}
+#captions:empty{display:none}
+#toast{left:50%;top:22%;transform:translateX(-50%);font:500 18px Oswald,sans-serif;letter-spacing:.03em;text-align:center;max-width:86vw}
+#debug{top:calc(60px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));white-space:pre;font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.6);padding:8px 10px;border:1px solid #2f3a2f;color:#b7f0b7;max-width:92vw;overflow:hidden}
+#slats{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(6,6,6,.96) 0 14px,rgba(6,6,6,.5) 17px,transparent 20px 40px,rgba(6,6,6,.5) 43px,rgba(6,6,6,.96) 46px 54px);box-shadow:inset 0 0 140px 50px #000}
+.pulse{animation:pulse 1.4s ease-out}@keyframes pulse{0%{color:var(--amber)}100%{color:var(--ink)}}
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(5vw,16px);background:radial-gradient(ellipse at 50% 40%,rgba(7,9,12,.55),rgba(7,9,12,.94))}
+.panel{width:min(560px,100%);max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--edge);border-top:3px solid var(--red);padding:22px 24px;border-radius:4px}
+h1{font:700 clamp(34px,7vw,56px)/1.02 Oswald,sans-serif;letter-spacing:-.01em;margin:0 0 4px;text-transform:uppercase}
+h2{font:700 26px/1.1 Oswald,sans-serif;margin:0 0 10px;text-transform:uppercase}
+.sub{color:var(--dim);margin:0 0 16px}
+button{font:600 16px Inter,sans-serif;color:var(--ink);background:#16191d;border:1px solid var(--edge);padding:11px 18px;border-radius:4px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--ink)}button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px;font-size:14px}
+.cols b{display:inline-block;min-width:76px;color:var(--amber);font-weight:600}
+.temp{font-size:13px;color:var(--dim);border-left:2px solid var(--amber);padding-left:10px;margin-top:14px}
+label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--red)}select{font:15px Inter;background:#16191d;color:var(--ink);border:1px solid var(--edge);padding:6px;border-radius:4px}
+#notetext{white-space:pre-wrap;font:16px/1.6 Georgia,serif;color:#2a251c;background:#d8d2c0;padding:18px;border-radius:2px;margin:0 0 12px}
+#caught h1{color:var(--red)}
+#loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--dim)}
+/* touch */
+#touchzone{position:fixed;inset:0;display:none}
+.touch #touchzone{display:block}
+#stickbase{position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid rgba(230,225,214,.25);background:rgba(230,225,214,.05);pointer-events:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(230,225,214,.35)}
+#tbtns{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:none;grid-template-columns:repeat(3,62px);gap:9px}
+.touch #tbtns{display:grid}
+#tbtns button{width:62px;height:62px;border-radius:50%;padding:0;font:700 11px Oswald,sans-serif;letter-spacing:.04em;background:rgba(16,19,23,.62);border:1px solid rgba(230,225,214,.3)}
+#tbtns button.down{background:rgba(210,56,43,.7)}
+#b_pause{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));display:none;width:48px;height:44px;padding:0;background:rgba(16,19,23,.62)}
+.touch #b_pause{display:block}
+.touch #dot{display:none}
+@media (max-width:600px){#objective{font-size:13px;max-width:70vw}.panel{padding:16px}label{grid-template-columns:100px 1fr}}
+</style>
+
+<canvas id="view"></canvas>
+<div id="touchzone"><div id="stickbase" hidden><div id="knob"></div></div></div>
+<div id="slats" hidden></div>
+<div class="hud" id="objective"></div>
+<div class="hud" id="area"></div>
+<div class="hud" id="dot"></div>
+<div class="hud" id="prompt" hidden></div>
+<div class="hud" id="holding" hidden></div>
+<div class="hud" id="stambar"><div id="stamina"></div></div>
+<div class="hud" id="captions"></div>
+<div class="hud" id="toast" hidden></div>
+<div class="hud" id="debug" hidden></div>
+<div class="hud" id="tempbadge">Gameplay test · temporary art &amp; audio</div>
+<div id="tbtns">
+  <button id="b_run">RUN</button><button id="b_crouch">CROUCH</button><button id="b_use">USE</button>
+  <button id="b_vault">VAULT</button><button id="b_throw">THROW</button><button id="b_light">LIGHT</button>
+  <button id="b_view" style="grid-column:3">VIEW</button>
+</div>
+<button id="b_pause" aria-label="Pause">II</button>
+
+<div class="screen" id="title">
+  <div class="panel">
+    <h1>King Gile: After Dark</h1>
+    <p class="sub">Gameplay test · The Intake to the Transit Yard. You woke up alone. Something tall walks these halls. Get the yard gate open and get out.</p>
+    <div class="row"><button class="go" id="startbtn" disabled>New game</button><button id="continuebtn" hidden>Continue</button></div>
+    <div class="cols">
+      <div><b>WASD</b> move</div><div><b>Mouse</b> look</div>
+      <div><b>Shift</b> run (loud)</div><div><b>C</b> crouch (quiet)</div>
+      <div><b>E</b> use / hide</div><div><b>Space</b> vault</div>
+      <div><b>G</b> throw bottle</div><div><b>F</b> flashlight</div>
+      <div><b>V</b> 1st / 3rd person</div><div><b>Esc</b> pause, save</div>
+      <div><b>F5 / F9</b> save / load</div><div><b>F3</b> AI debug view</div>
+    </div>
+    <p class="temp">This is a test build for movement, cameras, the stalker's senses, hiding and saving — not the final game, which is planned in Unreal Engine 5.8. Temporary: the body is a stand-in rig (Mixamo X Bot) at Derwayne's stage-1 height of 1.60 m, not his real model; the creature is the same rig stretched; the level is greybox; all sound is synthesised; note text is test-only. Headphones help: the creature hears what you hear.</p>
+  </div>
+</div>
+<div id="loading">Loading…</div>
+
+<div class="screen" id="pause" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="row"><button class="go" id="resume">Resume</button><button id="m_save">Save</button><button id="m_load">Load</button><button id="m_view">Switch view</button></div>
+    <label>Look speed<input id="s_sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+    <label>Field of view<input id="s_fov" type="range" min="55" max="100" step="1"></label>
+    <label>Head bob<input id="s_bob" type="range" min="0" max="1" step="0.05"></label>
+    <label>Volume<input id="s_vol" type="range" min="0" max="1" step="0.05"></label>
+    <label>Quality<select id="s_q"><option value="high">High</option><option value="low">Low (phones)</option></select></label>
+    <label>Invert look<input id="s_inv" type="checkbox"></label>
+    <label>Captions<input id="s_cap" type="checkbox"></label>
+    <label>AI debug view<input id="s_dbg" type="checkbox"></label>
+    <div class="row"><button id="m_restart">Restart from scratch</button></div>
+  </div>
+</div>
+<div class="screen" id="note" hidden>
+  <div class="panel"><h2 id="notetitle"></h2><p id="notetext"></p><button class="go" id="noteclose">Put it down</button></div>
+</div>
+<div class="screen" id="caught" hidden>
+  <div class="panel"><h1>It found you</h1><p class="sub">Back to your last checkpoint…</p></div>
+</div>
+<div class="screen" id="done" hidden>
+  <div class="panel"><h1>Through the gate</h1><p class="sub">That is the end of this gameplay test.</p><p id="donestats"></p><div class="row"><button class="go" onclick="location.reload()">Play again</button></div></div>
+</div>
+<script src="game.js"></script>
