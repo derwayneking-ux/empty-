@@ -17767,6 +17767,27 @@
       };
     }
   };
+  var Fog = class _Fog {
+    constructor(color, near = 1, far = 1e3) {
+      this.isFog = true;
+      this.name = "";
+      this.color = new Color(color);
+      this.near = near;
+      this.far = far;
+    }
+    clone() {
+      return new _Fog(this.color, this.near, this.far);
+    }
+    toJSON() {
+      return {
+        type: "Fog",
+        name: this.name,
+        color: this.color.getHex(),
+        near: this.near,
+        far: this.far
+      };
+    }
+  };
   var Scene = class extends Object3D {
     constructor() {
       super();
@@ -18947,6 +18968,24 @@
       return new _CylinderGeometry(data.radiusTop, data.radiusBottom, data.height, data.radialSegments, data.heightSegments, data.openEnded, data.thetaStart, data.thetaLength);
     }
   };
+  var ConeGeometry = class _ConeGeometry extends CylinderGeometry {
+    constructor(radius = 1, height = 1, radialSegments = 32, heightSegments = 1, openEnded = false, thetaStart = 0, thetaLength = Math.PI * 2) {
+      super(0, radius, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength);
+      this.type = "ConeGeometry";
+      this.parameters = {
+        radius,
+        height,
+        radialSegments,
+        heightSegments,
+        openEnded,
+        thetaStart,
+        thetaLength
+      };
+    }
+    static fromJSON(data) {
+      return new _ConeGeometry(data.radius, data.height, data.radialSegments, data.heightSegments, data.openEnded, data.thetaStart, data.thetaLength);
+    }
+  };
   var PolyhedronGeometry = class _PolyhedronGeometry extends BufferGeometry {
     constructor(vertices = [], indices = [], radius = 1, detail = 0) {
       super();
@@ -19296,6 +19335,66 @@
       return new _SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
     }
   };
+  var TorusGeometry = class _TorusGeometry extends BufferGeometry {
+    constructor(radius = 1, tube = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2) {
+      super();
+      this.type = "TorusGeometry";
+      this.parameters = {
+        radius,
+        tube,
+        radialSegments,
+        tubularSegments,
+        arc
+      };
+      radialSegments = Math.floor(radialSegments);
+      tubularSegments = Math.floor(tubularSegments);
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      const center = new Vector3();
+      const vertex2 = new Vector3();
+      const normal = new Vector3();
+      for (let j = 0; j <= radialSegments; j++) {
+        for (let i = 0; i <= tubularSegments; i++) {
+          const u = i / tubularSegments * arc;
+          const v = j / radialSegments * Math.PI * 2;
+          vertex2.x = (radius + tube * Math.cos(v)) * Math.cos(u);
+          vertex2.y = (radius + tube * Math.cos(v)) * Math.sin(u);
+          vertex2.z = tube * Math.sin(v);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          center.x = radius * Math.cos(u);
+          center.y = radius * Math.sin(u);
+          normal.subVectors(vertex2, center).normalize();
+          normals.push(normal.x, normal.y, normal.z);
+          uvs.push(i / tubularSegments);
+          uvs.push(j / radialSegments);
+        }
+      }
+      for (let j = 1; j <= radialSegments; j++) {
+        for (let i = 1; i <= tubularSegments; i++) {
+          const a = (tubularSegments + 1) * j + i - 1;
+          const b = (tubularSegments + 1) * (j - 1) + i - 1;
+          const c = (tubularSegments + 1) * (j - 1) + i;
+          const d = (tubularSegments + 1) * j + i;
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    static fromJSON(data) {
+      return new _TorusGeometry(data.radius, data.tube, data.radialSegments, data.tubularSegments, data.arc);
+    }
+  };
   var RawShaderMaterial = class extends ShaderMaterial {
     constructor(parameters) {
       super(parameters);
@@ -19507,6 +19606,67 @@
       this.specularIntensityMap = source.specularIntensityMap;
       this.specularColor.copy(source.specularColor);
       this.specularColorMap = source.specularColorMap;
+      return this;
+    }
+  };
+  var MeshToonMaterial = class extends Material {
+    constructor(parameters) {
+      super();
+      this.isMeshToonMaterial = true;
+      this.defines = { "TOON": "" };
+      this.type = "MeshToonMaterial";
+      this.color = new Color(16777215);
+      this.map = null;
+      this.gradientMap = null;
+      this.lightMap = null;
+      this.lightMapIntensity = 1;
+      this.aoMap = null;
+      this.aoMapIntensity = 1;
+      this.emissive = new Color(0);
+      this.emissiveIntensity = 1;
+      this.emissiveMap = null;
+      this.bumpMap = null;
+      this.bumpScale = 1;
+      this.normalMap = null;
+      this.normalMapType = TangentSpaceNormalMap;
+      this.normalScale = new Vector2(1, 1);
+      this.displacementMap = null;
+      this.displacementScale = 1;
+      this.displacementBias = 0;
+      this.alphaMap = null;
+      this.wireframe = false;
+      this.wireframeLinewidth = 1;
+      this.wireframeLinecap = "round";
+      this.wireframeLinejoin = "round";
+      this.fog = true;
+      this.setValues(parameters);
+    }
+    copy(source) {
+      super.copy(source);
+      this.color.copy(source.color);
+      this.map = source.map;
+      this.gradientMap = source.gradientMap;
+      this.lightMap = source.lightMap;
+      this.lightMapIntensity = source.lightMapIntensity;
+      this.aoMap = source.aoMap;
+      this.aoMapIntensity = source.aoMapIntensity;
+      this.emissive.copy(source.emissive);
+      this.emissiveMap = source.emissiveMap;
+      this.emissiveIntensity = source.emissiveIntensity;
+      this.bumpMap = source.bumpMap;
+      this.bumpScale = source.bumpScale;
+      this.normalMap = source.normalMap;
+      this.normalMapType = source.normalMapType;
+      this.normalScale.copy(source.normalScale);
+      this.displacementMap = source.displacementMap;
+      this.displacementScale = source.displacementScale;
+      this.displacementBias = source.displacementBias;
+      this.alphaMap = source.alphaMap;
+      this.wireframe = source.wireframe;
+      this.wireframeLinewidth = source.wireframeLinewidth;
+      this.wireframeLinecap = source.wireframeLinecap;
+      this.wireframeLinejoin = source.wireframeLinejoin;
+      this.fog = source.fog;
       return this;
     }
   };
@@ -27057,6 +27217,374 @@
     }
   };
 
+  // src/anime.js
+  var gradient = null;
+  function toonGradient() {
+    if (gradient) return gradient;
+    const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
+    gradient = new DataTexture(d, 3, 1, RGBAFormat);
+    gradient.minFilter = gradient.magFilter = NearestFilter;
+    gradient.needsUpdate = true;
+    return gradient;
+  }
+  var toon = (color, extra = {}) => new MeshToonMaterial({ color, gradientMap: toonGradient(), ...extra });
+  function regionOf(bone) {
+    const n = bone.replace(/^mixamorig:?/, "");
+    if (/Head|Neck|Eye/.test(n)) return "skin";
+    if (/Hand/.test(n)) return "hands";
+    if (/ForeArm/.test(n)) return "sleeve";
+    if (/Arm|Shoulder|Spine/.test(n)) return "top";
+    if (/Foot|Toe/.test(n)) return "shoes";
+    return "pants";
+  }
+  function colourFor(look, region) {
+    let c = look[region];
+    if (c === "skin") c = look.skin;
+    if (region === "skin") c = look.skin;
+    return new Color(c);
+  }
+  function paintBody(mesh, look, dim) {
+    const g2 = mesh.geometry = mesh.geometry.clone();
+    const si = g2.attributes.skinIndex, sw = g2.attributes.skinWeight, bones = mesh.skeleton.bones;
+    const col = new Float32Array(si.count * 3), c = new Color();
+    for (let i = 0; i < si.count; i++) {
+      let best = 0, w = -1;
+      for (let k = 0; k < 4; k++) {
+        const wk = sw.getComponent(i, k);
+        if (wk > w) {
+          w = wk;
+          best = si.getComponent(i, k);
+        }
+      }
+      c.copy(colourFor(look, regionOf(bones[best].name))).multiplyScalar(dim);
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    g2.setAttribute("color", new BufferAttribute(col, 3));
+  }
+  function outlineFor(mesh, width) {
+    const m = new MeshBasicMaterial({ color: 460298, side: BackSide });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace(
+        "#include <skinning_vertex>",
+        `#include <skinning_vertex>
+  transformed += normalize(objectNormal) * ${width.toFixed(4)};`
+      );
+    };
+    const o = new SkinnedMesh(mesh.geometry, m);
+    o.bind(mesh.skeleton, mesh.bindMatrix);
+    o.frustumCulled = false;
+    o.castShadow = false;
+    o.name = "outline";
+    return o;
+  }
+  function cone(r, h, mat) {
+    const g2 = new ConeGeometry(r, h, 6);
+    g2.translate(0, h / 2, 0);
+    return new Mesh(g2, mat);
+  }
+  function aim(obj, from, dir) {
+    obj.position.copy(from);
+    obj.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.clone().normalize());
+    return obj;
+  }
+  function buildHair(look) {
+    const grp = new Group(), H2 = look.hair, mat = toon(H2.color), streak = H2.streak ? toon(H2.streak) : mat;
+    const cap = new Mesh(new SphereGeometry(10.6, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), mat);
+    cap.position.set(0, 9.6, 0.4);
+    cap.scale.set(1, 1.05, 1.08);
+    grp.add(cap);
+    const V = (x, y, z) => new Vector3(x, y, z);
+    if (H2.style === "spiky") {
+      const spikes = [
+        [0, 1, -0.6, 13],
+        [0.6, 0.8, -0.5, 11],
+        [-0.6, 0.8, -0.5, 11],
+        [0.9, 0.3, -0.4, 9],
+        [-0.9, 0.3, -0.4, 9],
+        [0.3, 0.6, 0.8, 9],
+        [-0.3, 0.6, 0.8, 9],
+        [0, 0.4, 1, 8],
+        [0.7, 0.2, 0.6, 7],
+        [-0.7, 0.2, 0.6, 7],
+        [0, 0.2, -1, 10]
+      ];
+      for (const [x, y, z, h] of spikes) grp.add(aim(cone(3.6, h, mat), V(x * 6, 13 + y * 3, z * 6), V(x, y, z)));
+      for (const s of [-1, 1]) grp.add(aim(cone(2.4, 7, mat), V(s * 9.5, 8, 3), V(s * 0.3, -1, 0.4)));
+      for (const s of [-3, 0, 3]) grp.add(aim(cone(2.8, 7, mat), V(s, 15, 8.5), V(s * 0.06, -0.55, 1)));
+    } else if (H2.style === "curly") {
+      const g2 = new SphereGeometry(3.4, 8, 6);
+      for (let i = 0; i < 44; i++) {
+        const t = i / 44 * Math.PI * 2 * 3.1, y = 6 + i % 9 * 1.6, r = 10.5 - Math.max(0, y - 14) * 0.6;
+        const p = new Mesh(g2, i % 5 === 0 ? streak : mat);
+        p.position.set(Math.cos(t) * r, y + 2.5, Math.sin(t) * r * 1.05 - 0.8);
+        if (p.position.z > 7 && p.position.y < 13) continue;
+        grp.add(p);
+      }
+    } else {
+      for (const s of [-3, 0, 3]) grp.add(aim(cone(3, 8, mat), V(s, 15.5, 8.6), V(s * 0.07, -0.6, 1)));
+      for (const s of [-1, 1]) grp.add(aim(cone(3.2, H2.style === "long" ? 30 : 14, s > 0 ? streak : mat), V(s * 9.5, 10, 3.5), V(s * 0.12, -1, 0.08)));
+      if (H2.style === "long") {
+        for (let i = -4; i <= 4; i++) {
+          const m = Math.abs(i) % 3 === 1 ? streak : mat;
+          grp.add(aim(cone(4.2, 44 + (4 - Math.abs(i)) * 2, m), V(i * 2.3, 12, -7.5 + Math.abs(i) * 0.4), V(i * 0.05, -1, -0.18)));
+        }
+      } else {
+        const tie = new Mesh(new TorusGeometry(2.2, 0.9, 6, 12), toon(look.accent));
+        tie.position.set(0, 16, -9.5);
+        grp.add(tie);
+        for (let i = -1; i <= 1; i++) grp.add(aim(cone(3.6, 30, mat), V(i * 1.2, 16, -10.5), V(i * 0.08, -1, -0.45)));
+      }
+    }
+    return grp;
+  }
+  function buildFace(look, bones) {
+    const grp = new Group();
+    const white = toon(16052718), iris = toon(look.eyes, { emissive: new Color(look.eyes), emissiveIntensity: 0.25 }), black = toon(526090);
+    for (const s of [-1, 1]) {
+      const e = new Group();
+      e.position.set(s * 3.4, 7.2, 9.6);
+      const sc = new Mesh(new CircleGeometry(1.9, 16), white);
+      sc.scale.set(1, 1.25, 1);
+      e.add(sc);
+      const ir = new Mesh(new CircleGeometry(1.3, 16), iris);
+      ir.position.set(-s * 0.15, -0.1, 0.05);
+      ir.scale.set(0.9, 1.25, 1);
+      e.add(ir);
+      const pu = new Mesh(new CircleGeometry(0.55, 12), black);
+      pu.position.set(-s * 0.15, -0.05, 0.1);
+      pu.scale.set(1, 1.3, 1);
+      e.add(pu);
+      const hl = new Mesh(new CircleGeometry(0.35, 8), new MeshBasicMaterial({ color: 16777215 }));
+      hl.position.set(s * 0.45, 0.6, 0.15);
+      e.add(hl);
+      const lid = new Mesh(new BoxGeometry(4.2, 0.55, 0.4), black);
+      lid.position.set(0, 2.2, 0.1);
+      lid.rotation.z = -s * 0.12;
+      e.add(lid);
+      const brow = new Mesh(new BoxGeometry(3.8, 0.6, 0.6), toon(look.hair.color));
+      brow.position.set(0, 3.9, -0.1);
+      brow.rotation.z = s * 0.15;
+      e.add(brow);
+      e.rotation.y = s * 0.28;
+      grp.add(e);
+    }
+    const mouth = new Mesh(new BoxGeometry(2.6, 0.35, 0.3), toon(5909030));
+    mouth.position.set(0, 1, 9.8);
+    grp.add(mouth);
+    return grp;
+  }
+  function measureHead(meshes, head) {
+    let best = null;
+    for (const mesh of meshes) {
+      const bi = mesh.skeleton.bones.indexOf(head);
+      if (bi < 0) continue;
+      const g2 = mesh.geometry, si = g2.attributes.skinIndex, sw = g2.attributes.skinWeight, pos = g2.attributes.position;
+      const M = new Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[bi], mesh.bindMatrix);
+      const box2 = new Box3(), v = new Vector3();
+      let n = 0;
+      for (let i = 0; i < si.count; i++) {
+        let b = 0, w = -1;
+        for (let k = 0; k < 4; k++) {
+          const wk = sw.getComponent(i, k);
+          if (wk > w) {
+            w = wk;
+            b = si.getComponent(i, k);
+          }
+        }
+        if (b !== bi) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(M);
+        box2.expandByPoint(v);
+        n++;
+      }
+      if (n > 50 && (!best || n > best.n)) {
+        const size = box2.getSize(new Vector3());
+        best = { n, c: box2.getCenter(new Vector3()), r: Math.max(size.x, size.z) / 2 * 1.04 };
+      }
+    }
+    return best;
+  }
+  function dressAnime(root, look) {
+    const bones = {};
+    root.traverse((o) => {
+      if (o.isBone) bones[o.name.replace(/^mixamorig:?/, "")] = o;
+    });
+    const meshes = [];
+    root.traverse((o) => {
+      if (o.isSkinnedMesh) meshes.push(o);
+    });
+    meshes.forEach((mesh, i) => {
+      mesh.geometry.computeBoundingBox();
+      const isSurface = mesh.geometry.boundingBox.max.y > 1.7 || meshes.length === 1;
+      paintBody(mesh, look, isSurface ? 1 : 0.8);
+      mesh.material = toon(16777215, { vertexColors: true });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.parent.add(outlineFor(mesh, isSurface ? 0.012 : 9e-3));
+    });
+    const b = look.build || {};
+    if (b.armXZ && b.armXZ !== 1) for (const s of ["Left", "Right"]) for (const p of ["Arm", "ForeArm"]) bones[s + p]?.scale.set(b.armXZ, 1, b.armXZ);
+    if (b.shoulderX) for (const s of ["Left", "Right"]) bones[s + "Shoulder"]?.scale.set(1, b.shoulderX, 1);
+    const extras = { spin: [] };
+    if (bones.Head) {
+      const kit = new Group();
+      kit.add(buildHair(look));
+      kit.add(buildFace(look, bones));
+      const fit = measureHead(meshes, bones.Head);
+      if (fit) {
+        const k = fit.r / 10.6;
+        kit.scale.setScalar(k);
+        kit.position.copy(fit.c).sub(new Vector3(0, 9.6, 0.4).multiplyScalar(k));
+      }
+      bones.Head.add(kit);
+      if (look.halo) {
+        const halo = new Group();
+        halo.position.set(0, 12, -16);
+        const m = new MeshBasicMaterial({ color: new Color(look.halo).multiplyScalar(2.2), toneMapped: false, transparent: true, opacity: 0.85 });
+        halo.add(new Mesh(new TorusGeometry(19, 0.5, 6, 64), m));
+        const inner = new Mesh(new TorusGeometry(13, 0.3, 6, 48), m);
+        halo.add(inner);
+        for (let i = 0; i < 12; i++) {
+          const r = new Mesh(new BoxGeometry(0.4, 6, 0.4), m);
+          const a = i / 12 * Math.PI * 2;
+          r.position.set(Math.cos(a) * 16, Math.sin(a) * 16, 0);
+          r.rotation.z = a + Math.PI / 2;
+          halo.add(r);
+        }
+        bones.Head.add(halo);
+        extras.spin.push({ obj: inner, speed: 0.4, axis: "z" });
+      }
+    }
+    if (look.orbs && bones.Spine2) {
+      const ring = new Group();
+      ring.position.set(0, 0, 0);
+      const m = new MeshBasicMaterial({ color: new Color(look.orbs.color).multiplyScalar(2.5), toneMapped: false });
+      for (let i = 0; i < look.orbs.count; i++) {
+        const o = new Mesh(new SphereGeometry(3.2, 12, 8), m);
+        const a = i / look.orbs.count * Math.PI * 2;
+        o.position.set(Math.cos(a) * 38, 4 + i * 6, Math.sin(a) * 38);
+        ring.add(o);
+      }
+      bones.Spine2.add(ring);
+      extras.spin.push({ obj: ring, speed: 0.8 });
+    }
+    return { bones, extras };
+  }
+  function tickExtras(extras, dt) {
+    for (const s of extras.spin) s.obj.rotation[s.axis || "y"] += dt * s.speed;
+  }
+
+  // src/looks.js
+  var LOOKS = {
+    PC_Derwayne: {
+      name: "Derwayne (protagonist)",
+      side: "Protagonist",
+      height: 1.6,
+      heightSrc: "data/height_stages.csv (S9)",
+      note: "PROVISIONAL design. No appearance reference yet (D6). Separate from both antagonist Derwaynes.",
+      hair: { style: "spiky", color: 1775380 },
+      eyes: 6965806,
+      skin: 12158307,
+      top: 3095091,
+      sleeve: 3095091,
+      hands: "skin",
+      pants: 2829619,
+      shoes: 1710620,
+      accent: 7035450,
+      build: { armXZ: 1 }
+    },
+    ALLY_Hailey: {
+      name: 'Hailey (ally, "Hailey HR")',
+      side: "Protagonist side",
+      height: 1.6,
+      heightSrc: "data/height_stages.csv (S9)",
+      note: "PROVISIONAL design. Kept visibly different from the twins Hailey R and Hailey B (rule 5). No reference yet (D6, D11).",
+      hair: { style: "ponytail", color: 2759444 },
+      eyes: 5210022,
+      skin: 14857876,
+      top: 5991804,
+      sleeve: "skin",
+      hands: "skin",
+      pants: 2962240,
+      shoes: 3812386,
+      accent: 11127016,
+      build: { armXZ: 0.9, shoulderX: 0.9 }
+    },
+    ALLY_Matthew: {
+      name: "Matthew (ally)",
+      side: "Protagonist side",
+      height: 1.83,
+      heightSrc: "data/height_stages.csv (S9)",
+      note: "Lean build (rule 8). Green/blue glow removed for now, as the creator asked. Hair from the creator's colour reference; rest PROVISIONAL.",
+      hair: { style: "spiky", color: 1119e3 },
+      eyes: 4160122,
+      skin: 15254438,
+      top: 1915706,
+      sleeve: 1915706,
+      hands: "skin",
+      pants: 2500653,
+      shoes: 2105378,
+      accent: 3108751,
+      build: { armXZ: 0.86 }
+    },
+    INV_HaileyR: {
+      name: "Hailey R \u2014 The Photon",
+      side: "Invader",
+      height: 1.68,
+      heightSrc: "not sourced (placeholder)",
+      note: "BOARD: long dark hair with blue light, white/silver, photon orbs. No dress (rule 18): bodysuit and trousers.",
+      hair: { style: "long", color: 1317422, streak: 3824895 },
+      eyes: 8368383,
+      skin: 15518645,
+      top: 14278118,
+      sleeve: 14278118,
+      hands: "skin",
+      pants: 12173260,
+      shoes: 9080992,
+      accent: 7315711,
+      orbs: { color: 10274047, count: 3 },
+      build: { armXZ: 0.88, shoulderX: 0.9 }
+    },
+    INV_HaileyB: {
+      name: "Hailey B \u2014 The Meta Editor",
+      side: "Invader",
+      height: 1.68,
+      heightSrc: "not sourced (placeholder)",
+      note: "BOARD: long dark hair with red, black outfit, red thread motif. Twin of Hailey R; separate record.",
+      hair: { style: "long", color: 1445136, streak: 11735594 },
+      eyes: 12591674,
+      skin: 15518645,
+      top: 1381146,
+      sleeve: 1381146,
+      hands: "skin",
+      pants: 1841184,
+      shoes: 1052178,
+      accent: 12591674,
+      build: { armXZ: 0.88, shoulderX: 0.9 }
+    },
+    INV_DerwayneAuthor: {
+      name: "Derwayne \u2014 The Author of Everything",
+      side: "Invader",
+      height: 1.8,
+      heightSrc: "not sourced (placeholder)",
+      note: "BOARD: dark curly hair, dark coat, purple sigil halo, purple eyes (Purple-Eyed State). Not the protagonist (rule 3).",
+      hair: { style: "curly", color: 1183506 },
+      eyes: 10112511,
+      skin: 7030320,
+      top: 1511967,
+      sleeve: 1511967,
+      hands: "skin",
+      pants: 1511967,
+      shoes: 920592,
+      accent: 9059839,
+      halo: 9059839,
+      build: { armXZ: 1 }
+    }
+  };
+  var GALLERY_ORDER = ["PC_Derwayne", "ALLY_Hailey", "ALLY_Matthew", "INV_HaileyR", "INV_HaileyB", "INV_DerwayneAuthor"];
+
   // src/player.js
   var STAND_HEIGHT = 1.6;
   var CROUCH_HEIGHT = 1;
@@ -27093,17 +27621,7 @@
     }
     attachModel(gltf, cloneFn) {
       const root = cloneFn(gltf.scene);
-      root.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.frustumCulled = false;
-          o.material = o.material.clone();
-          o.material.color = new Color(o.name === "Mesh" ? 7040884 : 2763823);
-          o.material.roughness = 0.6;
-          o.material.metalness = 0.1;
-        }
-      });
+      this.look = dressAnime(root, LOOKS.PC_Derwayne);
       this.model = root;
       this.mixer = new AnimationMixer(root);
       const clip = (n) => AnimationClip.findByName(gltf.animations, n);
@@ -27865,6 +28383,120 @@
     }
   }
 
+  // src/gallery.js
+  function createGallery(gltf, cloneFn, labelsEl) {
+    const scene2 = new Scene();
+    scene2.background = new Color(723472);
+    scene2.fog = new Fog(723472, 9, 22);
+    const camera2 = new PerspectiveCamera(40, 1, 0.05, 100);
+    scene2.add(new HemisphereLight(13620991, 2234918, 1.1));
+    const key = new DirectionalLight(16773600, 2.6);
+    key.position.set(3, 6, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -7, right: 7, top: 5, bottom: -1 });
+    scene2.add(key);
+    const rim = new DirectionalLight(10124287, 2);
+    rim.position.set(-4, 3, -5);
+    scene2.add(rim);
+    const floor = new Mesh(new CircleGeometry(9, 64), new MeshStandardMaterial({ color: 1381403, roughness: 0.85 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene2.add(floor);
+    const strip = (c) => {
+      c = c.clone();
+      c.tracks = c.tracks.filter((t2) => !t2.name.endsWith(".scale"));
+      return c;
+    };
+    const idle = strip(AnimationClip.findByName(gltf.animations, "idle"));
+    const chars = [];
+    const n = GALLERY_ORDER.length;
+    GALLERY_ORDER.forEach((id, i) => {
+      const look = LOOKS[id];
+      const root = cloneFn(gltf.scene);
+      const { bones, extras } = dressAnime(root, look);
+      const mixer = new AnimationMixer(root);
+      const a = mixer.clipAction(idle);
+      a.play();
+      a.time = i * 0.7;
+      mixer.update(0);
+      root.updateMatrixWorld(true);
+      const top = new Vector3();
+      bones.HeadTop_End.getWorldPosition(top);
+      root.scale.setScalar(look.height / top.y);
+      const x = (i - (n - 1) / 2) * 1.35, z = -Math.abs(i - (n - 1) / 2) * 0.35;
+      root.position.set(x, 0, z);
+      root.rotation.y = -x * 0.08;
+      scene2.add(root);
+      const label = document.createElement("div");
+      label.className = "glabel";
+      label.innerHTML = `<b>${look.name}</b><span>${id} \xB7 ${look.side} \xB7 ${look.height.toFixed(2)} m</span>`;
+      labelsEl.appendChild(label);
+      chars.push({ id, look, root, mixer, extras, label, x, z });
+    });
+    let focus2 = -1, yaw = 0, t = 0;
+    const cam = { pos: new Vector3(0, 1.5, 8.5), look: new Vector3(0, 1, 0) };
+    const api = {
+      scene: scene2,
+      camera: camera2,
+      chars,
+      get focus() {
+        return focus2;
+      },
+      setFocus(i) {
+        focus2 = i;
+        const c = chars[i];
+        $note(c ? c.look.note : "All characters. Tap a name, or use \u25C0 \u25B6. Drag to turn them.");
+      },
+      next(d) {
+        api.setFocus(focus2 + d < -1 ? n - 1 : focus2 + d >= n ? -1 : focus2 + d);
+      },
+      drag(dx) {
+        yaw += dx * 0.01;
+      },
+      update(dt, w, h) {
+        t += dt;
+        camera2.aspect = w / h;
+        camera2.updateProjectionMatrix();
+        const narrow = w / h < 1;
+        for (const c of chars) {
+          c.mixer.update(dt);
+          tickExtras(c.extras, dt);
+          c.root.rotation.y = -c.x * 0.08 + yaw;
+        }
+        let wantPos, wantLook;
+        if (focus2 < 0) {
+          wantPos = new Vector3(0, 1.55, narrow ? 13.5 : 8.2);
+          wantLook = new Vector3(0, 1, 0);
+        } else {
+          const c = chars[focus2], hgt = c.look.height;
+          wantPos = new Vector3(c.x, hgt * 0.72, c.z + (narrow ? 3.4 : 2.6));
+          wantLook = new Vector3(c.x, hgt * 0.62, c.z);
+        }
+        const k = Math.min(1, dt * 3);
+        cam.pos.lerp(wantPos, k);
+        cam.look.lerp(wantLook, k);
+        camera2.position.copy(cam.pos);
+        camera2.lookAt(cam.look);
+        const v = new Vector3();
+        chars.forEach((c, i) => {
+          v.set(c.x, c.look.height + 0.28 + (focus2 < 0 && i % 2 ? 0.32 : 0), c.z).project(camera2);
+          const show2 = v.z < 1 && (focus2 < 0 || focus2 === i);
+          c.label.style.display = show2 ? "" : "none";
+          c.label.style.transform = `translate(-50%,-100%) translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px)`;
+          c.label.classList.toggle("small", focus2 < 0);
+        });
+      }
+    };
+    let $note = () => {
+    };
+    api.onNote = (fn) => {
+      $note = fn;
+    };
+    chars.forEach((c, i) => c.label.addEventListener("click", () => api.setFocus(i)));
+    return api;
+  }
+
   // src/main.js
   var $ = (id) => document.getElementById(id);
   var params = new URLSearchParams(location.search);
@@ -27894,7 +28526,8 @@
   scene.fog = new FogExp2(461068, 0.055);
   var camera = new PerspectiveCamera(settings.fov, 1, 0.05, 600);
   var composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  var renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
   var bloom = new UnrealBloomPass(new Vector2(256, 256), 0.55, 0.5, 0.82);
   if (settings.quality !== "low") composer.addPass(bloom);
   var grade = new ShaderPass({
@@ -28573,6 +29206,33 @@
     doSave(null, false);
   }
   $("startbtn").onclick = start;
+  $("charbtn").onclick = openGallery;
+  $("gback").onclick = closeGallery;
+  $("gprev").onclick = () => g.gallery.next(-1);
+  $("gnext").onclick = () => g.gallery.next(1);
+  {
+    let down = false, lx = 0;
+    const el = $("gdrag");
+    el.addEventListener("pointerdown", (e) => {
+      down = true;
+      lx = e.clientX;
+    });
+    addEventListener("pointerup", () => {
+      down = false;
+    });
+    addEventListener("pointermove", (e) => {
+      if (down && g.state === "gallery") {
+        g.gallery.drag(e.clientX - lx);
+        lx = e.clientX;
+      }
+    });
+  }
+  addEventListener("keydown", (e) => {
+    if (g.state !== "gallery") return;
+    if (e.code === "Escape") closeGallery();
+    if (e.code === "ArrowLeft") g.gallery.next(-1);
+    if (e.code === "ArrowRight") g.gallery.next(1);
+  });
   $("continuebtn").onclick = () => {
     g.audio.init();
     g.audio.resume();
@@ -28790,13 +29450,15 @@ fps ${fpsShown}`;
       }
       if (n === 5) acc = 0;
     }
-    render(dt);
+    if (g.state === "gallery" && g.gallery) renderGallery(dt);
+    else render(dt);
     requestAnimationFrame(frame);
   }
   g.advance = (seconds) => {
     const n = Math.round(seconds / FIXED);
     for (let i = 0; i < n; i++) step(FIXED);
   };
+  g.openGallery = () => openGallery();
   g.input = inp;
   g.keys = keys;
   g.use = use;
@@ -28805,10 +29467,46 @@ fps ${fpsShown}`;
   g.pullSwitch = pullSwitch;
   g.probe = probe;
   $("loading").textContent = "Loading body rig\u2026";
+  function renderGallery(dt) {
+    const w = innerWidth, h = innerHeight;
+    g.gallery.update(dt, w, h);
+    renderer.toneMappingExposure = 1.15;
+    grade.uniforms.danger.value = 0;
+    renderPass.scene = g.gallery.scene;
+    renderPass.camera = g.gallery.camera;
+    composer.render(dt);
+    renderPass.scene = scene;
+    renderPass.camera = camera;
+  }
+  function openGallery() {
+    if (!g.gallery) return;
+    g.prevState = g.state;
+    g.state = "gallery";
+    hide("title");
+    show("gallery");
+    document.body.classList.add("ingallery");
+    g.gallery.setFocus(-1);
+  }
+  function closeGallery() {
+    hide("gallery");
+    document.body.classList.remove("ingallery");
+    g.state = g.prevState || "title";
+    if (g.state === "title") show("title");
+  }
   function onRig(gltf) {
     if (gltf) {
       g.player.attachModel(gltf, clone);
       g.stalker.attachModel(gltf, clone);
+      try {
+        g.gallery = createGallery(gltf, clone, $("glabels"));
+        g.gallery.onNote((t) => {
+          $("gnote").textContent = t;
+        });
+        $("charbtn").disabled = false;
+      } catch (e) {
+        g.galleryError = String(e?.message || e);
+        console.error(e);
+      }
     }
     let has = false;
     try {

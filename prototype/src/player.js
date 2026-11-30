@@ -3,6 +3,8 @@
 // Body = TEMPORARY stand-in (Mixamo "X Bot"), scaled to protagonist stage-1
 // height 160 cm from data/height_stages.csv. Not Derwayne's real model.
 import * as THREE from 'three';
+import { dressAnime, tickExtras } from './anime.js';
+import { LOOKS } from './looks.js';
 import { resolveCylinder, groundHeight, lowestCeiling, castSegment, clamp, angleDiff } from './geom.js';
 import { LOUD } from './noise.js';
 
@@ -28,8 +30,7 @@ export class Player {
 
   attachModel(gltf, cloneFn) {
     const root = cloneFn(gltf.scene);
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-      o.material = o.material.clone(); o.material.color = new THREE.Color(o.name === 'Mesh' ? 0x6b6f74 : 0x2a2c2f); o.material.roughness = 0.6; o.material.metalness = 0.1; } });
+    this.look = dressAnime(root, LOOKS.PC_Derwayne); // anime stand-in (provisional design, D6 open)
     this.model = root;
     this.mixer = new THREE.AnimationMixer(root);
     const clip = (n) => THREE.AnimationClip.findByName(gltf.animations, n);

@@ -18,6 +18,7 @@ import { Player, STAND_HEIGHT } from './player.js';
 import { Stalker } from './stalker.js';
 import { SAVE_VERSION, migrate, writeSave, readSave } from './save.js';
 import { castSegment, resolveCylinder, clamp, angleDiff } from './geom.js';
+import { createGallery } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -41,7 +42,7 @@ scene.fog = new THREE.FogExp2(0x07090c, 0.055);
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 600);
 
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera); composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.82);
 if (settings.quality !== 'low') composer.addPass(bloom);
 const grade = new ShaderPass({
@@ -412,6 +413,13 @@ function start() {
   doSave(null, false);
 }
 $('startbtn').onclick = start;
+$('charbtn').onclick = openGallery; $('gback').onclick = closeGallery;
+$('gprev').onclick = () => g.gallery.next(-1); $('gnext').onclick = () => g.gallery.next(1);
+{ let down = false, lx = 0; const el = $('gdrag');
+  el.addEventListener('pointerdown', (e) => { down = true; lx = e.clientX; });
+  addEventListener('pointerup', () => { down = false; });
+  addEventListener('pointermove', (e) => { if (down && g.state === 'gallery') { g.gallery.drag(e.clientX - lx); lx = e.clientX; } }); }
+addEventListener('keydown', (e) => { if (g.state !== 'gallery') return; if (e.code === 'Escape') closeGallery(); if (e.code === 'ArrowLeft') g.gallery.next(-1); if (e.code === 'ArrowRight') g.gallery.next(1); });
 $('continuebtn').onclick = () => { g.audio.init(); g.audio.resume(); applySettings(); hide('title'); g.state = 'play'; if (!doLoad()) { start(); } else if (!isTouch && !TEST) canvas.requestPointerLock?.()?.catch?.(() => {}); };
 
 // ---------------- debug view ----------------
@@ -551,16 +559,28 @@ function frame(now) {
     while (acc >= FIXED && n < 5) { step(FIXED); acc -= FIXED; n++; }
     if (n === 5) acc = 0;
   }
-  render(dt);
+  if (g.state === 'gallery' && g.gallery) renderGallery(dt); else render(dt);
   requestAnimationFrame(frame);
 }
 // tests drive time directly
 g.advance = (seconds) => { const n = Math.round(seconds / FIXED); for (let i = 0; i < n; i++) step(FIXED); };
-g.input = inp; g.keys = keys; g.use = use; g.findFocus = () => findFocus(); g.throwBottle = throwBottle; g.pullSwitch = pullSwitch; g.probe = probe;
+g.openGallery = () => openGallery(); g.input = inp; g.keys = keys; g.use = use; g.findFocus = () => findFocus(); g.throwBottle = throwBottle; g.pullSwitch = pullSwitch; g.probe = probe;
 
 $('loading').textContent = 'Loading body rig…';
+function renderGallery(dt) {
+  const w = innerWidth, h = innerHeight;
+  g.gallery.update(dt, w, h);
+  renderer.toneMappingExposure = 1.15; grade.uniforms.danger.value = 0;
+  renderPass.scene = g.gallery.scene; renderPass.camera = g.gallery.camera;
+  composer.render(dt);
+  renderPass.scene = scene; renderPass.camera = camera;
+}
+function openGallery() { if (!g.gallery) return; g.prevState = g.state; g.state = 'gallery'; hide('title'); show('gallery'); document.body.classList.add('ingallery'); g.gallery.setFocus(-1); }
+function closeGallery() { hide('gallery'); document.body.classList.remove('ingallery'); g.state = g.prevState || 'title'; if (g.state === 'title') show('title'); }
 function onRig(gltf) {
-  if (gltf) { g.player.attachModel(gltf, SkeletonUtils.clone); g.stalker.attachModel(gltf, SkeletonUtils.clone); }
+  if (gltf) { g.player.attachModel(gltf, SkeletonUtils.clone); g.stalker.attachModel(gltf, SkeletonUtils.clone);
+    try { g.gallery = createGallery(gltf, SkeletonUtils.clone, $('glabels')); g.gallery.onNote((t) => { $('gnote').textContent = t; }); $('charbtn').disabled = false; }
+    catch (e) { g.galleryError = String(e?.message || e); console.error(e); } }
   let has = false; try { has = !!readSave(); } catch { /* fine */ }
   $('continuebtn').hidden = !has;
   $('loading').hidden = !!gltf; $('startbtn').disabled = false;

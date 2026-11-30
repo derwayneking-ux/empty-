@@ -57,6 +57,14 @@ input[type=range]{width:100%;accent-color:var(--red)}select{font:15px Inter;back
 .touch #b_pause{display:block}
 .touch #dot{display:none}
 @media (max-width:600px){#objective{font-size:13px;max-width:70vw}.panel{padding:16px}label{grid-template-columns:100px 1fr}}
+#gallery{position:fixed;inset:0}body.ingallery #objective,body.ingallery #area,body.ingallery #prompt{visibility:hidden}#gdrag{position:absolute;inset:0;touch-action:none;cursor:grab}
+#glabels{position:absolute;inset:0;pointer-events:none}
+.glabel{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;text-align:center;background:rgba(8,8,12,.72);border:1px solid rgba(230,225,214,.25);border-radius:4px;padding:5px 8px;white-space:nowrap;font:13px Inter,sans-serif;color:var(--ink)}
+.glabel b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.02em}.glabel span{font-size:11px;opacity:.75}
+.glabel.small{padding:3px 5px}.glabel.small b{font-size:11px;max-width:84px;overflow:hidden;text-overflow:ellipsis}.glabel.small span{display:none}
+#gtop{position:absolute;top:12px;left:16px;right:16px;display:flex;gap:12px;align-items:center;font:12px Inter,sans-serif;color:var(--ink);opacity:.9;flex-wrap:wrap}
+#gbar{position:absolute;bottom:14px;left:16px;right:16px;display:flex;gap:10px;align-items:center}
+#gnote{flex:1;margin:0;font:13px/1.4 Inter,sans-serif;color:var(--ink);background:rgba(8,8,12,.7);padding:8px 10px;border-radius:4px;min-height:44px;box-sizing:border-box}
 </style>
 
 <canvas id="view"></canvas>
@@ -83,17 +91,22 @@ input[type=range]{width:100%;accent-color:var(--red)}select{font:15px Inter;back
   <div class="panel">
     <h1>King Gile: After Dark</h1>
     <p class="sub">Gameplay test · The Intake to the Transit Yard. You woke up alone. Something tall walks these halls. Get the yard gate open and get out.</p>
-    <div class="row"><button class="go" id="startbtn" disabled>New game</button><button id="continuebtn" hidden>Continue</button></div>
+    <div class="row"><button class="go" id="startbtn" disabled>New game</button><button id="continuebtn" hidden>Continue</button><button id="charbtn" disabled>Characters</button></div>
     <div class="cols">
-      <div><b>WASD</b> move</div><div><b>Mouse</b> look</div>
+      <div><b>WASD</b> move</div><div><b>Mouse</b> look (click the game first; if the cursor stays visible, hold the left button and drag)</div>
       <div><b>Shift</b> run (loud)</div><div><b>C</b> crouch (quiet)</div>
       <div><b>E</b> use / hide</div><div><b>Space</b> vault</div>
       <div><b>G</b> throw bottle</div><div><b>F</b> flashlight</div>
       <div><b>V</b> 1st / 3rd person</div><div><b>Esc</b> pause, save</div>
       <div><b>F5 / F9</b> save / load</div><div><b>F3</b> AI debug view</div>
     </div>
-    <p class="temp">This is a test build for movement, cameras, the stalker's senses, hiding and saving — not the final game, which is planned in Unreal Engine 5.8. Temporary: the body is a stand-in rig (Mixamo X Bot) at Derwayne's stage-1 height of 1.60 m, not his real model; the creature is the same rig stretched; the level is greybox; all sound is synthesised; note text is test-only. Headphones help: the creature hears what you hear.</p>
+    <p class="temp">This is a test build for movement, cameras, the stalker's senses, hiding and saving — not the final game, which is planned in Unreal Engine 5.8. Temporary: characters are anime-style stand-ins built in code on one shared Mixamo rig (Derwayne at his stage-1 height of 1.60 m), not real sculpted models — designs without a creator reference are provisional; the creature is the same rig stretched; the level is greybox; all sound is synthesised; note text is test-only. Headphones help: the creature hears what you hear.</p>
   </div>
+</div>
+<div id="gallery" hidden>
+  <div id="gdrag"></div><div id="glabels"></div>
+  <div id="gtop"><button id="gback">◀ Back</button><span>Characters · anime-style stand-ins on a shared temporary rig</span></div>
+  <div id="gbar"><button id="gprev" aria-label="Previous">◀</button><p id="gnote"></p><button id="gnext" aria-label="Next">▶</button></div>
 </div>
 <div id="loading">Loading…</div>
 
