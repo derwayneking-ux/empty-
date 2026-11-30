@@ -17,13 +17,14 @@ function regionOf(bone) {
   if (/Head|Neck|Eye/.test(n)) return 'skin';
   if (/Hand/.test(n)) return 'hands';
   if (/ForeArm/.test(n)) return 'sleeve';
+  if (/^(Left|Right)Arm$/.test(n)) return 'upper';
   if (/Arm|Shoulder|Spine/.test(n)) return 'top';
   if (/Foot|Toe/.test(n)) return 'shoes';
   return 'pants'; // Hips, UpLeg, Leg
 }
 
 function colourFor(look, region) {
-  let c = look[region];
+  let c = region === 'upper' ? (look.upper ?? look.top) : look[region];
   if (c === 'skin') c = look.skin;
   if (region === 'skin') c = look.skin;
   return new THREE.Color(c);
@@ -91,6 +92,11 @@ function buildHair(look) {
       for (let i = -1; i <= 1; i++) grp.add(aim(cone(3.6, 30, mat), V(i * 1.2, 16, -10.5), V(i * 0.08, -1, -0.45)));
     }
   }
+  if (H.band) {
+    const bm = toon(H.band);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(11.1, 0.9, 6, 32), bm); band.position.set(0, 10.8, 0.6); band.rotation.x = Math.PI / 2 - 0.22; band.scale.set(1, 1.08, 1); grp.add(band);
+    for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, 18, 0.5), bm); t.position.set(s * 2.2, 2.5, -12.0); t.rotation.set(0.3, 0, s * 0.18); grp.add(t); }
+  }
   return grp;
 }
 
@@ -109,6 +115,56 @@ function buildFace(look, bones) {
   }
   const mouth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 0.3), toon(0x5a2a26)); mouth.position.set(0, 1.0, 9.8); grp.add(mouth);
   return grp;
+}
+
+// Size of the body part a bone moves most, in that bone's local units.
+function measureBone(meshes, bone) {
+  let best = null;
+  for (const mesh of meshes) {
+    const bi = mesh.skeleton.bones.indexOf(bone); if (bi < 0) continue;
+    const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position;
+    const M = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[bi], mesh.bindMatrix);
+    const box = new THREE.Box3(), v = new THREE.Vector3(); let n = 0;
+    for (let i = 0; i < si.count; i++) {
+      let b = 0, w = -1; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } }
+      if (b !== bi) continue; v.fromBufferAttribute(pos, i).applyMatrix4(M); box.expandByPoint(v); n++;
+    }
+    if (n > 20 && (!best || n > best.n)) best = { n, box };
+  }
+  return best && best.box;
+}
+
+// Clothing pieces fitted to the measured body part.
+function addPieces(look, meshes, bones) {
+  for (const pc of look.pieces || []) {
+    const mat = toon(pc.color);
+    const sides = pc.bone.includes('*') ? ['Left', 'Right'].map((s) => pc.bone.replace('*', s)) : [pc.bone];
+    for (const bn of sides) {
+      const bone = bones[bn]; if (!bone) continue;
+      const box = measureBone(meshes, bone); if (!box) continue;
+      const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+      const r = Math.max(sz.x, sz.z) / 2;
+      let m;
+      if (pc.type === 'wrap') { // band around a limb, from..to along its long axis (0..1)
+        const ax = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z';
+        const cross = ['x', 'y', 'z'].filter((a) => a !== ax).map((a) => sz[a]);
+        const rr = Math.max(...cross) / 2, len = sz[ax];
+        const a0 = box.min[ax] + len * pc.from, a1 = box.min[ax] + len * pc.to;
+        m = new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.04, rr * 1.06, a1 - a0, 14, 1, true), mat); m.material.side = THREE.DoubleSide;
+        m.position.copy(c); m.position[ax] = (a0 + a1) / 2;
+        if (ax === 'x') m.rotation.z = Math.PI / 2; else if (ax === 'z') m.rotation.x = Math.PI / 2;
+      } else if (pc.type === 'ring') { // collar, hood roll, belt, headband
+        m = new THREE.Mesh(new THREE.TorusGeometry(r * (pc.scale || 1.05), r * (pc.thick || 0.18), 8, 24), mat);
+        m.rotation.x = Math.PI / 2; m.scale.set(1, (sz.z / sz.x) || 1, 1);
+        m.position.set(c.x, box.min.y + sz.y * (pc.at ?? 0.5), c.z + r * (pc.back || 0));
+      } else if (pc.type === 'tails') { // headband tails / jacket tails hanging back
+        m = new THREE.Group();
+        for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(r * 0.35, sz.y * (pc.len || 0.8), r * 0.06), mat);
+          t.position.set(c.x + s * r * 0.25, box.min.y + sz.y * (pc.at ?? 0.5) - sz.y * (pc.len || 0.8) / 2, box.min.z - r * 0.05); t.rotation.x = 0.25; t.rotation.z = s * 0.12; m.add(t); }
+      }
+      if (m) { m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); bone.add(m); }
+    }
+  }
 }
 
 // Head size in head-bone local units, from the vertices the Head bone moves most.
@@ -143,6 +199,7 @@ export function dressAnime(root, look) {
   const b = look.build || {};
   if (b.armXZ && b.armXZ !== 1) for (const s of ['Left', 'Right']) for (const p of ['Arm', 'ForeArm']) bones[s + p]?.scale.set(b.armXZ, 1, b.armXZ);
   if (b.shoulderX) for (const s of ['Left', 'Right']) bones[s + 'Shoulder']?.scale.set(1, b.shoulderX, 1);
+  addPieces(look, meshes, bones);
   const extras = { spin: [] };
   if (bones.Head) {
     // fit the hair/face kit (designed for a 10.6 cm head centred at 0,9.6,0.4) to this rig's real head

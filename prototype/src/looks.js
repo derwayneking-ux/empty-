@@ -9,23 +9,37 @@
 export const LOOKS = {
   PC_Derwayne: {
     name: 'Derwayne (protagonist)', side: 'Protagonist', height: 1.60, heightSrc: 'data/height_stages.csv (S9)',
-    note: 'PROVISIONAL design. No appearance reference yet (D6). Separate from both antagonist Derwaynes.',
-    hair: { style: 'spiky', color: 0x1b1714 }, eyes: 0x6a4a2e, skin: 0xb98563,
-    top: 0x2f3a33, sleeve: 0x2f3a33, hands: 'skin', pants: 0x2b2d33, shoes: 0x1a1a1c, accent: 0x6b5a3a,
-    build: { armXZ: 1.0 },
+    note: 'PROPOSED design (creator asked me to design him, 2026-11-30). Charcoal hooded jacket over a deep-violet shirt: the violet hints at his late-game purple magic. Brown eyes, so nothing echoes the Author Derwayne\'s purple eyes (rule 3, D13).',
+    hair: { style: 'spiky', color: 0x16110f }, eyes: 0x5a3b22, skin: 0xa8734f,
+    top: 0x2a2b31, sleeve: 0x2a2b31, hands: 'skin', pants: 0x30343a, shoes: 0x17171a, accent: 0x5b2e8f,
+    pieces: [
+      { type: 'ring', bone: 'Neck', color: 0x2a2b31, at: 0.25, scale: 1.35, thick: 0.38, back: -0.25 }, // hood rolled at the neck
+      { type: 'ring', bone: 'Spine2', color: 0x5b2e8f, at: 0.82, scale: 0.98, thick: 0.08 },             // violet shirt collar
+      { type: 'wrap', bone: '*ForeArm', color: 0x5b2e8f, from: 0.78, to: 0.9 },                           // violet cuff lining
+      { type: 'ring', bone: 'Hips', color: 0x1c1c1f, at: 0.85, scale: 1.02, thick: 0.1 },                 // belt
+      { type: 'wrap', bone: '*Leg', color: 0x1c1d21, from: 0.0, to: 0.22 },                               // boot tops
+    ],
+    build: { armXZ: 0.96 },
   },
   ALLY_Hailey: {
     name: 'Hailey (ally, "Hailey HR")', side: 'Protagonist side', height: 1.60, heightSrc: 'data/height_stages.csv (S9)',
-    note: 'PROVISIONAL design. Kept visibly different from the twins Hailey R and Hailey B (rule 5). No reference yet (D6, D11).',
-    hair: { style: 'ponytail', color: 0x2a1b14 }, eyes: 0x4f7fa6, skin: 0xe2b694,
-    top: 0x5b6d7c, sleeve: 'skin', hands: 'skin', pants: 0x2d3340, shoes: 0x3a2c22, accent: 0xa9c8e8,
+    note: 'PROPOSED design (creator asked me to design her, 2026-11-30). Baby-blue jacket (her magic colour), white top, dark trousers, high ponytail. Deliberately unlike the twins: no long wavy hair, no white bodysuit, no red (rule 5).',
+    hair: { style: 'ponytail', color: 0x3a2416 }, eyes: 0x4b7fae, skin: 0xe6bd9c,
+    top: 0x8fc3e6, sleeve: 0x8fc3e6, hands: 'skin', pants: 0x2a2f3b, shoes: 0xc9ced4, accent: 0x9fd0f0,
+    pieces: [
+      { type: 'wrap', bone: '*ForeArm', color: 0xd7dde3, from: 0.82, to: 0.92 },             // light cuffs
+      { type: 'wrap', bone: '*Foot', color: 0x9fd0f0, from: 0.55, to: 0.75 },                // shoe stripe
+    ],
     build: { armXZ: 0.9, shoulderX: 0.9 },
   },
   ALLY_Matthew: {
     name: 'Matthew (ally)', side: 'Protagonist side', height: 1.83, heightSrc: 'data/height_stages.csv (S9)',
-    note: 'Lean build (rule 8). Green/blue glow removed for now, as the creator asked. Hair from the creator\'s colour reference; rest PROVISIONAL.',
-    hair: { style: 'spiky', color: 0x111318 }, eyes: 0x3f7a7a, skin: 0xe8c3a6,
-    top: 0x1d3b3a, sleeve: 0x1d3b3a, hands: 'skin', pants: 0x26282d, shoes: 0x202022, accent: 0x2f6f8f,
+    note: 'From the creator\'s green-and-blue picture: messy black hair, dark teal sleeveless top, blue hand wraps, green-blue eyes. Kept lean, not the picture\'s muscles (rule 8). Energy glow off until his late-game magic.',
+    hair: { style: 'spiky', color: 0x0e1116, band: 0x1f8a6c }, eyes: 0x2fb39a, skin: 0xeac7ab,
+    top: 0x15474a, upper: 'skin', sleeve: 'skin', hands: 'skin', pants: 0x1d2326, shoes: 0x16181a, accent: 0x2fb39a,
+    pieces: [
+      { type: 'wrap', bone: '*ForeArm', color: 0x6fb6e0, from: 0.45, to: 0.98 },            // blue hand wraps
+    ],
     build: { armXZ: 0.86 },
   },
   INV_HaileyR: {

@@ -27233,12 +27233,13 @@
     if (/Head|Neck|Eye/.test(n)) return "skin";
     if (/Hand/.test(n)) return "hands";
     if (/ForeArm/.test(n)) return "sleeve";
+    if (/^(Left|Right)Arm$/.test(n)) return "upper";
     if (/Arm|Shoulder|Spine/.test(n)) return "top";
     if (/Foot|Toe/.test(n)) return "shoes";
     return "pants";
   }
   function colourFor(look, region) {
-    let c = look[region];
+    let c = region === "upper" ? look.upper ?? look.top : look[region];
     if (c === "skin") c = look.skin;
     if (region === "skin") c = look.skin;
     return new Color(c);
@@ -27337,6 +27338,20 @@
         for (let i = -1; i <= 1; i++) grp.add(aim(cone(3.6, 30, mat), V(i * 1.2, 16, -10.5), V(i * 0.08, -1, -0.45)));
       }
     }
+    if (H2.band) {
+      const bm = toon(H2.band);
+      const band = new Mesh(new TorusGeometry(11.1, 0.9, 6, 32), bm);
+      band.position.set(0, 10.8, 0.6);
+      band.rotation.x = Math.PI / 2 - 0.22;
+      band.scale.set(1, 1.08, 1);
+      grp.add(band);
+      for (const s of [-1, 1]) {
+        const t = new Mesh(new BoxGeometry(2.2, 18, 0.5), bm);
+        t.position.set(s * 2.2, 2.5, -12);
+        t.rotation.set(0.3, 0, s * 0.18);
+        grp.add(t);
+      }
+    }
     return grp;
   }
   function buildFace(look, bones) {
@@ -27374,6 +27389,80 @@
     mouth.position.set(0, 1, 9.8);
     grp.add(mouth);
     return grp;
+  }
+  function measureBone(meshes, bone) {
+    let best = null;
+    for (const mesh of meshes) {
+      const bi = mesh.skeleton.bones.indexOf(bone);
+      if (bi < 0) continue;
+      const g2 = mesh.geometry, si = g2.attributes.skinIndex, sw = g2.attributes.skinWeight, pos = g2.attributes.position;
+      const M = new Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[bi], mesh.bindMatrix);
+      const box2 = new Box3(), v = new Vector3();
+      let n = 0;
+      for (let i = 0; i < si.count; i++) {
+        let b = 0, w = -1;
+        for (let k = 0; k < 4; k++) {
+          const wk = sw.getComponent(i, k);
+          if (wk > w) {
+            w = wk;
+            b = si.getComponent(i, k);
+          }
+        }
+        if (b !== bi) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(M);
+        box2.expandByPoint(v);
+        n++;
+      }
+      if (n > 20 && (!best || n > best.n)) best = { n, box: box2 };
+    }
+    return best && best.box;
+  }
+  function addPieces(look, meshes, bones) {
+    for (const pc of look.pieces || []) {
+      const mat = toon(pc.color);
+      const sides = pc.bone.includes("*") ? ["Left", "Right"].map((s) => pc.bone.replace("*", s)) : [pc.bone];
+      for (const bn of sides) {
+        const bone = bones[bn];
+        if (!bone) continue;
+        const box2 = measureBone(meshes, bone);
+        if (!box2) continue;
+        const c = box2.getCenter(new Vector3()), sz = box2.getSize(new Vector3());
+        const r = Math.max(sz.x, sz.z) / 2;
+        let m;
+        if (pc.type === "wrap") {
+          const ax = sz.x >= sz.y && sz.x >= sz.z ? "x" : sz.y >= sz.z ? "y" : "z";
+          const cross = ["x", "y", "z"].filter((a) => a !== ax).map((a) => sz[a]);
+          const rr = Math.max(...cross) / 2, len = sz[ax];
+          const a0 = box2.min[ax] + len * pc.from, a1 = box2.min[ax] + len * pc.to;
+          m = new Mesh(new CylinderGeometry(rr * 1.04, rr * 1.06, a1 - a0, 14, 1, true), mat);
+          m.material.side = DoubleSide;
+          m.position.copy(c);
+          m.position[ax] = (a0 + a1) / 2;
+          if (ax === "x") m.rotation.z = Math.PI / 2;
+          else if (ax === "z") m.rotation.x = Math.PI / 2;
+        } else if (pc.type === "ring") {
+          m = new Mesh(new TorusGeometry(r * (pc.scale || 1.05), r * (pc.thick || 0.18), 8, 24), mat);
+          m.rotation.x = Math.PI / 2;
+          m.scale.set(1, sz.z / sz.x || 1, 1);
+          m.position.set(c.x, box2.min.y + sz.y * (pc.at ?? 0.5), c.z + r * (pc.back || 0));
+        } else if (pc.type === "tails") {
+          m = new Group();
+          for (const s of [-1, 1]) {
+            const t = new Mesh(new BoxGeometry(r * 0.35, sz.y * (pc.len || 0.8), r * 0.06), mat);
+            t.position.set(c.x + s * r * 0.25, box2.min.y + sz.y * (pc.at ?? 0.5) - sz.y * (pc.len || 0.8) / 2, box2.min.z - r * 0.05);
+            t.rotation.x = 0.25;
+            t.rotation.z = s * 0.12;
+            m.add(t);
+          }
+        }
+        if (m) {
+          m.traverse((o) => {
+            if (o.isMesh) o.castShadow = true;
+          });
+          bone.add(m);
+        }
+      }
+    }
   }
   function measureHead(meshes, head) {
     let best = null;
@@ -27427,6 +27516,7 @@
     const b = look.build || {};
     if (b.armXZ && b.armXZ !== 1) for (const s of ["Left", "Right"]) for (const p of ["Arm", "ForeArm"]) bones[s + p]?.scale.set(b.armXZ, 1, b.armXZ);
     if (b.shoulderX) for (const s of ["Left", "Right"]) bones[s + "Shoulder"]?.scale.set(1, b.shoulderX, 1);
+    addPieces(look, meshes, bones);
     const extras = { spin: [] };
     if (bones.Head) {
       const kit = new Group();
@@ -27483,33 +27573,51 @@
       side: "Protagonist",
       height: 1.6,
       heightSrc: "data/height_stages.csv (S9)",
-      note: "PROVISIONAL design. No appearance reference yet (D6). Separate from both antagonist Derwaynes.",
-      hair: { style: "spiky", color: 1775380 },
-      eyes: 6965806,
-      skin: 12158307,
-      top: 3095091,
-      sleeve: 3095091,
+      note: "PROPOSED design (creator asked me to design him, 2026-11-30). Charcoal hooded jacket over a deep-violet shirt: the violet hints at his late-game purple magic. Brown eyes, so nothing echoes the Author Derwayne's purple eyes (rule 3, D13).",
+      hair: { style: "spiky", color: 1446159 },
+      eyes: 5913378,
+      skin: 11039567,
+      top: 2763569,
+      sleeve: 2763569,
       hands: "skin",
-      pants: 2829619,
-      shoes: 1710620,
-      accent: 7035450,
-      build: { armXZ: 1 }
+      pants: 3159098,
+      shoes: 1513242,
+      accent: 5975695,
+      pieces: [
+        { type: "ring", bone: "Neck", color: 2763569, at: 0.25, scale: 1.35, thick: 0.38, back: -0.25 },
+        // hood rolled at the neck
+        { type: "ring", bone: "Spine2", color: 5975695, at: 0.82, scale: 0.98, thick: 0.08 },
+        // violet shirt collar
+        { type: "wrap", bone: "*ForeArm", color: 5975695, from: 0.78, to: 0.9 },
+        // violet cuff lining
+        { type: "ring", bone: "Hips", color: 1842207, at: 0.85, scale: 1.02, thick: 0.1 },
+        // belt
+        { type: "wrap", bone: "*Leg", color: 1842465, from: 0, to: 0.22 }
+        // boot tops
+      ],
+      build: { armXZ: 0.96 }
     },
     ALLY_Hailey: {
       name: 'Hailey (ally, "Hailey HR")',
       side: "Protagonist side",
       height: 1.6,
       heightSrc: "data/height_stages.csv (S9)",
-      note: "PROVISIONAL design. Kept visibly different from the twins Hailey R and Hailey B (rule 5). No reference yet (D6, D11).",
-      hair: { style: "ponytail", color: 2759444 },
-      eyes: 5210022,
-      skin: 14857876,
-      top: 5991804,
-      sleeve: "skin",
+      note: "PROPOSED design (creator asked me to design her, 2026-11-30). Baby-blue jacket (her magic colour), white top, dark trousers, high ponytail. Deliberately unlike the twins: no long wavy hair, no white bodysuit, no red (rule 5).",
+      hair: { style: "ponytail", color: 3810326 },
+      eyes: 4947886,
+      skin: 15121820,
+      top: 9421798,
+      sleeve: 9421798,
       hands: "skin",
-      pants: 2962240,
-      shoes: 3812386,
-      accent: 11127016,
+      pants: 2764603,
+      shoes: 13225684,
+      accent: 10473712,
+      pieces: [
+        { type: "wrap", bone: "*ForeArm", color: 14147043, from: 0.82, to: 0.92 },
+        // light cuffs
+        { type: "wrap", bone: "*Foot", color: 10473712, from: 0.55, to: 0.75 }
+        // shoe stripe
+      ],
       build: { armXZ: 0.9, shoulderX: 0.9 }
     },
     ALLY_Matthew: {
@@ -27517,16 +27625,21 @@
       side: "Protagonist side",
       height: 1.83,
       heightSrc: "data/height_stages.csv (S9)",
-      note: "Lean build (rule 8). Green/blue glow removed for now, as the creator asked. Hair from the creator's colour reference; rest PROVISIONAL.",
-      hair: { style: "spiky", color: 1119e3 },
-      eyes: 4160122,
-      skin: 15254438,
-      top: 1915706,
-      sleeve: 1915706,
+      note: "From the creator's green-and-blue picture: messy black hair, dark teal sleeveless top, blue hand wraps, green-blue eyes. Kept lean, not the picture's muscles (rule 8). Energy glow off until his late-game magic.",
+      hair: { style: "spiky", color: 921878, band: 2067052 },
+      eyes: 3126170,
+      skin: 15386539,
+      top: 1394506,
+      upper: "skin",
+      sleeve: "skin",
       hands: "skin",
-      pants: 2500653,
-      shoes: 2105378,
-      accent: 3108751,
+      pants: 1909542,
+      shoes: 1447962,
+      accent: 3126170,
+      pieces: [
+        { type: "wrap", bone: "*ForeArm", color: 7321312, from: 0.45, to: 0.98 }
+        // blue hand wraps
+      ],
       build: { armXZ: 0.86 }
     },
     INV_HaileyR: {
