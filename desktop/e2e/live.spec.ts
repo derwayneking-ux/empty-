@@ -75,7 +75,7 @@ test("live HUD builds a creation and presents a report", async ({ page }) => {
   await expect(page.getByTestId("callassist")).toBeVisible();
   await expect(page.getByTestId("call-costs")).toContainText("No phone number");
   await page.getByTestId("run-call-tests").click();
-  await expect(page.getByTestId("call-tests-score")).toContainText("/15 PASSED", { timeout: 20_000 });
+  await expect(page.getByTestId("call-tests-score")).toContainText("/20 PASSED", { timeout: 20_000 });
   await page.getByTestId("scenario-spam").click();
   await expect(page.getByTestId("caller-says")).toBeVisible({ timeout: 8000 }); // answered after a couple of rings
   await page.getByTestId("caller-says").fill("Hello, this is about your car's extended warranty");

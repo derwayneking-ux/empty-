@@ -41,6 +41,10 @@ async def check(name: str, coro) -> dict:
 
 
 async def main() -> int:
+    # A Windows console uses a legacy code page; the report has characters it cannot show (narrow spaces in dates).
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     d = Path(tempfile.mkdtemp())
     os.environ.setdefault("ASSISTANT_DATA_DIR", str(d / "data"))
     os.environ.setdefault("ASSISTANT_WORKSPACE", str(d / "ws"))
