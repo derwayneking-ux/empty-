@@ -17,3 +17,6 @@ playwright-report/
 *.egg-info/
 desktop/public/vision/
 core/.atlas-soak/
+
+# Upstream projects fetched by third_party/install.py
+third_party/src/
