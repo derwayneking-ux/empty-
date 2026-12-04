@@ -1,0 +1,115 @@
+name: Build and test
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  windows-installer:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install Atlas and PyInstaller
+        run: python -m pip install . pyinstaller
+      - name: Freeze the app
+        run: pyinstaller --noconfirm packaging/atlas.spec
+
+      - name: Smoke test the frozen app (start, window page, Claude client loads, CLI, stop)
+        shell: pwsh
+        run: |
+          $env:ATLAS_NO_WINDOW = "1"
+          $env:ATLAS_DATA_DIR = "$env:RUNNER_TEMP\atlas-smoke"
+          $p = Start-Process -FilePath dist\Atlas\Atlas.exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-RestMethod http://127.0.0.1:8765/api/health).app -eq "atlas") { $ok = $true; break } } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log" -ErrorAction SilentlyContinue; throw "Atlas.exe did not start" }
+          $page = (Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing).Content
+          if ($page -notmatch "<title>Atlas</title>") { throw "Atlas.exe did not serve its window" }
+          # A chat with a made-up Claude key must come back as a clear message (proves the Claude client is bundled).
+          Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/keys -Headers @{ "x-atlas-client" = "1" } -ContentType "application/json" -Body '{"provider":"anthropic","key":"sk-ant-not-a-real-key"}' | Out-Null
+          try { Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/chat -Headers @{ "x-atlas-client" = "1" } -ContentType "application/json" -Body '{"text":"hi"}'; throw "chat with a fake key should fail" }
+          catch { $msg = $_.ErrorDetails.Message; "chat answer: $msg"; if ($msg -notmatch "Claude|AI service|internet") { throw "Unexpected chat error: $msg" } }
+          & dist\Atlas\atlas-cli.exe mcp add docs --url https://mcp.example.com/mcp --transport streamable-http --include "search,read_*"
+          if ($LASTEXITCODE -ne 0) { throw "atlas-cli mcp add failed" }
+          & dist\Atlas\atlas-cli.exe mcp list
+          & dist\Atlas\Atlas.exe --stop
+          if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force; throw "Atlas.exe --stop did not stop it" }
+          if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Quiet -ErrorAction SilentlyContinue) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log"; throw "Atlas logged an error" }
+
+      - name: Busy port test (another program already uses 8765)
+        shell: pwsh
+        run: |
+          $env:ATLAS_NO_WINDOW = "1"
+          $env:ATLAS_DATA_DIR = "$env:RUNNER_TEMP\atlas-port"
+          $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 8765); $l.Start()
+          $p = Start-Process -FilePath dist\Atlas\Atlas.exe -PassThru
+          $port = $null
+          for ($i = 0; $i -lt 60; $i++) { if (Test-Path "$env:ATLAS_DATA_DIR\port.txt") { $port = (Get-Content "$env:ATLAS_DATA_DIR\port.txt").Trim(); break }; Start-Sleep 1 }
+          if (-not $port -or $port -eq "8765") { $l.Stop(); throw "Atlas did not pick another port" }
+          $h = Invoke-RestMethod "http://127.0.0.1:$port/api/health"
+          & dist\Atlas\Atlas.exe --stop
+          [void]$p.WaitForExit(20000)
+          $l.Stop()
+          if ($h.app -ne "atlas") { throw "Atlas on port $port did not answer" }
+          "Atlas moved to port $port"
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $ver = (python -c "import atlas; print(atlas.__version__)").Trim()
+          & $iscc /DAppVersion=$ver packaging\atlas.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      - name: Install, start, upgrade while running, uninstall
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $setup = (Get-Item dist\Atlas-Setup-*.exe).FullName
+          $app = "$env:LOCALAPPDATA\Programs\Atlas"
+          $env:ATLAS_NO_WINDOW = "1"
+          $env:ATLAS_DATA_DIR = "$env:RUNNER_TEMP\atlas-installed"
+          function Wait-Atlas { for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-RestMethod http://127.0.0.1:8765/api/health).app -eq "atlas") { return $true } } catch { Start-Sleep 1 } }; return $false }
+          # Wait on the installer alone (Start-Process -Wait would also wait for anything it starts).
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          if (-not $p.WaitForExit(240000) -or $p.ExitCode -ne 0) { throw "Install failed" }
+          if (-not (Test-Path "$app\Atlas.exe")) { throw "Atlas.exe was not installed" }
+          Start-Process "$app\Atlas.exe"
+          if (-not (Wait-Atlas)) { throw "Installed Atlas did not start" }
+          "Installed and running."
+          $log = "$env:RUNNER_TEMP\upgrade.log"
+          $p2 = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$log" -PassThru
+          if (-not $p2.WaitForExit(240000)) { Get-Content $log -Tail 60; throw "Upgrade hung while Atlas was running" }
+          if ($p2.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "Upgrade failed: exit $($p2.ExitCode)" }
+          Start-Process "$app\Atlas.exe"
+          if (-not (Wait-Atlas)) { throw "Atlas did not start after the upgrade" }
+          "Upgraded while running, and it starts again."
+          $un = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          if (-not $un.WaitForExit(120000)) { throw "Uninstall hung" }
+          Start-Sleep 3
+          try { Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 2 | Out-Null; throw "Atlas still running after uninstall" } catch { if ($_.Exception.Message -match "still running") { throw } }
+          if (Test-Path "$app\Atlas.exe") { throw "Uninstall left Atlas.exe behind" }
+          "Uninstalled cleanly."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atlas-Setup
+          path: dist/Atlas-Setup-*.exe
+          retention-days: 30
