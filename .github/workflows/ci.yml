@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Desktop test dependencies (X display, accessibility, input, OCR)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus-x11 at-spi2-core python3-gi python3-pyatspi gir1.2-gtk-3.0 \
+            gir1.2-atspi-2.0 xdotool xclip tesseract-ocr
+      - run: python -m venv .venv && .venv/bin/pip install -e "core[dev]"
+      - run: .venv/bin/python -m playwright install --with-deps chromium
+      - name: Tests under a real X display and D-Bus session
+        run: cd core && xvfb-run -a dbus-run-session -- ../.venv/bin/pytest -q -rs
+
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: python -m venv .venv && .venv/bin/pip install -e "core[dev]"
+      - run: cd desktop && npm ci
+      - run: cd desktop && npm run build && npm test
+      - run: cd desktop && npx playwright install --with-deps chromium
+      - run: cd desktop && npx playwright test --trace off
+
+  tauri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: cd desktop && npm ci && npx tauri build --no-bundle

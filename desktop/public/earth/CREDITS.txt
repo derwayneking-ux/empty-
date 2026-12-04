@@ -1,0 +1,2 @@
+Earth textures copied from the three-globe package (MIT licence, github.com/vasturiano/three-globe).
+The imagery is NASA Blue Marble / Visible Earth (public domain).

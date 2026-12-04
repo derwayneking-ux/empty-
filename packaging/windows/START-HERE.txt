@@ -1,0 +1,61 @@
+ATLAS - START HERE (Windows)
+============================
+
+1. INSTALL (once)
+   Double-click Atlas-Setup.exe and click Next until it finishes. No administrator rights needed.
+   If Windows says "Windows protected your PC" (the app is not signed yet):
+   click "More info", then "Run anyway".
+
+2. OPEN ATLAS
+   Double-click the Atlas icon on your desktop. Atlas opens in its own window.
+   There is no black command window to keep open.
+
+3. FIRST TIME ONLY: PASTE YOUR KEY
+   Atlas shows a welcome screen. Click the console.groq.com link, create a free key,
+   copy it, paste it into the box and click "Start Atlas". That's it: no files to edit,
+   no restart. (Make a NEW key. Keys pasted into a chat are not safe: delete those.)
+
+4. TRY IT
+   - Type or say: "show me the earth", "satellite view", "show me New York",
+     "show me earthquakes", "where is the space station", "zoom out".
+   - Or ask anything on the Home page.
+   - To talk, click "Push to talk", speak, click again.
+
+MAKE IT YOURS
+   Settings (left menu): rename the assistant, say what it calls you, pick the AI brain and
+   add or remove keys, link email and calendar, set up phone calls, see and delete what it
+   remembers, and "Reset for a new person" before you hand the computer to someone else.
+
+ALWAYS ON
+   Closing the window keeps Atlas running by the clock (the Atlas icon in the notification
+   area), so reminders still reach you. It starts quietly when you sign in to Windows
+   (switch this off in Settings). Right-click the icon: Open, Pause listening,
+   Check for updates, Turn off.
+
+TURN IT OFF
+   Right-click the Atlas icon by the clock > Turn off, or "Turn off Atlas" at the bottom left,
+   or Start menu > Atlas > Stop Atlas. Opening the desktop icon again just brings the window back.
+
+WHAT WORKS ON WINDOWS
+   - Chat with planning and self-checking, voice input (Groq) and spoken replies (Fish Audio).
+   - The Earth view: 3D globe, satellite view, fly to any place, live earthquakes and
+     the space station (these live parts need the internet).
+   - Files in your Atlas workspace folder (C:\Users\<you>\AtlasWorkspace).
+   - Its own web browser (Microsoft Edge, in a separate private window).
+   - Controlling Windows apps through UI Automation: opening apps, reading windows,
+     typing, clicking buttons. Apps running as administrator cannot be controlled.
+   - Approvals: anything risky (sending, buying, uploading, deleting) waits for your click.
+
+SAFETY
+   - Atlas only listens on your own computer (127.0.0.1). Nobody else can reach it.
+   - Your key lives only in C:\Users\<you>\.atlas\atlas.env. Never share that file.
+   - Copilot mode (the default) asks before Atlas changes anything.
+
+IF SOMETHING GOES WRONG
+   - Window is blank or white: wait 10 seconds; Atlas may still be starting.
+   - Still stuck: Start menu > Atlas > Stop Atlas, then open Atlas again.
+   - A log is kept at C:\Users\<you>\.atlas\atlas.log
+
+UNINSTALL
+   Start menu > Atlas > Uninstall Atlas. Your settings and history stay in
+   C:\Users\<you>\.atlas; delete that folder too if you want everything gone.

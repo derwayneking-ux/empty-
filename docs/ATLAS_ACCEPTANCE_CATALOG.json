@@ -1,0 +1,1068 @@
+{
+  "schema_version": 1,
+  "title": "Atlas 30 / 80 / 29 Acceptance Catalog",
+  "purpose": "A measurable product contract. Counts describe the target inventory, not a claim that every item is already implemented.",
+  "status_definitions": {
+    "tested": "Automated tests cover the behaviour; this does not imply a live external service or the user's device was tested.",
+    "implemented": "A code path exists, but test coverage and/or end-to-end confidence is incomplete.",
+    "partial": "Some of the capability exists, but the full stated behaviour is not complete or live-verified.",
+    "blocked": "A current platform/API boundary prevents this capability through the existing route.",
+    "planned": "Not implemented in the supplied source archive."
+  },
+  "counts": {
+    "features": 30,
+    "capabilities": 80,
+    "functions": 29
+  },
+  "features": [
+    {
+      "id": "F01",
+      "name": "Multi-brain Router",
+      "area": "Intelligence",
+      "status": "partial",
+      "stage": "1-2",
+      "evidence_note": "Route by task role; preserve context and tool state across fallback. Provider adapters have mocked coverage; live provider quality is unverified."
+    },
+    {
+      "id": "F02",
+      "name": "Offline Brain",
+      "area": "Intelligence",
+      "status": "partial",
+      "stage": "2",
+      "evidence_note": "Detect an installed local model, check readiness and honor local-only mode. Local provider availability depends on the user machine."
+    },
+    {
+      "id": "F03",
+      "name": "Council / Consensus Mode",
+      "area": "Intelligence",
+      "status": "partial",
+      "stage": "3",
+      "evidence_note": "Run scoped independent analyses, expose disagreement and let a verifier resolve evidence conflicts. Existing council code is not yet production-proven."
+    },
+    {
+      "id": "F04",
+      "name": "Plan–Act–Verify Mission Planner",
+      "area": "Intelligence",
+      "status": "tested",
+      "stage": "1-2",
+      "evidence_note": "Turn a request into bounded steps, execute through permissioned tools and report evidence-backed completion."
+    },
+    {
+      "id": "F05",
+      "name": "Personal Memory",
+      "area": "Memory",
+      "status": "tested",
+      "stage": "1-2",
+      "evidence_note": "Save user-approved stable facts and preferences, deduplicate repeated facts and let the user inspect them."
+    },
+    {
+      "id": "F06",
+      "name": "Episodic Memory",
+      "area": "Memory",
+      "status": "partial",
+      "stage": "4",
+      "evidence_note": "Store time-stamped event/task summaries and retrieve them with project context; tested coverage is incomplete."
+    },
+    {
+      "id": "F07",
+      "name": "Semantic Memory Search",
+      "area": "Memory",
+      "status": "partial",
+      "stage": "4",
+      "evidence_note": "Combine keyword and embedding retrieval; quality, ranking and deletion need broader evaluation."
+    },
+    {
+      "id": "F08",
+      "name": "Knowledge Vault",
+      "area": "Knowledge",
+      "status": "partial",
+      "stage": "4",
+      "evidence_note": "Ingest user documents with source metadata, keep chunks traceable and cite the exact source."
+    },
+    {
+      "id": "F09",
+      "name": "Privacy & Memory Centre",
+      "area": "Security",
+      "status": "tested",
+      "stage": "1-4",
+      "evidence_note": "Pause memory, inspect/correct/delete saved items and make data handling visible. Verify deletion across indexes and backups."
+    },
+    {
+      "id": "F10",
+      "name": "Deep Research Workbench",
+      "area": "Research",
+      "status": "partial",
+      "stage": "3-5",
+      "evidence_note": "Run multi-pass searches, read primary pages, compare evidence and preserve citations. Live web access must be tested outside mocks."
+    },
+    {
+      "id": "F11",
+      "name": "Source Integrity Engine",
+      "area": "Research",
+      "status": "partial",
+      "stage": "5",
+      "evidence_note": "Track claims to sources, distinguish search snippets from pages read, check freshness and flag unsupported claims."
+    },
+    {
+      "id": "F12",
+      "name": "Document Intelligence",
+      "area": "Knowledge",
+      "status": "tested",
+      "stage": "1-2",
+      "evidence_note": "Extract text from supported PDF and Word files, state when extraction fails and preserve page-level references where available."
+    },
+    {
+      "id": "F13",
+      "name": "Multimodal Understanding",
+      "area": "Knowledge",
+      "status": "partial",
+      "stage": "5",
+      "evidence_note": "Inspect user-supplied images and supported media with consent and clearly identify unsupported modalities."
+    },
+    {
+      "id": "F14",
+      "name": "Live Voice Engine",
+      "area": "Voice",
+      "status": "partial",
+      "stage": "5",
+      "evidence_note": "Provide streaming speech input/output, low-latency first audio, turn detection and interruption. Hardware latency is not verified here."
+    },
+    {
+      "id": "F15",
+      "name": "Voice Profile Studio",
+      "area": "Voice",
+      "status": "partial",
+      "stage": "5",
+      "evidence_note": "Choose voices, tune speech rate/pronunciation and toggle subtitles/transcripts. Voice quality must be judged on the target PC."
+    },
+    {
+      "id": "F16",
+      "name": "Specialist Agent Workforce",
+      "area": "Agents",
+      "status": "partial",
+      "stage": "3",
+      "evidence_note": "Delegate bounded work to scoped specialists; supervisor retains approvals, shared cancellation and final verification."
+    },
+    {
+      "id": "F17",
+      "name": "Skills Workbench",
+      "area": "Agents",
+      "status": "partial",
+      "stage": "7",
+      "evidence_note": "Create versioned skill definitions, run tests, require review and allow rollback. No untrusted skill runs by default."
+    },
+    {
+      "id": "F18",
+      "name": "Windows Computer Control",
+      "area": "Computer",
+      "status": "tested",
+      "stage": "2",
+      "evidence_note": "Use UI Automation, guarded input and post-action evidence. CI tests exist; the user specific PC and applications are not verified."
+    },
+    {
+      "id": "F19",
+      "name": "Linux Computer Control",
+      "area": "Computer",
+      "status": "tested",
+      "stage": "2",
+      "evidence_note": "Use AT-SPI and native input with observable state changes. Desktop tests require a real display/session."
+    },
+    {
+      "id": "F20",
+      "name": "Browser Operator",
+      "area": "Computer",
+      "status": "tested",
+      "stage": "2",
+      "evidence_note": "Use isolated Playwright sessions, block private-network destinations and require approval for consequential web actions."
+    },
+    {
+      "id": "F21",
+      "name": "Mission Control Dashboard",
+      "area": "Desktop",
+      "status": "tested",
+      "stage": "1-3",
+      "evidence_note": "Show active tasks, milestones, events, approvals and history in one place. Test the built desktop UI end to end."
+    },
+    {
+      "id": "F22",
+      "name": "Verified Action Receipts",
+      "area": "Reliability",
+      "status": "tested",
+      "stage": "2",
+      "evidence_note": "Record intended target, observed result, evidence and a truthful verified/not-verified/unconfirmed outcome."
+    },
+    {
+      "id": "F23",
+      "name": "Approval & Safety Centre",
+      "area": "Security",
+      "status": "tested",
+      "stage": "1-2",
+      "evidence_note": "Classify risk by target, request human approval for sensitive actions, and provide an immediate stop control."
+    },
+    {
+      "id": "F24",
+      "name": "Recovery & Resilience Manager",
+      "area": "Reliability",
+      "status": "tested",
+      "stage": "1-2",
+      "evidence_note": "Persist checkpoints, resume only safe runs and bound repeated failure/retry behaviour."
+    },
+    {
+      "id": "F25",
+      "name": "Phone Link Personal Phone Bridge",
+      "area": "Communication",
+      "status": "implemented",
+      "stage": "1",
+      "evidence_note": "Use Phone Link visible controls for user-approved call handoff and call state. It does not expose the call audio to Atlas."
+    },
+    {
+      "id": "F26",
+      "name": "Live Call Co-pilot",
+      "area": "Communication",
+      "status": "blocked",
+      "stage": "3-5",
+      "evidence_note": "Provide live captions, notes and coaching only when an authorized audio source is actually available and consented to."
+    },
+    {
+      "id": "F27",
+      "name": "AI Receptionist / Answering Line",
+      "area": "Communication",
+      "status": "planned",
+      "stage": "3-5",
+      "evidence_note": "Answer a separate configured number, disclose AI identity, handle bounded requests and transfer to the owner. Requires a hosted provider."
+    },
+    {
+      "id": "F28",
+      "name": "Call Practice Lab",
+      "area": "Communication",
+      "status": "tested",
+      "stage": "1",
+      "evidence_note": "Run simulated caller scenarios, allow spoken practice and produce a performance report. Simulated calls are not real telephony."
+    },
+    {
+      "id": "F29",
+      "name": "Communication Hub",
+      "area": "Communication",
+      "status": "partial",
+      "stage": "1-6",
+      "evidence_note": "Coordinate contacts, reminders, email, calendar and call records with clear permissions and confirmed delivery state."
+    },
+    {
+      "id": "F30",
+      "name": "Connector & Integration Marketplace",
+      "area": "Platform",
+      "status": "planned",
+      "stage": "8",
+      "evidence_note": "Install/connect explicitly approved connectors, show scopes and health, and keep secrets outside prompts and logs."
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "C01",
+      "feature_id": "F01",
+      "name": "Task-role routing",
+      "status": "partial",
+      "acceptance": "Automated test proves task-role routing with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C02",
+      "feature_id": "F01",
+      "name": "Provider health and cooldowns",
+      "status": "partial",
+      "acceptance": "Automated test proves provider health and cooldowns with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C03",
+      "feature_id": "F01",
+      "name": "Context-preserving fallback",
+      "status": "partial",
+      "acceptance": "Automated test proves context-preserving fallback with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C04",
+      "feature_id": "F02",
+      "name": "Local-model discovery",
+      "status": "partial",
+      "acceptance": "Automated test proves local-model discovery with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C05",
+      "feature_id": "F02",
+      "name": "Offline/local-only policy",
+      "status": "partial",
+      "acceptance": "Automated test proves offline/local-only policy with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C06",
+      "feature_id": "F03",
+      "name": "Independent specialist opinions",
+      "status": "partial",
+      "acceptance": "Automated test proves independent specialist opinions with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C07",
+      "feature_id": "F03",
+      "name": "Evidence-based disagreement resolution",
+      "status": "partial",
+      "acceptance": "Automated test proves evidence-based disagreement resolution with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C08",
+      "feature_id": "F04",
+      "name": "Goal decomposition into steps",
+      "status": "tested",
+      "acceptance": "Automated test proves goal decomposition into steps with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C09",
+      "feature_id": "F04",
+      "name": "Dependency-aware execution",
+      "status": "tested",
+      "acceptance": "Automated test proves dependency-aware execution with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C10",
+      "feature_id": "F04",
+      "name": "Evidence-backed completion gate",
+      "status": "tested",
+      "acceptance": "Automated test proves evidence-backed completion gate with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C11",
+      "feature_id": "F05",
+      "name": "User-approved fact storage",
+      "status": "tested",
+      "acceptance": "Automated test proves user-approved fact storage with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C12",
+      "feature_id": "F05",
+      "name": "Preference/profile retrieval",
+      "status": "tested",
+      "acceptance": "Automated test proves preference/profile retrieval with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C13",
+      "feature_id": "F05",
+      "name": "Duplicate fact suppression",
+      "status": "tested",
+      "acceptance": "Automated test proves duplicate fact suppression with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C14",
+      "feature_id": "F06",
+      "name": "Time-stamped episode summaries",
+      "status": "partial",
+      "acceptance": "Automated test proves time-stamped episode summaries with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C15",
+      "feature_id": "F06",
+      "name": "Project-scoped episodic recall",
+      "status": "partial",
+      "acceptance": "Automated test proves project-scoped episodic recall with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C16",
+      "feature_id": "F07",
+      "name": "Keyword search with relevance ranking",
+      "status": "partial",
+      "acceptance": "Automated test proves keyword search with relevance ranking with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C17",
+      "feature_id": "F07",
+      "name": "Embedding/vector retrieval",
+      "status": "partial",
+      "acceptance": "Automated test proves embedding/vector retrieval with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C18",
+      "feature_id": "F07",
+      "name": "Hybrid search with source references",
+      "status": "partial",
+      "acceptance": "Automated test proves hybrid search with source references with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C19",
+      "feature_id": "F08",
+      "name": "PDF/DOCX/text ingestion",
+      "status": "partial",
+      "acceptance": "Automated test proves pdf/docx/text ingestion with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C20",
+      "feature_id": "F08",
+      "name": "Traceable chunks and citations",
+      "status": "partial",
+      "acceptance": "Automated test proves traceable chunks and citations with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C21",
+      "feature_id": "F09",
+      "name": "Inspect and correct stored memory",
+      "status": "tested",
+      "acceptance": "Automated test proves inspect and correct stored memory with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C22",
+      "feature_id": "F09",
+      "name": "Delete memory with index cleanup",
+      "status": "tested",
+      "acceptance": "Automated test proves delete memory with index cleanup with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C23",
+      "feature_id": "F09",
+      "name": "Export or pause memory collection",
+      "status": "tested",
+      "acceptance": "Automated test proves export or pause memory collection with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C24",
+      "feature_id": "F10",
+      "name": "Multi-pass workstream planning",
+      "status": "partial",
+      "acceptance": "Automated test proves multi-pass workstream planning with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C25",
+      "feature_id": "F10",
+      "name": "Fetch and read source pages",
+      "status": "partial",
+      "acceptance": "Automated test proves fetch and read source pages with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C26",
+      "feature_id": "F10",
+      "name": "Research report with source list",
+      "status": "partial",
+      "acceptance": "Automated test proves research report with source list with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C27",
+      "feature_id": "F11",
+      "name": "Claim-to-source ledger",
+      "status": "partial",
+      "acceptance": "Automated test proves claim-to-source ledger with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C28",
+      "feature_id": "F11",
+      "name": "Freshness and contradiction checks",
+      "status": "partial",
+      "acceptance": "Automated test proves freshness and contradiction checks with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C29",
+      "feature_id": "F12",
+      "name": "PDF text extraction with page anchors",
+      "status": "tested",
+      "acceptance": "Automated test proves pdf text extraction with page anchors with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C30",
+      "feature_id": "F12",
+      "name": "DOCX extraction and structure",
+      "status": "tested",
+      "acceptance": "Automated test proves docx extraction and structure with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C31",
+      "feature_id": "F12",
+      "name": "Explicit scanned/unsupported-file warning",
+      "status": "tested",
+      "acceptance": "Automated test proves explicit scanned/unsupported-file warning with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C32",
+      "feature_id": "F13",
+      "name": "Image inspection for user-supplied media",
+      "status": "partial",
+      "acceptance": "Automated test proves image inspection for user-supplied media with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C33",
+      "feature_id": "F13",
+      "name": "Consent-gated vision model handoff",
+      "status": "partial",
+      "acceptance": "Automated test proves consent-gated vision model handoff with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C34",
+      "feature_id": "F14",
+      "name": "Streaming speech recognition",
+      "status": "partial",
+      "acceptance": "Automated test proves streaming speech recognition with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C35",
+      "feature_id": "F14",
+      "name": "Streaming text-to-speech",
+      "status": "partial",
+      "acceptance": "Automated test proves streaming text-to-speech with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C36",
+      "feature_id": "F14",
+      "name": "Voice activity and turn detection",
+      "status": "partial",
+      "acceptance": "Automated test proves voice activity and turn detection with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C37",
+      "feature_id": "F14",
+      "name": "Barge-in interruption and audio cancellation",
+      "status": "partial",
+      "acceptance": "Automated test proves barge-in interruption and audio cancellation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C38",
+      "feature_id": "F15",
+      "name": "Selectable voice and speaking rate",
+      "status": "partial",
+      "acceptance": "Automated test proves selectable voice and speaking rate with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C39",
+      "feature_id": "F15",
+      "name": "Subtitle/transcript visibility toggle",
+      "status": "partial",
+      "acceptance": "Automated test proves subtitle/transcript visibility toggle with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C40",
+      "feature_id": "F16",
+      "name": "Specialist registry and routing",
+      "status": "partial",
+      "acceptance": "Automated test proves specialist registry and routing with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C41",
+      "feature_id": "F16",
+      "name": "Per-agent permission scopes",
+      "status": "partial",
+      "acceptance": "Automated test proves per-agent permission scopes with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C42",
+      "feature_id": "F16",
+      "name": "Supervisor review and shared cancellation",
+      "status": "partial",
+      "acceptance": "Automated test proves supervisor review and shared cancellation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C43",
+      "feature_id": "F17",
+      "name": "Versioned skill definitions",
+      "status": "partial",
+      "acceptance": "Automated test proves versioned skill definitions with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C44",
+      "feature_id": "F17",
+      "name": "Test, review and rollback lifecycle",
+      "status": "partial",
+      "acceptance": "Automated test proves test, review and rollback lifecycle with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C45",
+      "feature_id": "F18",
+      "name": "Windows UI Automation discovery",
+      "status": "tested",
+      "acceptance": "Automated test proves windows ui automation discovery with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C46",
+      "feature_id": "F18",
+      "name": "Revalidation before input",
+      "status": "tested",
+      "acceptance": "Automated test proves revalidation before input with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C47",
+      "feature_id": "F18",
+      "name": "SendInput/Win32 action controls",
+      "status": "tested",
+      "acceptance": "Automated test proves sendinput/win32 action controls with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C48",
+      "feature_id": "F18",
+      "name": "Post-action state verification",
+      "status": "tested",
+      "acceptance": "Automated test proves post-action state verification with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C49",
+      "feature_id": "F19",
+      "name": "Linux AT-SPI accessibility tree",
+      "status": "tested",
+      "acceptance": "Automated test proves linux at-spi accessibility tree with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C50",
+      "feature_id": "F19",
+      "name": "Native input and window observation",
+      "status": "tested",
+      "acceptance": "Automated test proves native input and window observation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C51",
+      "feature_id": "F20",
+      "name": "Isolated named browser sessions",
+      "status": "tested",
+      "acceptance": "Automated test proves isolated named browser sessions with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C52",
+      "feature_id": "F20",
+      "name": "Private/local address blocking",
+      "status": "tested",
+      "acceptance": "Automated test proves private/local address blocking with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C53",
+      "feature_id": "F20",
+      "name": "Untrusted page-content labelling",
+      "status": "tested",
+      "acceptance": "Automated test proves untrusted page-content labelling with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C54",
+      "feature_id": "F20",
+      "name": "Approval before submit/send/upload",
+      "status": "tested",
+      "acceptance": "Automated test proves approval before submit/send/upload with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C55",
+      "feature_id": "F21",
+      "name": "Live task and milestone timeline",
+      "status": "tested",
+      "acceptance": "Automated test proves live task and milestone timeline with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C56",
+      "feature_id": "F21",
+      "name": "Approval queue and task history",
+      "status": "tested",
+      "acceptance": "Automated test proves approval queue and task history with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C57",
+      "feature_id": "F22",
+      "name": "Before/after target observation",
+      "status": "tested",
+      "acceptance": "Automated test proves before/after target observation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C58",
+      "feature_id": "F22",
+      "name": "Evidence-linked action receipt",
+      "status": "tested",
+      "acceptance": "Automated test proves evidence-linked action receipt with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C59",
+      "feature_id": "F22",
+      "name": "Three-state verification result",
+      "status": "tested",
+      "acceptance": "Automated test proves three-state verification result with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C60",
+      "feature_id": "F23",
+      "name": "Target-aware action risk classification",
+      "status": "tested",
+      "acceptance": "Automated test proves target-aware action risk classification with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C61",
+      "feature_id": "F23",
+      "name": "Explicit approval and denial",
+      "status": "tested",
+      "acceptance": "Automated test proves explicit approval and denial with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C62",
+      "feature_id": "F23",
+      "name": "Modify-before-approval flow",
+      "status": "tested",
+      "acceptance": "Automated test proves modify-before-approval flow with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C63",
+      "feature_id": "F23",
+      "name": "Emergency stop and safe pause",
+      "status": "tested",
+      "acceptance": "Automated test proves emergency stop and safe pause with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C64",
+      "feature_id": "F24",
+      "name": "SQLite checkpoints and restart recovery",
+      "status": "tested",
+      "acceptance": "Automated test proves sqlite checkpoints and restart recovery with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C65",
+      "feature_id": "F24",
+      "name": "Bounded retries and failure circuit-breaker",
+      "status": "tested",
+      "acceptance": "Automated test proves bounded retries and failure circuit-breaker with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C66",
+      "feature_id": "F25",
+      "name": "Contact lookup and number normalization",
+      "status": "implemented",
+      "acceptance": "Automated test proves contact lookup and number normalization with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C67",
+      "feature_id": "F25",
+      "name": "Call card with recipient/number preview",
+      "status": "implemented",
+      "acceptance": "Automated test proves call card with recipient/number preview with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C68",
+      "feature_id": "F25",
+      "name": "Manual dial/answer confirmation",
+      "status": "implemented",
+      "acceptance": "Automated test proves manual dial/answer confirmation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C69",
+      "feature_id": "F25",
+      "name": "Phone Link call-state and hang-up tracking",
+      "status": "implemented",
+      "acceptance": "Automated test proves phone link call-state and hang-up tracking with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C70",
+      "feature_id": "F26",
+      "name": "Explicitly authorized live audio input",
+      "status": "blocked",
+      "acceptance": "Automated test proves explicitly authorized live audio input with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C71",
+      "feature_id": "F26",
+      "name": "Private live notes and transcript consent",
+      "status": "blocked",
+      "acceptance": "Automated test proves private live notes and transcript consent with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C72",
+      "feature_id": "F27",
+      "name": "Dedicated inbound number configuration",
+      "status": "planned",
+      "acceptance": "Automated test proves dedicated inbound number configuration with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C73",
+      "feature_id": "F27",
+      "name": "Transparent AI greeting and bounded screening",
+      "status": "planned",
+      "acceptance": "Automated test proves transparent ai greeting and bounded screening with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C74",
+      "feature_id": "F28",
+      "name": "20+ caller scenario library",
+      "status": "tested",
+      "acceptance": "Automated test proves 20+ caller scenario library with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C75",
+      "feature_id": "F28",
+      "name": "Spoken practice and interruption simulation",
+      "status": "tested",
+      "acceptance": "Automated test proves spoken practice and interruption simulation with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C76",
+      "feature_id": "F28",
+      "name": "Post-practice scoring and improvement notes",
+      "status": "tested",
+      "acceptance": "Automated test proves post-practice scoring and improvement notes with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C77",
+      "feature_id": "F29",
+      "name": "Unified contact and follow-up timeline",
+      "status": "partial",
+      "acceptance": "Automated test proves unified contact and follow-up timeline with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C78",
+      "feature_id": "F29",
+      "name": "Email/calendar/reminder workflow with delivery states",
+      "status": "partial",
+      "acceptance": "Automated test proves email/calendar/reminder workflow with delivery states with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C79",
+      "feature_id": "F30",
+      "name": "Connector registry with scopes and health",
+      "status": "planned",
+      "acceptance": "Automated test proves connector registry with scopes and health with a deterministic fixture; live integrations require a separate environment test."
+    },
+    {
+      "id": "C80",
+      "feature_id": "F30",
+      "name": "Explicit connection and secret-management controls",
+      "status": "planned",
+      "acceptance": "Automated test proves explicit connection and secret-management controls with a deterministic fixture; live integrations require a separate environment test."
+    }
+  ],
+  "functions": [
+    {
+      "id": "fn_route_request",
+      "name": "route_request",
+      "description": "Choose a configured brain for a task role.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "partial"
+    },
+    {
+      "id": "fn_run_council",
+      "name": "run_council",
+      "description": "Collect independent analyses and surface disagreements.",
+      "risk": "medium",
+      "requires_confirmation": false,
+      "status": "partial"
+    },
+    {
+      "id": "fn_plan_task",
+      "name": "plan_task",
+      "description": "Create a bounded execution plan with dependencies and exit criteria.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "tested"
+    },
+    {
+      "id": "fn_execute_step",
+      "name": "execute_step",
+      "description": "Execute one approved plan step through the permission engine.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "tested"
+    },
+    {
+      "id": "fn_verify_step",
+      "name": "verify_step",
+      "description": "Compare a claimed result with observable evidence.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "tested"
+    },
+    {
+      "id": "fn_remember_fact",
+      "name": "remember_fact",
+      "description": "Save a user-approved, non-secret memory item.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_recall_memory",
+      "name": "recall_memory",
+      "description": "Retrieve relevant memory with provenance.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_forget_memory",
+      "name": "forget_memory",
+      "description": "Delete selected memory and related search-index entries.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "partial"
+    },
+    {
+      "id": "fn_search_documents",
+      "name": "search_documents",
+      "description": "Search the user approved knowledge vault.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "partial"
+    },
+    {
+      "id": "fn_read_document",
+      "name": "read_document",
+      "description": "Read a document or a specific page/range.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_create_document",
+      "name": "create_document",
+      "description": "Create a document in the approved workspace.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_search_web",
+      "name": "search_web",
+      "description": "Search the public web for a research question.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_fetch_source",
+      "name": "fetch_source",
+      "description": "Open and extract a source page for a research task.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_verify_citations",
+      "name": "verify_citations",
+      "description": "Check whether report claims have supporting source records.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "partial"
+    },
+    {
+      "id": "fn_transcribe_audio",
+      "name": "transcribe_audio",
+      "description": "Transcribe user-authorized audio input.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "partial"
+    },
+    {
+      "id": "fn_speak_text",
+      "name": "speak_text",
+      "description": "Speak a response through the selected local or connected voice engine.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_inspect_desktop",
+      "name": "inspect_desktop",
+      "description": "Observe windows, accessibility controls and screen state.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "tested"
+    },
+    {
+      "id": "fn_click_control",
+      "name": "click_control",
+      "description": "Click a uniquely revalidated UI control.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "tested"
+    },
+    {
+      "id": "fn_type_text",
+      "name": "type_text",
+      "description": "Type into the currently verified target control.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "tested"
+    },
+    {
+      "id": "fn_press_shortcut",
+      "name": "press_shortcut",
+      "description": "Send a keyboard shortcut after target and risk checks.",
+      "risk": "high",
+      "requires_confirmation": true,
+      "status": "tested"
+    },
+    {
+      "id": "fn_open_application",
+      "name": "open_application",
+      "description": "Open a registered application or document.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_request_approval",
+      "name": "request_approval",
+      "description": "Create a human approval request for a consequential action.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "tested"
+    },
+    {
+      "id": "fn_schedule_reminder",
+      "name": "schedule_reminder",
+      "description": "Schedule a user-visible reminder.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "implemented"
+    },
+    {
+      "id": "fn_list_contacts",
+      "name": "list_contacts",
+      "description": "Find contacts and report ambiguity without guessing.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "tested"
+    },
+    {
+      "id": "fn_prepare_call",
+      "name": "prepare_call",
+      "description": "Prepare a call card without initiating a call.",
+      "risk": "low",
+      "requires_confirmation": false,
+      "status": "tested"
+    },
+    {
+      "id": "fn_place_call",
+      "name": "place_call",
+      "description": "Initiate a configured outbound call after explicit user approval.",
+      "risk": "external",
+      "requires_confirmation": true,
+      "status": "partial"
+    },
+    {
+      "id": "fn_handoff_call",
+      "name": "handoff_call",
+      "description": "Transfer a supported provider call to the user or approved destination.",
+      "risk": "external",
+      "requires_confirmation": true,
+      "status": "planned"
+    },
+    {
+      "id": "fn_screen_inbound_call",
+      "name": "screen_inbound_call",
+      "description": "Screen a call on a configured dedicated AI answering line.",
+      "risk": "external",
+      "requires_confirmation": true,
+      "status": "planned"
+    },
+    {
+      "id": "fn_route_to_agent",
+      "name": "route_to_agent",
+      "description": "Delegate a bounded task to a permission-scoped specialist.",
+      "risk": "medium",
+      "requires_confirmation": true,
+      "status": "partial"
+    }
+  ],
+  "test_standard": {
+    "required_layers": [
+      "static checks",
+      "unit tests",
+      "API integration tests",
+      "desktop UI tests",
+      "live provider/device tests where applicable",
+      "failure/recovery tests"
+    ],
+    "repeat_target": 190,
+    "repeat_policy": "Run the deterministic acceptance contract 190 times for regression/stability sampling. This is not a substitute for running the full suite once, nor for live hardware/provider acceptance.",
+    "no_false_passes": "Skipped, mocked, simulated, timed-out or unconfigured tests must be reported distinctly and must never be counted as live verified."
+  }
+}
