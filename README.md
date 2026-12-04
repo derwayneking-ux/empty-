@@ -57,8 +57,13 @@ atlas-cli mcp import servers.json (or - to read what you paste)
 - A local MCP server starts with a clean environment: your Atlas keys and other secrets in environment variables are
   not passed to it. Server answers are capped in size and handed to the AI marked as untrusted, so instructions
   hidden in them are treated as data.
-- Settings and MCP files are written so only you can read them. Keys are removed from errors and the activity log.
-- Atlas sends nothing anywhere except to the AI provider you chose and the MCP servers you added. No telemetry.
+- Settings and MCP files are written so only you can read them. On Windows, API keys are also encrypted with the
+  Windows data protection API (DPAPI), so a copied settings file or a backup holds no usable key. Keys are removed
+  from errors and from the activity log, which is capped at 2 MB.
+- **Where your data goes:** your messages go to the AI provider you chose, and tool calls go to the MCP servers
+  you added. If you use 🎤 speech input, Edge (or Chrome) sends your voice to Microsoft's (or Google's) online
+  speech service to turn it into text; Atlas asks before the first use. Read-aloud uses Windows' voices. Atlas
+  itself has no telemetry, no account and no analytics.
 
 Remaining risks: a local MCP server is a program running as you (only add ones you trust; Probe asks first). The
 OpenClaw preset pins openclaw-mcp 2.0.0, but npx picks its dependencies within their version ranges.
@@ -76,4 +81,16 @@ Windows package: `pip install pyinstaller`, `pyinstaller --noconfirm packaging/a
 `ISCC packaging\atlas.iss`. CI does this on every push and tests that the installed app starts, survives an upgrade
 while running, and uninstalls cleanly.
 
-See `NOTICE.md` for third-party work.
+## Names, licences and responsibility
+
+- **Licences.** The installed app includes `THIRD-PARTY-LICENSES.txt` with the licence of every bundled package, of
+  Python and of PyInstaller's launcher, and the Apache-2.0 licence of Caveman, which the talk styles adapt. See
+  `NOTICE.md`.
+- **Names.** "Atlas" is a working name: other products use it (for example OpenAI's ChatGPT Atlas browser and
+  MongoDB Atlas). JARVIS is a Marvel character name, and "Caveman" is a trademark of Julius Brussee. That is fine
+  for your own use; before publishing Atlas or giving it to others, pick your own product name and drop the
+  JARVIS preset.
+- **Costs and accounts.** API keys are yours: the AI provider bills you for what Atlas asks, under that provider's
+  terms. MCP servers act with whatever access you give them.
+- **No warranty.** Atlas asks before tools act, but an AI can be wrong. Check what you allow.
+

@@ -151,8 +151,17 @@ if (!Recognition) {
   $("mic").disabled = true;
   $("mic").title = "Speech input is not available in this browser";
 }
+const VOICE_OK = "atlas.voice.consent";
 $("mic").addEventListener("click", () => {
   if (!Recognition) return;
+  let agreed = false;
+  try { agreed = localStorage.getItem(VOICE_OK) === "1"; } catch { /* storage unavailable */ }
+  if (!agreed) {
+    if (!confirm("Speech input uses your browser's speech recognition. In Edge and Chrome, what you say is sent to " +
+                 "Microsoft's or Google's online speech service to be turned into text. Atlas itself does not keep " +
+                 "recordings.\n\nTurn on speech input?")) return;
+    try { localStorage.setItem(VOICE_OK, "1"); } catch { /* ask again next time */ }
+  }
   if (rec) { rec.stop(); return; }
   rec = new Recognition();
   rec.lang = navigator.language || "en-US";

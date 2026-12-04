@@ -9,6 +9,7 @@ variables (GROQ_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY).
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
@@ -52,6 +53,49 @@ def write_private(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
+# --------------------------------------------------------------------------- keys at rest
+# On Windows, API keys are encrypted with DPAPI (CryptProtectData): only the same Windows user on the same computer can
+# read them, so a copied settings.json or a backup holds no usable key. Elsewhere the file is readable by you only.
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes:
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    buf = ctypes.create_string_buffer(data, len(data))
+    src = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    out = Blob()
+    fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+    description = "Atlas API key" if protect else None  # shown nowhere; DPAPI stores it with the data
+    if not fn(ctypes.byref(src), description, None, None, None, 0x1, ctypes.byref(out)):  # 0x1: never show UI
+        raise OSError("Windows could not protect or unprotect the key")
+    try:
+        return ctypes.string_at(out.pbData, out.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(out.pbData)
+
+
+def protect_key(key: str) -> str:
+    if sys.platform != "win32" or not key:
+        return key
+    return "dpapi:" + base64.b64encode(_dpapi(key.encode("utf-8"), True)).decode("ascii")
+
+
+def unprotect_key(stored: str) -> str:
+    """The key, or "" when it cannot be read here (another Windows user or computer)."""
+    if not stored.startswith("dpapi:"):
+        return stored
+    if sys.platform != "win32":
+        return ""
+    try:
+        return _dpapi(base64.b64decode(stored[6:]), False).decode("utf-8")
+    except (OSError, ValueError):
+        return ""
+
+
 @dataclass
 class Settings:
     assistant_name: str = "Atlas"
@@ -78,11 +122,14 @@ class Settings:
                 raw = {}  # a damaged file must not stop Atlas from starting; it is rewritten on the next save
         known = {k: raw[k] for k in cls.__dataclass_fields__ if k in raw}
         s = cls(**known)
-        s.keys = {k: v for k, v in (s.keys or {}).items() if k in PROVIDERS and isinstance(v, str) and v}
+        keys = {k: unprotect_key(v) for k, v in (s.keys or {}).items() if k in PROVIDERS and isinstance(v, str) and v}
+        s.keys = {k: v for k, v in keys.items() if v}
         return s
 
     def save(self) -> None:
-        write_private(self.path(), json.dumps(asdict(self), indent=2))
+        data = asdict(self)
+        data["keys"] = {k: protect_key(v) for k, v in self.keys.items()}
+        write_private(self.path(), json.dumps(data, indent=2))
 
     # ------------------------------------------------------------------ AI provider
     def key_for(self, provider: str) -> str:

@@ -32,7 +32,7 @@ def data(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client():
-    with TestClient(create_app()) as c:
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
         yield c
 
 
@@ -45,7 +45,8 @@ def test_changes_need_the_atlas_header(client):
 
 
 def test_other_hosts_are_refused(client):
-    assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 403
+    for host in ["evil.example", "testserver", "127.0.0.1", "127.0.0.1:9999", "localhost.evil.example:8765"]:
+        assert client.get("/api/health", headers={"host": host}).status_code == 403, host
     assert client.get("/api/health").json()["app"] == "atlas"
 
 
@@ -322,3 +323,28 @@ def test_mcp_command_line(tmp_path, capsys):
     with pytest.raises(SystemExit) as e:
         launcher.main(["mcp", "list"])
     assert "only search,read_*" in capsys.readouterr().out
+
+
+def test_activity_log_stays_small(client, data, monkeypatch):
+    from atlas.server import Audit
+
+    monkeypatch.setattr(Audit, "MAX_BYTES", 5000)
+    for i in range(400):
+        client.post("/api/settings", headers=H, json={"call_me": f"name {i}"})
+    assert (data / "activity.log").stat().st_size < 10000
+    assert client.get("/api/activity").json()[0]["detail"] == {"call_me": "name 399"}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="DPAPI is Windows-only")
+def test_keys_are_encrypted_on_windows(client, data):
+    key = "gsk_" + "d" * 40
+    client.post("/api/keys", headers=H, json={"provider": "groq", "key": key})
+    stored = json.loads((data / "settings.json").read_text())["keys"]["groq"]
+    assert stored.startswith("dpapi:") and key not in (data / "settings.json").read_text()
+    assert Settings.load().key_for("groq") == key
+
+
+def test_unreadable_protected_key_is_dropped_not_crashing(data):
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "settings.json").write_text(json.dumps({"keys": {"groq": "dpapi:bm90IHJlYWw="}}))
+    assert Settings.load().keys == {}

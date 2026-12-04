@@ -65,12 +65,18 @@ class McpPresetBody(BaseModel):
 class Audit:
     """A plain log of what Atlas did, with keys removed."""
 
+    MAX_BYTES = 2 * 1024 * 1024
+
     def __init__(self, path: Path, secrets):
         self.path, self.secrets = path, secrets
 
     def __call__(self, action: str, detail: dict[str, Any]) -> None:
         line = json.dumps({"at": time.time(), "action": action, "detail": detail}, default=str)
         try:
+            # Keep the log small: past 2 MB, the older half is dropped.
+            if self.path.exists() and self.path.stat().st_size > self.MAX_BYTES:
+                kept = self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+                write_private(self.path, "\n".join(kept[len(kept) // 2:]) + "\n")
             with open(self.path, "a", encoding="utf-8") as f:
                 f.write(redact(line, self.secrets()) + "\n")
         except OSError:
@@ -97,7 +103,7 @@ def create_app(port: int = 8765) -> FastAPI:
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
     assistant = Assistant(lambda: state["settings"], build_mcp_tools(registry), audit)
     app.state.assistant, app.state.registry = assistant, registry
-    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost", "testserver"}
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     @app.middleware("http")
     async def guard(request: Request, call_next):

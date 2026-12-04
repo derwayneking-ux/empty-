@@ -52,7 +52,7 @@ def tool_results_messages(kind: str, results: list[tuple[ToolCall, str, bool]]) 
 
 
 async def complete(provider: str, key: str, model: str, system: str, history: list[dict[str, Any]],
-                   tools: list[dict[str, Any]], timeout: float = 120.0) -> Reply:
+                   tools: list[dict[str, Any]], timeout: float = 300.0) -> Reply:
     kind = PROVIDERS[provider]["kind"]
     if kind == "anthropic":
         return await _anthropic(key, model, system, history, tools, timeout)
