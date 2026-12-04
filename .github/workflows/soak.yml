@@ -21,17 +21,18 @@ jobs:
       - name: Run the whole test suite 200 times, each in a fresh process
         shell: bash
         run: |
-          per_run=$(python -m pytest -q --collect-only 2>/dev/null | grep -Eo '^[0-9]+ tests? collected' | grep -Eo '^[0-9]+')
-          echo "tests per run: $per_run"
-          total=0; failed_runs=0
+          collected=$(python -m pytest -q --collect-only 2>/dev/null | grep -Eo '^[0-9]+ tests? collected' | grep -Eo '^[0-9]+')
+          echo "tests per run: $collected"
+          passed_total=0; skipped_total=0; failed_runs=0
           for i in $(seq 1 200); do
             out=$(python -m pytest -q -p no:cacheprovider 2>&1 | tail -1)
-            passed=$(echo "$out" | grep -Eo '[0-9]+ passed' | grep -Eo '[0-9]+' || echo 0)
-            total=$((total + passed))
-            if ! echo "$out" | grep -Eq "^$per_run passed"; then failed_runs=$((failed_runs + 1)); echo "run $i: $out"; fi
+            p=$(echo "$out" | grep -Eo '[0-9]+ passed' | grep -Eo '[0-9]+' || echo 0)
+            k=$(echo "$out" | grep -Eo '[0-9]+ skipped' | grep -Eo '[0-9]+' || echo 0)
+            passed_total=$((passed_total + p)); skipped_total=$((skipped_total + k))
+            if echo "$out" | grep -Eq 'failed|error' || [ $((p + k)) -ne "$collected" ]; then failed_runs=$((failed_runs + 1)); echo "run $i: $out"; fi
           done
-          echo "runs: 200, tests per run: $per_run, tests passed: $total, failed runs: $failed_runs" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$failed_runs" -eq 0 && test "$total" -eq $((per_run * 200))
+          echo "runs: 200, tests per run: $collected, passed: $passed_total, skipped (other platform): $skipped_total, failed runs: $failed_runs" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$failed_runs" -eq 0 && test $((passed_total + skipped_total)) -eq $((collected * 200))
 
   installed-app-200:
     runs-on: windows-latest

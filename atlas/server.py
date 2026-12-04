@@ -7,8 +7,10 @@ no other site is allowed to read the answers (no CORS headers are sent at all).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -96,8 +98,27 @@ class Audit:
         return out
 
 
+_DISCONNECTS = (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)
+
+
+def quiet_disconnects(loop: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
+    """A client that drops its connection (the window closing, a browser tab, a test) is normal, not an error. On
+    Windows, asyncio reports it as a ConnectionResetError traceback (WinError 10054) from transport clean-up; skip
+    those and pass everything else to asyncio's usual handler."""
+    if isinstance(context.get("exception"), _DISCONNECTS):
+        return
+    loop.default_exception_handler(context)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    asyncio.get_running_loop().set_exception_handler(quiet_disconnects)
+    yield
+
+
 def create_app(port: int = 8765) -> FastAPI:
-    app = FastAPI(title="Atlas", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Atlas", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
+                  lifespan=_lifespan)
     state: dict[str, Any] = {"settings": Settings.load()}
     registry = McpRegistry(data_dir() / "mcp_servers.json")
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())

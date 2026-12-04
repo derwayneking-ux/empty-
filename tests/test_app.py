@@ -348,3 +348,19 @@ def test_unreadable_protected_key_is_dropped_not_crashing(data):
     data.mkdir(parents=True, exist_ok=True)
     (data / "settings.json").write_text(json.dumps({"keys": {"groq": "dpapi:bm90IHJlYWw="}}))
     assert Settings.load().keys == {}
+
+
+def test_dropped_connections_are_not_logged_as_errors():
+    from atlas.server import quiet_disconnects
+
+    seen = []
+
+    class Loop:
+        def default_exception_handler(self, context):
+            seen.append(context)
+
+    quiet_disconnects(Loop(), {"message": "x", "exception": ConnectionResetError(10054, "forcibly closed")})
+    quiet_disconnects(Loop(), {"message": "x", "exception": ConnectionAbortedError()})
+    assert seen == []
+    quiet_disconnects(Loop(), {"message": "real", "exception": ValueError("bug")})
+    assert [c["message"] for c in seen] == ["real"]
