@@ -222,6 +222,14 @@ def _quiet_streams(log: Path) -> None:
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
     path = settings_file()
+    if args[:1] == ["mcp"]:
+        # `atlas mcp list|add|remove|enable|disable|import|doctor`: a terminal command, so output stays on screen.
+        from .config import Settings
+        from .mcp_cli import run as mcp_cli
+
+        load_settings(path, bundle_dir() / ".env.example")
+        data_dir = Settings.from_env(dict(os.environ)).data_dir
+        sys.exit(mcp_cli(args[1:], Path(data_dir) / "mcp_servers.json"))
     _quiet_streams(path.parent / "atlas.log")
     if "--stop" in args:
         # Used by the Start menu, the uninstaller and the installer (before it replaces files during an upgrade).

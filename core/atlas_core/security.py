@@ -199,6 +199,8 @@ _INJECTION_HINTS = [
     r"curl .*\|\s*(sh|bash)",
 ]
 _INJECTION_RE = re.compile("|".join(_INJECTION_HINTS), re.IGNORECASE)
+_CLOSE_TAG = re.compile(r"<\s*/\s*untrusted_content\s*>", re.IGNORECASE)
+_LABEL_BAD = re.compile(r'["<>\x00-\x1f\x7f]')
 
 
 @dataclass
@@ -214,8 +216,11 @@ class Untrusted:
             if self.suspicious
             else ""
         )
-        safe = self.text.replace("</untrusted_content>", "</untrusted_content_>")
-        return f'<untrusted_content source="{self.source}">\n{safe}\n</untrusted_content>{warn}'
+        # Neither the content nor its label may close the wrapper early: any spelling of the closing tag in the text is
+        # defused, and quotes, angle brackets and line breaks are kept out of the label.
+        safe = _CLOSE_TAG.sub("</untrusted_content_>", self.text)
+        src = _LABEL_BAD.sub("_", self.source)[:200]
+        return f'<untrusted_content source="{src}">\n{safe}\n</untrusted_content>{warn}'
 
 
 def wrap_untrusted(source: str, text: str) -> Untrusted:
