@@ -20,7 +20,8 @@ UninstallDisplayIcon={app}\Atlas.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; Atlas is asked to stop first (InitializeSetup below); if a copy is stuck, Setup closes it rather than giving up.
+CloseApplications=force
 RestartApplications=no
 
 [Tasks]
@@ -42,12 +43,27 @@ Filename: "{app}\Atlas.exe"; Description: "Start Atlas now"; Flags: nowait posti
 Filename: "{app}\Atlas.exe"; Parameters: "--stop"; Flags: runhidden waituntilterminated; RunOnceId: "StopAtlas"
 
 [Code]
-// Before files are replaced, ask a running Atlas to stop so its files are not in use.
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// Ask a running Atlas to stop as soon as Setup starts, before Windows checks which files are in use, then wait until
+// its program has really exited.
+procedure StopAtlas(Exe: String);
 var
   Code: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\Atlas.exe')) then
-    Exec(ExpandConstant('{app}\Atlas.exe'), '--stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if FileExists(Exe) then begin
+    // --stop returns once Atlas no longer answers; the pause lets its program finish exiting.
+    Exec(Exe, '--stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(2000);
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  StopAtlas(ExpandConstant('{localappdata}\Programs\Atlas\Atlas.exe'));
+  Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopAtlas(ExpandConstant('{app}\Atlas.exe'));  // in case it was installed somewhere else
   Result := '';
 end;
