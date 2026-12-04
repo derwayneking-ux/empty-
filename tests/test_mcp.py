@@ -63,6 +63,8 @@ FAKE_SERVER = textwrap.dedent('''
                 sys.exit(3)
             else:
                 send({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32602, "message": "unknown tool"}})
+        else:  # as real servers do: an unknown method (such as the 2026-07-28 server/discover probe) is an error
+            send({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32601, "message": "Method not found"}})
 ''')
 
 
@@ -218,6 +220,10 @@ class FakeHttpServer:
         if "id" not in body:
             return httpx.Response(202)
         method = body["method"]
+        if method not in ("initialize", "tools/list", "tools/call"):
+            # what a handshake-era server says to the 2026-07-28 probe: no session, so a 400 with a JSON-RPC error
+            return httpx.Response(400, json={"jsonrpc": "2.0", "id": None,
+                                             "error": {"code": -32000, "message": "Bad Request: No valid session ID provided"}})
         if method == "initialize":
             result = {"protocolVersion": "2025-03-26", "serverInfo": {"name": "web", "version": "2"}, "capabilities": {}}
         elif method == "tools/list":

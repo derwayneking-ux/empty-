@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +37,17 @@ from . import __version__
 from .security import Risk, wrap_untrusted
 from .tools import Tool, ToolError, ToolResult, _obj
 
-PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2025-11-25")
+# Handshake-era versions (an initialize exchange), newest first, and the modern stateless era (no handshake; every
+# request carries its version), as in MCP 2026-07-28. Atlas probes modern first and falls back, as the official SDKs do.
+PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
+MODERN_VERSION = "2026-07-28"
+META_PROTOCOL = "io.modelcontextprotocol/protocolVersion"
+META_CLIENT_INFO = "io.modelcontextprotocol/clientInfo"
+META_CLIENT_CAPS = "io.modelcontextprotocol/clientCapabilities"
+META_SERVER_INFO = "io.modelcontextprotocol/serverInfo"
+UNSUPPORTED_PROTOCOL_VERSION = -32022
+NAME_BEARING = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}  # mirrored as Mcp-Name
+DISCOVER_TIMEOUT = 10.0
 CLIENT_INFO = {"name": "Atlas", "version": __version__}
 _VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
@@ -44,6 +55,55 @@ _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 
 class McpError(Exception):
     pass
+
+
+class RpcError(McpError):
+    """The server answered with a JSON-RPC error (or an HTTP 4xx refusal): it is reachable and speaking."""
+
+    def __init__(self, message: str, code: int | None = None, data: Any = None):
+        super().__init__(message)
+        self.code, self.data = code, data
+
+
+class McpTimeout(McpError):
+    pass
+
+
+_HEADER_SAFE = re.compile(r"^[\x20-\x7E]*$")
+_B64_SENTINEL = re.compile(r"^=\?base64\?.*\?=$")
+
+
+def header_value(value: str) -> str:
+    """A value as it may go in an HTTP header: printable ASCII as is, anything else base64-wrapped (MCP 2026-07-28)."""
+    import base64
+
+    if _HEADER_SAFE.fullmatch(value) and value == value.strip() and not _B64_SENTINEL.fullmatch(value):
+        return value
+    return f"=?base64?{base64.b64encode(value.encode('utf-8')).decode('ascii')}?="
+
+
+def param_header_map(schema: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], str]:
+    """Arguments a tool asks to have mirrored as Mcp-Param-<token> headers (its `x-mcp-header` annotations)."""
+    out: dict[tuple[str, ...], str] = {}
+    props = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(props, dict):
+        return out
+    for key, sub in props.items():
+        if not isinstance(sub, dict):
+            continue
+        token = sub.get("x-mcp-header")
+        if isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9-]{1,64}", token):
+            out[(*path, key)] = token
+        out.update(param_header_map(sub, (*path, key)))
+    return out
+
+
+def _scalar_header(v: Any) -> str | None:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float, str)):
+        return str(v)
+    return None
 
 
 def expand(value: str, env: dict[str, str] | None = None) -> str:
@@ -58,6 +118,10 @@ def _is_loopback(url: str) -> bool:
 
 def tool_result_text(result: dict[str, Any]) -> tuple[str, bool]:
     """Flatten a tools/call result into text; returns (text, is_error)."""
+    kind_of_result = result.get("resultType")
+    if kind_of_result not in (None, "complete"):
+        return (f"The tool asked for more input before it can finish (resultType {kind_of_result}); Atlas cannot "
+                "answer such requests yet.", True)
     parts = []
     for c in result.get("content") or []:
         kind = c.get("type")
@@ -85,14 +149,63 @@ class _Session:
         self._next_id = 0
         self.server_info: dict[str, Any] = {}
         self.protocol = PROTOCOL_VERSIONS[0]
-        self.ready = False  # initialize answered
+        self.ready = False  # initialize answered, or a modern server/discover adopted
+        self.modern = False
+        self.param_headers: dict[str, dict[tuple[str, ...], str]] = {}  # tool -> its x-mcp-header map
 
     def _id(self) -> int:
         self._next_id += 1
         return self._next_id
 
-    async def request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+    async def _call(self, method: str, params: dict[str, Any], timeout: float, headers: dict[str, str]) -> Any:
         raise NotImplementedError
+
+    async def request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+        params = dict(params or {})
+        headers: dict[str, str] = {}
+        if self.modern:
+            params["_meta"] = {**(params.get("_meta") or {}), META_PROTOCOL: self.protocol,
+                               META_CLIENT_INFO: CLIENT_INFO, META_CLIENT_CAPS: {}}
+            headers = {"MCP-Protocol-Version": self.protocol, "Mcp-Method": method}
+            if method in NAME_BEARING and isinstance(params.get(NAME_BEARING[method]), str):
+                headers["Mcp-Name"] = header_value(params[NAME_BEARING[method]])
+            if method == "tools/call":
+                args = params.get("arguments") or {}
+                for path, token in self.param_headers.get(str(params.get("name")), {}).items():
+                    node: Any = args
+                    for k in path:
+                        node = node.get(k) if isinstance(node, dict) else None
+                    rendered = _scalar_header(node) if node is not None else None
+                    if rendered is not None:
+                        headers[f"Mcp-Param-{token}"] = header_value(rendered)
+        return await self._call(method, params, timeout, headers)
+
+    async def connect(self, timeout: float = 30.0) -> dict[str, Any]:
+        """Start talking: the modern server/discover probe first, the initialize handshake when the server is older.
+
+        As in the official SDKs, anything that is not clear evidence of a modern server (a JSON-RPC error, an HTTP
+        refusal, no answer to the probe) falls back to initialize; only a server that speaks nothing but modern
+        versions Atlas does not know is an error. Network failures are reported as they are."""
+        meta = {META_PROTOCOL: MODERN_VERSION, META_CLIENT_INFO: CLIENT_INFO, META_CLIENT_CAPS: {}}
+        try:
+            res = await self._call("server/discover", {"_meta": meta}, min(DISCOVER_TIMEOUT, timeout),
+                                   {"MCP-Protocol-Version": MODERN_VERSION, "Mcp-Method": "server/discover"})
+        except RpcError as exc:
+            supported = exc.data.get("supported") if isinstance(exc.data, dict) else None
+            if (exc.code == UNSUPPORTED_PROTOCOL_VERSION and isinstance(supported, list) and supported
+                    and not any(v in PROTOCOL_VERSIONS for v in supported)):
+                raise McpError(f"the server only speaks MCP {', '.join(map(str, supported))}; Atlas speaks "
+                               f"{MODERN_VERSION} and {', '.join(PROTOCOL_VERSIONS)}") from exc
+            return await self.initialize(timeout)
+        except McpTimeout:
+            return await self.initialize(timeout)
+        if isinstance(res, dict) and MODERN_VERSION in (res.get("supportedVersions") or []):
+            self.modern, self.protocol, self.ready = True, MODERN_VERSION, True
+            info = (res.get("_meta") or {}).get(META_SERVER_INFO)
+            self.server_info = info if isinstance(info, dict) else {}
+            return {"protocolVersion": MODERN_VERSION, "serverInfo": self.server_info,
+                    "capabilities": res.get("capabilities") or {}, "instructions": res.get("instructions")}
+        return await self.initialize(timeout)
 
     async def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
         raise NotImplementedError
@@ -116,13 +229,21 @@ class _Session:
         cursor = None
         for _ in range(20):  # pages
             res = await self.request("tools/list", {"cursor": cursor} if cursor else {}, timeout=timeout)
-            tools += list((res or {}).get("tools") or [])
+            page = [t for t in (res or {}).get("tools") or [] if isinstance(t, dict)]
+            for t in page:
+                hdrs = param_header_map(t.get("inputSchema"))
+                if hdrs:
+                    self.param_headers[str(t.get("name"))] = hdrs
+            tools += page
             cursor = (res or {}).get("nextCursor")
             if not cursor:
                 break
         return tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any], timeout: float = 120.0) -> dict[str, Any]:
+        if self.modern and isinstance(self, HttpSession) and not self.param_headers and not getattr(self, "_listed", False):
+            await self.list_tools(timeout=timeout)  # a tool may ask for some arguments as headers (x-mcp-header)
+            self._listed = True
         res = await self.request("tools/call", {"name": name, "arguments": arguments or {}}, timeout=timeout)
         if not isinstance(res, dict):
             raise McpError("the tool's answer was not an object")
@@ -138,7 +259,9 @@ class _Session:
 def _rpc_result(msg: dict[str, Any]) -> Any:
     if "error" in msg and msg["error"] is not None:
         err = msg["error"]
-        raise McpError(f"{err.get('message', 'error')} (code {err.get('code')})" if isinstance(err, dict) else str(err))
+        if isinstance(err, dict):
+            raise RpcError(f"{err.get('message', 'error')} (code {err.get('code')})", err.get("code"), err.get("data"))
+        raise RpcError(str(err))
     return msg.get("result")
 
 
@@ -176,24 +299,37 @@ class HttpSession(_Session):
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=connect_timeout),
                                                   trust_env=not _is_loopback(url), follow_redirects=False)
 
-    def _headers(self) -> dict[str, str]:
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **self.headers}
-        if self.session_id:
+        if self.session_id and not self.modern:
             h["Mcp-Session-Id"] = self.session_id
-        if self.ready:
+        if self.ready and not self.modern:
             h["MCP-Protocol-Version"] = self.protocol
+        h.update(extra or {})
         return h
 
-    async def _exchange(self, body: dict[str, Any], timeout: float, want: int | None) -> Any:
+    async def _exchange(self, body: dict[str, Any], timeout: float, want: int | None,
+                        extra_headers: dict[str, str] | None = None) -> Any:
         """POST one message. With want (a request id), read until its answer arrives and return it."""
         try:
             async with asyncio.timeout(timeout):
-                async with self.client.stream("POST", self.url, json=body, headers=self._headers(), timeout=timeout) as r:
+                async with self.client.stream("POST", self.url, json=body, headers=self._headers(extra_headers),
+                                              timeout=timeout) as r:
                     if r.status_code in (401, 403):
                         raise McpError(f"{self.url} refused the request (HTTP {r.status_code}); check the token or header")
                     if r.status_code >= 400:
-                        text = (await _read_capped(r, 2000)).decode("utf-8", "replace")
-                        raise McpError(f"{self.url} answered HTTP {r.status_code}: {text[:200]}")
+                        text = (await _read_capped(r, 4000)).decode("utf-8", "replace")
+                        if r.status_code >= 500:
+                            raise McpError(f"{self.url} answered HTTP {r.status_code}: {text[:200]}")
+                        # A 4xx is the server speaking (often a JSON-RPC error body): report it as such.
+                        code, data, message = None, None, text[:200]
+                        try:
+                            err = json.loads(text).get("error")
+                            if isinstance(err, dict):
+                                code, data, message = err.get("code"), err.get("data"), str(err.get("message", ""))[:200]
+                        except (ValueError, AttributeError):
+                            pass
+                        raise RpcError(f"{self.url} answered HTTP {r.status_code}: {message}", code, data)
                     sid = r.headers.get("mcp-session-id")
                     if sid:
                         self.session_id = sid
@@ -222,7 +358,7 @@ class HttpSession(_Session):
         except McpError:
             raise
         except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
-            raise McpError(f"{self.url} did not answer in {timeout:.0f} seconds") from exc
+            raise McpTimeout(f"{self.url} did not answer in {timeout:.0f} seconds") from exc
         except httpx.ConnectError as exc:
             raise McpError(f"nothing is answering at {self.url}") from exc
         except httpx.HTTPError as exc:
@@ -236,10 +372,11 @@ class HttpSession(_Session):
                 return _rpc_result(m)
         raise McpError(f"no answer from {self.url}")
 
-    async def request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+    async def _call(self, method: str, params: dict[str, Any], timeout: float, headers: dict[str, str]) -> Any:
         rid = self._id()
         try:
-            return await self._exchange({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}, timeout, rid)
+            return await self._exchange({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}, timeout,
+                                        rid, headers)
         except McpError as exc:
             if str(exc).startswith("no answer from"):
                 raise McpError(f"no answer to {method} from {self.url}") from exc
@@ -304,7 +441,9 @@ class StdioSession(_Session):
         try:
             self.proc = await asyncio.create_subprocess_exec(
                 exe, *self.args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, env=server_env(self.env), cwd=self.cwd or None, limit=8 * 1024 * 1024)
+                stderr=asyncio.subprocess.PIPE, env=server_env(self.env), cwd=self.cwd or None, limit=8 * 1024 * 1024,
+                # Atlas.exe has no console; without this, Windows pops up a console window for node, python, ...
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, ValueError) as exc:
             raise McpError(f"could not start {self.command}: {exc}") from exc
         self._reader = asyncio.create_task(self._read())
@@ -366,18 +505,18 @@ class StdioSession(_Session):
         except (BrokenPipeError, ConnectionResetError) as exc:
             raise McpError(self._exit_reason()) from exc
 
-    async def request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+    async def _call(self, method: str, params: dict[str, Any], timeout: float, headers: dict[str, str]) -> Any:
         if self.proc is None:
             await self.start()
         rid = self._id()
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         self._pending[rid] = fut
-        await self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
+        await self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
         try:
             msg = await asyncio.wait_for(fut, timeout)
         except asyncio.TimeoutError as exc:
             self._pending.pop(rid, None)
-            raise McpError(f"{self.command} did not answer {method} in {timeout:.0f} seconds") from exc
+            raise McpTimeout(f"{self.command} did not answer {method} in {timeout:.0f} seconds") from exc
         return _rpc_result(msg)
 
     async def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
@@ -804,7 +943,7 @@ class McpRegistry:
         cfg = self.get(name, usable=True)
         try:
             async with cfg.session() as s:
-                await s.initialize(timeout=cfg.connect_timeout)
+                await s.connect(timeout=cfg.connect_timeout)
                 tools = await s.list_tools(timeout=cfg.request_timeout(60.0))
         except McpError as exc:
             self.last_error[name] = str(exc)
@@ -826,7 +965,7 @@ class McpRegistry:
             raise ToolError(f"The tool filter for {name} does not allow {tool!r}. The user chose which tools Atlas may use.")
         try:
             async with cfg.session() as s:
-                await s.initialize(timeout=cfg.connect_timeout)
+                await s.connect(timeout=cfg.connect_timeout)
                 res = await s.call_tool(tool, arguments, timeout=cfg.request_timeout(120.0))
         except McpError as exc:
             self.last_error[name] = str(exc)
@@ -867,7 +1006,7 @@ class McpRegistry:
                 t0 = time.monotonic()
                 try:
                     async with cfg.session() as s:
-                        info = await s.initialize(timeout=cfg.connect_timeout)
+                        info = await s.connect(timeout=cfg.connect_timeout)
                         tools = await s.list_tools(timeout=cfg.request_timeout(60.0))
                     ms = int((time.monotonic() - t0) * 1000)
                     srv = info.get("serverInfo") or {}

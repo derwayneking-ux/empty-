@@ -1,0 +1,79 @@
+name: Soak (200 runs)
+
+# Every test exactly 200 times on Linux and on Windows, and the installed Windows app started and stopped 200 times.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tests-200:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -e ".[dev]"
+      - name: Run the whole test suite 200 times, each in a fresh process
+        shell: bash
+        run: |
+          per_run=$(python -m pytest -q --collect-only 2>/dev/null | grep -Eo '^[0-9]+ tests? collected' | grep -Eo '^[0-9]+')
+          echo "tests per run: $per_run"
+          total=0; failed_runs=0
+          for i in $(seq 1 200); do
+            out=$(python -m pytest -q -p no:cacheprovider 2>&1 | tail -1)
+            passed=$(echo "$out" | grep -Eo '[0-9]+ passed' | grep -Eo '[0-9]+' || echo 0)
+            total=$((total + passed))
+            if ! echo "$out" | grep -Eq "^$per_run passed"; then failed_runs=$((failed_runs + 1)); echo "run $i: $out"; fi
+          done
+          echo "runs: 200, tests per run: $per_run, tests passed: $total, failed runs: $failed_runs" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$failed_runs" -eq 0 && test "$total" -eq $((per_run * 200))
+
+  installed-app-200:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install . pyinstaller
+      - run: pyinstaller --noconfirm packaging/atlas.spec
+      - name: Build and install
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc packaging\atlas.iss
+          $p = Start-Process (Get-Item dist\Atlas-Setup-*.exe).FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          if (-not $p.WaitForExit(240000) -or $p.ExitCode -ne 0) { throw "install failed" }
+      - name: Start, use and stop the installed app 200 times
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Atlas\Atlas.exe"
+          $env:ATLAS_NO_WINDOW = "1"
+          $env:ATLAS_DATA_DIR = "$env:RUNNER_TEMP\atlas-soak"
+          $h = @{ "x-atlas-client" = "1" }
+          $ok = 0; $times = @()
+          for ($i = 1; $i -le 200; $i++) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process $app -PassThru
+            $up = $false
+            for ($t = 0; $t -lt 120; $t++) { try { if ((Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 2).app -eq "atlas") { $up = $true; break } } catch { Start-Sleep -Milliseconds 250 } }
+            if (-not $up) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log" -Tail 40 -ErrorAction SilentlyContinue; throw "run ${i}: Atlas did not start" }
+            $times += $sw.Elapsed.TotalSeconds
+            $page = (Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing).Content
+            if ($page -notmatch "<title>Atlas</title>") { throw "run ${i}: no window page" }
+            $s = Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/settings -Headers $h -ContentType "application/json" -Body (@{ call_me = "run $i" } | ConvertTo-Json)
+            if ($s.call_me -ne "run $i") { throw "run ${i}: settings did not save" }
+            & $app --stop
+            if (-not $p.WaitForExit(30000)) { throw "run ${i}: --stop did not stop Atlas" }
+            $ok++
+          }
+          if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Quiet) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log" -Tail 60; throw "Atlas logged an error" }
+          $avg = ($times | Measure-Object -Average).Average; $max = ($times | Measure-Object -Maximum).Maximum
+          "installed app: $ok of 200 start/use/stop cycles passed; start time avg $([math]::Round($avg,2)) s, max $([math]::Round($max,2)) s" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($ok -ne 200) { throw "only $ok of 200" }

@@ -11,7 +11,7 @@ A lean personal assistant for Windows: chat by typing or by voice, tools from ot
    **More info → Run anyway** (the installer is not code-signed).
 3. Open **Atlas** from the desktop or Start menu. Paste an AI key (Groq has a free tier) and start talking.
 
-Closing the Atlas window turns it off. **Stop Atlas** in the Start menu also stops it. Settings, MCP servers and the
+Closing the Atlas window normally turns it off. Edge sometimes hands the window to another of its own processes, and then Atlas keeps running in the background; **⏻ Turn off Atlas** in the window, or **Stop Atlas** in the Start menu, always stops it. Settings, MCP servers and the
 activity log are in `%LOCALAPPDATA%\Atlas`; delete that folder to reset Atlas completely.
 
 **If Atlas does not open:** look in `%LOCALAPPDATA%\Atlas\atlas.log`. A start-up error is also shown in a message
@@ -26,6 +26,7 @@ app mode; without Edge or Chrome it opens in your default browser.
   fallbacks), OpenAI, OpenRouter. Keys are saved in a file only you can read and are never shown again or logged.
 - **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"). Warnings, anything that cannot be undone, and
   anything sent or saved stay in full sentences. Settings also has a **JARVIS preset** (named JARVIS, calls you "sir").
+- **MCP protocol.** Speaks the current MCP revision (2026-07-28, stateless: no handshake, routing headers on every request) and falls back to the handshake era (2025-11-25 and earlier) the way the official SDKs do, so both new and older servers work.
 - **MCP servers, OpenClaw-style.** Paste a config from Claude Desktop, OpenClaw (`mcp.servers`) or VS Code, or
   `openclaw mcp add …` lines. Per server: on/off, connect and request time limits, and a tool filter
   (`toolFilter.include` / `exclude`, e.g. `search`, `read_*`). **Doctor** checks the settings; **Probe** connects and
