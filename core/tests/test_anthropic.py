@@ -1,10 +1,15 @@
 """Claude adapter: request shape, tool loop, images, refusal fallback, errors and key check, against a
 mocked Anthropic API (no network, no real key)."""
 
+import importlib
 import json
 
-import httpx
+import anthropic._base_client as _sdk_base
 import pytest
+
+# anthropic 2.17+ talks through httpx2 and rejects httpx objects; older releases use httpx. Mock with whichever the
+# installed SDK uses, so these tests follow the SDK instead of pinning it.
+httpx = importlib.import_module("httpx2" if hasattr(_sdk_base, "httpx2") else "httpx")
 
 from atlas_core.config import Settings
 from atlas_core.providers import ModelRouter, ProviderError
