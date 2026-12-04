@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="side">
+    <div class="brand">
+      <img src="/icon.png" alt="" class="logo">
+      <div>
+        <div class="name" id="brand-name">Atlas</div>
+        <div class="muted small" id="brand-status">Starting…</div>
+      </div>
+    </div>
+    <button class="tab active" data-page="chat">Chat</button>
+    <button class="tab" data-page="approvals">Permissions <span class="badge hidden" id="badge">0</span></button>
+    <button class="tab" data-page="mcp">MCP servers</button>
+    <button class="tab" data-page="settings">Settings</button>
+    <button class="tab" data-page="activity">Activity</button>
+    <div class="grow"></div>
+    <button class="off" id="turn-off" title="Stop Atlas on this computer">⏻ Turn off Atlas</button>
+  </nav>
+
+  <main>
+    <!-- Chat -->
+    <section class="page" id="page-chat">
+      <div class="setup hidden" id="setup">
+        <h2>Welcome</h2>
+        <p>Atlas needs an AI key to think. Groq has a free tier: create a key, paste it here, and you're set.</p>
+        <div class="row">
+          <select id="setup-provider" aria-label="AI provider"></select>
+          <input id="setup-key" type="password" autocomplete="off" placeholder="Paste your API key" aria-label="API key">
+          <button class="primary" id="setup-save">Save</button>
+        </div>
+        <p class="small"><a id="setup-link" target="_blank" rel="noopener noreferrer" href="#">Get a key</a></p>
+        <p class="error hidden" id="setup-error"></p>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="pending-inline" id="pending-inline"></div>
+      <form class="composer" id="composer">
+        <button type="button" class="icon" id="mic" title="Speak (uses your browser's speech recognition)" aria-label="Speak">🎤</button>
+        <textarea id="input" rows="1" placeholder="Ask Atlas anything…" aria-label="Message"></textarea>
+        <button type="submit" class="primary" id="send">Send</button>
+      </form>
+      <div class="row small muted">
+        <label class="check"><input type="checkbox" id="speak"> Read answers aloud</label>
+        <button type="button" class="link" id="new-chat">New conversation</button>
+        <span id="model-note"></span>
+      </div>
+    </section>
+
+    <!-- Permissions -->
+    <section class="page hidden" id="page-approvals">
+      <h2>Permissions</h2>
+      <p class="muted">Atlas asks here before it starts a program or uses a tool from another app. Nothing runs until you choose.</p>
+      <div id="approvals-list"></div>
+      <p class="muted hidden" id="approvals-empty">Nothing is waiting for you.</p>
+    </section>
+
+    <!-- MCP -->
+    <section class="page hidden" id="page-mcp">
+      <h2>MCP servers</h2>
+      <p class="muted">Tools from other apps. Every tool call asks you first. A local server runs as a program on this
+        computer without Atlas's keys; only add servers you trust.</p>
+      <div id="mcp-list"></div>
+      <h3>Add servers</h3>
+      <div class="chips" id="presets"></div>
+      <form class="card hidden" id="preset-form"></form>
+      <label class="field"><span>Paste a config (Claude Desktop, OpenClaw <code>mcp.servers</code>, VS Code) or
+        <code>openclaw mcp add …</code> lines</span>
+        <textarea id="mcp-paste" rows="7" aria-label="MCP config"></textarea>
+      </label>
+      <button class="primary" id="mcp-import">Import</button>
+      <p class="small" id="mcp-msg"></p>
+      <p class="muted small" id="mcp-file"></p>
+    </section>
+
+    <!-- Settings -->
+    <section class="page hidden" id="page-settings">
+      <h2>Settings</h2>
+      <div class="card">
+        <h3>Names</h3>
+        <div class="grid2">
+          <label class="field">Assistant's name <input id="s-name" maxlength="40"></label>
+          <label class="field">What it calls you <input id="s-callme" maxlength="40" placeholder="e.g. sir, boss, your name"></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="s-names-save">Save names</button>
+          <button id="s-jarvis">JARVIS preset</button>
+          <span class="muted small">Names it JARVIS and has it call you "sir".</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>How it talks</h3>
+        <div class="seg" id="s-styles" role="radiogroup" aria-label="Talk style"></div>
+        <p class="muted small" id="s-style-about"></p>
+      </div>
+      <div class="card">
+        <h3>AI brain</h3>
+        <p id="s-active"></p>
+        <table class="keys" id="s-keys"></table>
+        <div class="row">
+          <select id="s-key-provider" aria-label="Provider for the key"></select>
+          <input id="s-key" type="password" autocomplete="off" placeholder="API key" aria-label="API key">
+          <button class="primary" id="s-key-save">Save key</button>
+        </div>
+        <div class="row">
+          <label class="field grow">Use
+            <select id="s-provider"></select>
+          </label>
+          <label class="field grow">Model (blank = default)
+            <input id="s-model" maxlength="120">
+          </label>
+          <button id="s-brain-save">Save</button>
+        </div>
+      </div>
+      <p class="muted small" id="s-folder"></p>
+      <p class="small" id="s-msg"></p>
+    </section>
+
+    <!-- Activity -->
+    <section class="page hidden" id="page-activity">
+      <h2>Activity</h2>
+      <p class="muted">What Atlas did, newest first. Keys are removed before anything is written.</p>
+      <table class="activity" id="activity"></table>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

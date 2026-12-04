@@ -1,0 +1,324 @@
+"""The app around the MCP client: server guards, settings, the permission flow, both AI formats, the launcher."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import socket
+import stat
+import sys
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import agent as agent_mod
+from atlas import launcher, llm
+from atlas.config import Settings
+from atlas.server import create_app
+from test_mcp import FAKE_SERVER
+
+H = {"x-atlas-client": "1"}
+
+
+@pytest.fixture(autouse=True)
+def data(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    return tmp_path / "data"
+
+
+@pytest.fixture
+def client():
+    with TestClient(create_app()) as c:
+        yield c
+
+
+# --------------------------------------------------------------------------- guards
+
+
+def test_changes_need_the_atlas_header(client):
+    assert client.post("/api/chat/reset").status_code == 403
+    assert client.post("/api/chat/reset", headers=H).status_code == 200
+
+
+def test_other_hosts_are_refused(client):
+    assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 403
+    assert client.get("/api/health").json()["app"] == "atlas"
+
+
+def test_no_cross_site_reading_and_strict_page_policy(client):
+    r = client.get("/api/health", headers={"origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in r.headers
+    page = client.get("/")
+    assert page.status_code == 200 and "script-src 'self'" in page.headers["content-security-policy"]
+    assert page.headers["x-frame-options"] == "DENY"
+
+
+def test_only_the_window_files_are_served(client):
+    assert client.get("/app.js").status_code == 200
+    for bad in ["/config.py", "/..%2Fconfig.py", "/settings.json", "/%2e%2e/atlas/config.py"]:
+        assert client.get(bad).status_code == 404, bad
+
+
+# --------------------------------------------------------------------------- settings
+
+
+def test_keys_are_saved_privately_and_never_shown(client, data):
+    r = client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "a" * 40})
+    assert r.status_code == 200
+    body = json.dumps(client.get("/api/settings").json())
+    assert "gsk_" not in body and '"has_key": true' in body
+    assert client.get("/api/settings").json()["active_provider"] == "groq"
+    if os.name != "nt":
+        assert stat.S_IMODE((data / "settings.json").stat().st_mode) == 0o600
+    # the activity log records that a key was saved, not the key
+    assert "gsk_" not in (data / "activity.log").read_text()
+
+
+def test_key_must_be_one_line(client):
+    assert client.post("/api/keys", headers=H, json={"provider": "groq", "key": "abc\nEVIL=1"}).status_code == 422
+    assert client.post("/api/keys", headers=H, json={"provider": "nope", "key": "abc"}).status_code == 400
+
+
+def test_names_style_and_jarvis(client):
+    r = client.post("/api/settings", headers=H, json={"assistant_name": "JARVIS", "call_me": "sir", "talk_style": "ultra"})
+    assert r.status_code == 200
+    s = Settings.load()
+    assert (s.assistant_name, s.call_me, s.talk_style) == ("JARVIS", "sir", "ultra")
+    prompt = agent_mod.system_prompt(s)
+    assert "You are JARVIS" in prompt and '"sir"' in prompt and "ultra terse" in prompt
+    assert client.post("/api/settings", headers=H, json={"talk_style": "shouty"}).status_code == 422
+
+
+def test_damaged_settings_file_does_not_stop_atlas(data):
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "settings.json").write_text("{not json")
+    assert Settings.load().assistant_name == "Atlas"
+
+
+def test_chat_without_a_key_explains_what_to_do(client):
+    r = client.post("/api/chat", headers=H, json={"text": "hi"})
+    assert r.status_code == 502 and "Add one in Settings" in r.json()["detail"]
+
+
+# --------------------------------------------------------------------------- the permission flow
+
+
+def _scripted(replies):
+    """A stand-in AI: returns the given replies in order and records what it was sent."""
+    seen = []
+
+    async def complete(provider, key, model, system, history, tools, timeout=120.0):
+        seen.append({"history": json.loads(json.dumps(history)), "tools": [t["name"] for t in tools]})
+        return replies.pop(0)
+
+    return complete, seen
+
+
+def _call(name, args, cid="c1"):
+    return llm.Reply("", [llm.ToolCall(cid, name, args)], {"role": "assistant", "content": "", "tool_calls": [
+        {"id": cid, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]})
+
+
+def _answer(text):
+    return llm.Reply(text, [], {"role": "assistant", "content": text})
+
+
+def _setup(tmp_path, client):
+    script = tmp_path / "fake_mcp_server.py"
+    script.write_text(FAKE_SERVER, encoding="utf-8")
+    client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "b" * 40})
+    imported = client.post("/api/mcp/import", headers=H, json={"text": json.dumps(
+        {"mcpServers": {"local": {"command": sys.executable, "args": ["-I", str(script)],
+                                  "toolFilter": {"exclude": ["env"]}}}})})
+    assert imported.status_code == 200, imported.text
+
+
+async def _decide_when_asked(client, allow, count=1):
+    decided = 0
+    for _ in range(200):
+        pending = client.get("/api/approvals").json()
+        for a in pending:
+            assert "local" in a["explain"]
+            client.post(f"/api/approvals/{a['id']}", headers=H, json={"allow": allow})
+            decided += 1
+        if decided >= count:
+            return decided
+        await asyncio.sleep(0.05)
+    return decided
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_tool_calls_wait_for_permission(tmp_path, client, monkeypatch, allow):
+    _setup(tmp_path, client)
+    complete, seen = _scripted([_call("mcp_call", {"server": "local", "tool": "echo", "arguments": {"text": "hello"}}),
+                                _answer("done")])
+    monkeypatch.setattr(llm, "complete", complete)
+
+    async def go():
+        ask = asyncio.create_task(asyncio.to_thread(
+            client.post, "/api/chat", headers=H, json={"text": "echo hello"}))
+        decided = await _decide_when_asked(client, allow)
+        return decided, await ask
+
+    decided, r = asyncio.run(go())
+    assert decided == 1 and r.status_code == 200, r.text
+    assert r.json()["answer"] == "done" and r.json()["tools"] == [{"tool": "mcp_call", "ok": allow}]
+    tool_msg = next(m for m in seen[1]["history"] if m["role"] == "tool")
+    if allow:
+        assert "echo: hello" in tool_msg["content"] and "<untrusted_content" in tool_msg["content"]
+    else:
+        assert "did not allow" in tool_msg["content"]
+    assert client.get("/api/approvals").json() == []
+    log = client.get("/api/activity").json()
+    assert any(e["action"] == ("approval.allowed" if allow else "approval.denied") for e in log)
+
+
+def test_filtered_tool_is_refused_without_asking(tmp_path, client, monkeypatch):
+    _setup(tmp_path, client)
+    complete, seen = _scripted([_call("mcp_call", {"server": "local", "tool": "env", "arguments": {"names": ["HOME"]}}),
+                                _answer("ok")])
+    monkeypatch.setattr(llm, "complete", complete)
+    r = client.post("/api/chat", headers=H, json={"text": "read env"})
+    assert r.status_code == 200 and r.json()["tools"] == [{"tool": "mcp_call", "ok": False}]
+    tool_msg = next(m for m in seen[1]["history"] if m["role"] == "tool")
+    assert "does not allow" in tool_msg["content"]
+
+
+def test_unanswered_permission_counts_as_no(tmp_path, client, monkeypatch):
+    _setup(tmp_path, client)
+    monkeypatch.setattr(agent_mod, "APPROVAL_WAIT", 0.2)
+    complete, _ = _scripted([_call("mcp_call", {"server": "local", "tool": "echo", "arguments": {"text": "x"}}),
+                             _answer("ok")])
+    monkeypatch.setattr(llm, "complete", complete)
+    r = client.post("/api/chat", headers=H, json={"text": "go"})
+    assert r.json()["tools"] == [{"tool": "mcp_call", "ok": False}]
+
+
+def test_a_looping_model_is_stopped(tmp_path, client, monkeypatch):
+    _setup(tmp_path, client)
+    complete, _ = _scripted([_call("mcp_servers", {}, f"c{i}") for i in range(agent_mod.MAX_STEPS)])
+    monkeypatch.setattr(llm, "complete", complete)
+    r = client.post("/api/chat", headers=H, json={"text": "loop"})
+    assert r.status_code == 200 and "stopped after several tool steps" in r.json()["answer"]
+
+
+def test_failed_ai_call_leaves_the_conversation_usable(tmp_path, client, monkeypatch):
+    client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "c" * 40})
+
+    async def broken(*a, **k):
+        raise llm.LLMError("The AI service did not accept the API key gsk_" + "c" * 40)
+
+    monkeypatch.setattr(llm, "complete", broken)
+    r = client.post("/api/chat", headers=H, json={"text": "hi"})
+    assert r.status_code == 502 and "gsk_" not in r.json()["detail"]  # the key is removed from errors
+    complete, seen = _scripted([_answer("hello")])
+    monkeypatch.setattr(llm, "complete", complete)
+    assert client.post("/api/chat", headers=H, json={"text": "hi again"}).json()["answer"] == "hello"
+    assert [m["role"] for m in seen[0]["history"]] == ["user"]
+
+
+# --------------------------------------------------------------------------- AI formats
+
+
+def _mock_httpx(monkeypatch, handler):
+    real = httpx.AsyncClient
+
+    def make(*a, **kw):
+        kw["transport"] = httpx.MockTransport(handler)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(llm.httpx, "AsyncClient", make)
+
+
+def test_openai_format_tool_call(monkeypatch):
+    sent = {}
+
+    def handler(request):
+        sent["body"] = json.loads(request.content)
+        sent["auth"] = request.headers["authorization"]
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [
+                {"id": "t1", "type": "function", "function": {"name": "mcp_servers", "arguments": "{}"}}]}}]})
+
+    _mock_httpx(monkeypatch, handler)
+    tools = [{"name": "mcp_servers", "description": "d", "parameters": {"type": "object", "properties": {}}}]
+    r = asyncio.run(llm.complete("groq", "k123", "m", "sys", [llm.user_message("hi")], tools))
+    assert r.tool_calls[0].name == "mcp_servers" and sent["auth"] == "Bearer k123"
+    assert sent["body"]["messages"][0] == {"role": "system", "content": "sys"}
+    assert sent["body"]["tools"][0]["type"] == "function"
+
+
+def test_openai_errors_are_plain(monkeypatch):
+    _mock_httpx(monkeypatch, lambda req: httpx.Response(401, json={"error": {"message": "bad key"}}))
+    with pytest.raises(llm.LLMError, match="did not accept the API key"):
+        asyncio.run(llm.complete("groq", "k", "m", "s", [llm.user_message("hi")], []))
+
+
+def test_claude_format_with_fallbacks(monkeypatch):
+    import anthropic
+    import httpx2
+
+    sent = {}
+
+    def handler(request):
+        sent["body"] = json.loads(request.content)
+        sent["headers"] = dict(request.headers)
+        return httpx2.Response(200, json={
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+            "content": [{"type": "text", "text": "Let me check."},
+                        {"type": "tool_use", "id": "tu_1", "name": "mcp_servers", "input": {}}],
+            "stop_reason": "tool_use", "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5}})
+
+    real = anthropic.AsyncAnthropic
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda **kw: real(
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)), **kw))
+    tools = [{"name": "mcp_servers", "description": "d", "parameters": {"type": "object", "properties": {}}}]
+    r = asyncio.run(llm.complete("anthropic", "sk-ant-test", "claude-opus-5-5", "sys", [llm.user_message("hi")], tools))
+    assert r.text == "Let me check." and r.tool_calls[0].id == "tu_1"
+    assert sent["body"]["model"] == "claude-opus-5-5" and sent["body"]["fallbacks"] == "default"
+    assert "server-side-fallback-2026-07-01" in sent["headers"]["anthropic-beta"]
+    assert sent["body"]["tools"][0]["input_schema"] == {"type": "object", "properties": {}}
+    # the assistant turn goes back unchanged, and tool results go back in one user message
+    assert r.assistant_message["content"][1]["type"] == "tool_use"
+    back = llm.tool_results_messages("anthropic", [(r.tool_calls[0], "out", False)])
+    assert back == [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_1", "content": "out"}]}]
+
+
+# --------------------------------------------------------------------------- launcher
+
+
+def test_busy_port_means_another_port():
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", launcher.DEFAULT_PORT))
+            s.listen()
+        except OSError:
+            pass  # something else already holds the port: the same situation this test sets up
+        p = launcher.choose_port()
+        assert p != launcher.DEFAULT_PORT and launcher.port_free(p)
+
+
+def test_other_programs_are_not_mistaken_for_atlas():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        assert launcher.atlas_on(s.getsockname()[1], 0.3) is False
+
+
+def test_stop_when_nothing_runs():
+    assert launcher.stop(1) is False
+
+
+def test_mcp_command_line(tmp_path, capsys):
+    with pytest.raises(SystemExit) as e:
+        launcher.main(["mcp", "add", "docs", "--url", "https://mcp.example.com/mcp", "--transport", "streamable-http",
+                       "--include", "search,read_*"])
+    assert e.value.code == 0 and "Added docs" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as e:
+        launcher.main(["mcp", "list"])
+    assert "only search,read_*" in capsys.readouterr().out

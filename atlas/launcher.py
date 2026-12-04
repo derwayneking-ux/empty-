@@ -1,0 +1,213 @@
+"""Starting Atlas: `Atlas.exe` (or `atlas`) opens its window; `atlas mcp ...` manages MCP servers; `--stop` stops it.
+
+Made to start reliably on an ordinary laptop:
+- one copy only: a second start just opens the window of the one already running;
+- if port 8765 is taken by another program, Atlas picks a free port instead of failing;
+- the window is Edge or Chrome in app mode (its own window, no tabs), else the default browser;
+- closing the app window turns Atlas off (unless it was started with --background);
+- with no console (the installed app), output goes to atlas.log, and a start-up failure is shown in a message box
+  instead of vanishing silently.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+from .config import data_dir
+
+DEFAULT_PORT = 8765
+
+
+def _port_file() -> Path:
+    return data_dir() / "port.txt"
+
+
+def atlas_on(port: int, timeout: float = 1.5) -> bool:
+    """Is Atlas (not some other program) answering on this port?"""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=timeout) as r:
+            return r.status == 200 and json.loads(r.read().decode()).get("app") == "atlas"
+    except (OSError, ValueError):
+        return False
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def choose_port() -> int:
+    if port_free(DEFAULT_PORT):
+        return DEFAULT_PORT
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def running_port() -> int | None:
+    """The port of an Atlas that is already running, if any."""
+    candidates = [DEFAULT_PORT]
+    try:
+        candidates.insert(0, int(_port_file().read_text().strip()))
+    except (OSError, ValueError):
+        pass
+    return next((p for p in dict.fromkeys(candidates) if atlas_on(p)), None)
+
+
+def browser_candidates() -> list[str]:
+    if sys.platform == "win32":
+        bases = [os.environ.get(v, "") for v in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA")]
+        rel = [r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"]
+        return [str(Path(b) / r) for r in rel for b in bases if b and (Path(b) / r).exists()]
+    if sys.platform == "darwin":
+        apps = ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+        return [a for a in apps if Path(a).exists()]
+    names = ("microsoft-edge", "google-chrome", "chromium", "chromium-browser")
+    return [p for p in (shutil.which(n) for n in names) if p]
+
+
+def open_window(url: str) -> subprocess.Popen | None:
+    """Show Atlas in its own app window. Returns the window's process when there is one to watch."""
+    profile = data_dir() / "window"
+    for exe in browser_candidates():
+        try:
+            return subprocess.Popen(
+                [exe, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1100,800", "--no-first-run",
+                 "--no-default-browser-check"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        except OSError:
+            continue
+    webbrowser.open(url)
+    return None
+
+
+def stop(port: int | None = None) -> bool:
+    port = port or running_port()
+    if not port:
+        return False
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", data=b"{}", method="POST",
+                                 headers={"content-type": "application/json", "x-atlas-client": "1"})
+    try:
+        with urllib.request.urlopen(req, timeout=5):
+            pass
+    except OSError:
+        return False
+    for _ in range(40):
+        if not atlas_on(port, 0.5):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def _log_to_file() -> Path:
+    log = data_dir() / "atlas.log"
+    if sys.stdout is None or sys.stderr is None:  # the installed app has no console
+        f = open(log, "a", encoding="utf-8", buffering=1)  # noqa: SIM115 - lives as long as the process
+        sys.stdout = f
+        sys.stderr = f
+    return log
+
+
+def show_error(title: str, text: str) -> None:
+    print(f"{title}: {text}", file=sys.stderr, flush=True)
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def serve(port: int, show: bool) -> None:
+    import uvicorn
+
+    from .server import create_app, first_run_note
+
+    first_run_note()
+    app = create_app(port)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None,
+                                          timeout_graceful_shutdown=3))
+    app.state.server = server
+    url = f"http://127.0.0.1:{port}"
+
+    def window_watch() -> None:
+        for _ in range(120):
+            if server.started:
+                break
+            time.sleep(0.25)
+        if not server.started:
+            return
+        proc = open_window(url)
+        if proc is None:
+            return
+        opened = time.monotonic()
+        proc.wait()
+        # Closing the app window turns Atlas off. (If the browser handed the window to a copy that was already
+        # running, this process ends at once; then Atlas keeps running and "Turn off" in the window stops it.)
+        if time.monotonic() - opened > 5:
+            server.should_exit = True
+
+    if show:
+        threading.Thread(target=window_watch, daemon=True).start()
+    _port_file().write_text(str(port), encoding="utf-8")
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Atlas is running at {url} (data: {data_dir()})", flush=True)
+    try:
+        server.run()
+    finally:
+        try:
+            _port_file().unlink()
+        except OSError:
+            pass
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["mcp"]:
+        # A terminal command: output stays on screen.
+        from .mcp_cli import run
+
+        sys.exit(run(args[1:], data_dir() / "mcp_servers.json"))
+    if "--version" in args:
+        from . import __version__
+
+        print(__version__)
+        return
+    log = _log_to_file()
+    try:
+        if "--stop" in args:
+            print("Atlas stopped." if stop() else "Atlas was not running.", flush=True)
+            return
+        show = "--background" not in args and not os.environ.get("ATLAS_NO_WINDOW")
+        already = running_port()
+        if already:
+            if show:
+                open_window(f"http://127.0.0.1:{already}")
+            return
+        serve(choose_port(), show)
+    except SystemExit:
+        raise
+    except BaseException as exc:  # noqa: BLE001 - see show_error: never fail silently
+        print(traceback.format_exc(), flush=True)
+        show_error("Atlas could not start", f"{type(exc).__name__}: {exc}\n\nDetails are in {log}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,150 @@
+"""Talking to the AI: one function, `complete`, for every provider.
+
+Claude goes through the official Anthropic SDK (with server-side refusal fallbacks on). Groq, OpenAI and OpenRouter
+speak the OpenAI chat-completions format and go through httpx.
+
+A conversation is kept in each provider's own message format (`history`), so nothing is lost between turns (Claude's
+thinking blocks, for example, must be sent back unchanged). Switching provider starts a fresh history.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+from .config import PROVIDERS
+
+
+class LLMError(Exception):
+    pass
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass
+class Reply:
+    text: str
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    assistant_message: dict[str, Any] = field(default_factory=dict)  # appended to history as-is
+    stopped: str = ""  # "refusal", "max_tokens" or ""
+
+
+def user_message(text: str) -> dict[str, Any]:
+    return {"role": "user", "content": text}
+
+
+def tool_results_messages(kind: str, results: list[tuple[ToolCall, str, bool]]) -> list[dict[str, Any]]:
+    """The messages that hand tool results back, in the provider's format."""
+    if kind == "anthropic":
+        # All results of one turn go back in a single user message.
+        return [{"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": c.id, "content": out, **({"is_error": True} if err else {})}
+            for c, out, err in results]}]
+    return [{"role": "tool", "tool_call_id": c.id, "content": out} for c, out, _ in results]
+
+
+async def complete(provider: str, key: str, model: str, system: str, history: list[dict[str, Any]],
+                   tools: list[dict[str, Any]], timeout: float = 120.0) -> Reply:
+    kind = PROVIDERS[provider]["kind"]
+    if kind == "anthropic":
+        return await _anthropic(key, model, system, history, tools, timeout)
+    return await _openai(PROVIDERS[provider]["base_url"], key, model, system, history, tools, timeout)
+
+
+# --------------------------------------------------------------------------- Claude
+
+
+async def _anthropic(key: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
+                     timeout: float) -> Reply:
+    import anthropic
+
+    client = anthropic.AsyncAnthropic(api_key=key, timeout=timeout)
+    try:
+        resp = await client.beta.messages.create(
+            model=model,
+            max_tokens=16000,
+            system=system,
+            messages=history,
+            tools=[{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools],
+            # If a safety classifier declines, the API retries on Anthropic's recommended fallback model.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.AuthenticationError as exc:
+        raise LLMError("Claude did not accept the API key. Check it in Settings.") from exc
+    except anthropic.PermissionDeniedError as exc:
+        raise LLMError("This Claude API key is not allowed to use that model.") from exc
+    except anthropic.NotFoundError as exc:
+        raise LLMError(f"Claude does not know the model {model!r}. Pick another in Settings.") from exc
+    except anthropic.RateLimitError as exc:
+        raise LLMError("Claude is rate-limiting this key. Wait a minute and try again.") from exc
+    except anthropic.APIStatusError as exc:
+        raise LLMError(f"Claude answered with an error ({exc.status_code}): {exc.message}") from exc
+    except anthropic.APIConnectionError as exc:
+        raise LLMError("Could not reach Claude. Check the internet connection.") from exc
+    finally:
+        await client.close()
+
+    content = [b.model_dump(mode="json", exclude_none=True) for b in resp.content]
+    text = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+    calls = [ToolCall(b.id, b.name, dict(b.input or {})) for b in resp.content if b.type == "tool_use"]
+    stopped = ""
+    if resp.stop_reason == "refusal":
+        stopped = "refusal"
+        if not text:
+            text = "I can't help with that one."
+    elif resp.stop_reason == "max_tokens":
+        stopped = "max_tokens"
+    return Reply(text, calls, {"role": "assistant", "content": content}, stopped)
+
+
+# --------------------------------------------------------------------------- OpenAI-compatible
+
+
+async def _openai(base_url: str, key: str, model: str, system: str, history: list[dict[str, Any]],
+                  tools: list[dict[str, Any]], timeout: float) -> Reply:
+    body: dict[str, Any] = {"model": model, "messages": [{"role": "system", "content": system}, *history]}
+    if tools:
+        body["tools"] = [{"type": "function", "function": t} for t in tools]
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            r = await client.post(f"{base_url}/chat/completions", json=body,
+                                  headers={"Authorization": f"Bearer {key}"})
+    except httpx.HTTPError as exc:
+        raise LLMError(f"Could not reach the AI service ({type(exc).__name__}). Check the internet connection.") from exc
+    if r.status_code in (401, 403):
+        raise LLMError("The AI service did not accept the API key. Check it in Settings.")
+    if r.status_code == 429:
+        raise LLMError("The AI service is rate-limiting this key. Wait a minute and try again.")
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("error", {}).get("message") or r.text
+        except ValueError:
+            detail = r.text
+        raise LLMError(f"The AI service answered with an error ({r.status_code}): {str(detail)[:300]}")
+    try:
+        msg = r.json()["choices"][0]["message"]
+        finish = r.json()["choices"][0].get("finish_reason") or ""
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise LLMError("The AI service sent an answer Atlas could not read.") from exc
+
+    calls: list[ToolCall] = []
+    for c in msg.get("tool_calls") or []:
+        fn = c.get("function") or {}
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except ValueError:
+            args = {}
+        calls.append(ToolCall(c.get("id") or "", fn.get("name") or "", args if isinstance(args, dict) else {}))
+    assistant = {"role": "assistant", "content": msg.get("content") or ""}
+    if msg.get("tool_calls"):
+        assistant["tool_calls"] = msg["tool_calls"]
+    return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "")

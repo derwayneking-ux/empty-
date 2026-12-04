@@ -1,0 +1,78 @@
+# Atlas
+
+A lean personal assistant for Windows: chat by typing or by voice, tools from other apps through MCP servers
+(OpenClaw-style settings), and a permission prompt before anything is started or done through another app.
+
+## Install (Windows)
+
+1. Download `Atlas-Setup-….exe` from the latest successful **Build and test** run (Actions tab → the run →
+   *Artifacts* → **Atlas-Setup**) and unzip it.
+2. Double-click the installer. It installs for you only, no admin needed. If Windows SmartScreen warns, click
+   **More info → Run anyway** (the installer is not code-signed).
+3. Open **Atlas** from the desktop or Start menu. Paste an AI key (Groq has a free tier) and start talking.
+
+Closing the Atlas window turns it off. **Stop Atlas** in the Start menu also stops it. Settings, MCP servers and the
+activity log are in `%LOCALAPPDATA%\Atlas`; delete that folder to reset Atlas completely.
+
+**If Atlas does not open:** look in `%LOCALAPPDATA%\Atlas\atlas.log`. A start-up error is also shown in a message
+box. If port 8765 is taken by another program, Atlas uses another port by itself. Atlas opens in Microsoft Edge's
+app mode; without Edge or Chrome it opens in your default browser.
+
+## What it does
+
+- **Chat and voice.** Type, or press 🎤 to speak; tick *Read answers aloud* to hear replies. Voice uses the speech
+  support built into Edge, so it needs no extra key.
+- **AI providers.** Groq (free tier), Claude (Anthropic; default model `claude-opus-5-5`, with server-side refusal
+  fallbacks), OpenAI, OpenRouter. Keys are saved in a file only you can read and are never shown again or logged.
+- **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"). Warnings, anything that cannot be undone, and
+  anything sent or saved stay in full sentences. Settings also has a **JARVIS preset** (named JARVIS, calls you "sir").
+- **MCP servers, OpenClaw-style.** Paste a config from Claude Desktop, OpenClaw (`mcp.servers`) or VS Code, or
+  `openclaw mcp add …` lines. Per server: on/off, connect and request time limits, and a tool filter
+  (`toolFilter.include` / `exclude`, e.g. `search`, `read_*`). **Doctor** checks the settings; **Probe** connects and
+  lists the tools. A one-click **OpenClaw** preset asks an OpenClaw agent to do a job (it runs
+  `npx -y openclaw-mcp@2.0.0`, so it needs Node.js and downloads that package from npm the first time).
+- **Permissions.** Every MCP tool call, and starting a local MCP server, waits for **Allow once** or **Don't allow**
+  (unanswered after 5 minutes counts as no). A tool the filter excludes is refused without asking. The **Activity**
+  page lists what Atlas did.
+
+### From a terminal
+
+`atlas-cli.exe` (installed next to Atlas.exe) follows OpenClaw's `openclaw mcp` commands:
+
+```
+atlas-cli mcp list
+atlas-cli mcp add docs --url https://mcp.example.com/mcp --transport streamable-http --include "search,read_*"
+atlas-cli mcp add local-tools --command node --arg ./dist/mcp-server.js --cwd C:\tools
+atlas-cli mcp doctor docs --probe
+atlas-cli mcp disable docs        (enable / remove work the same way)
+atlas-cli mcp import servers.json (or - to read what you paste)
+```
+
+## Security and privacy
+
+- The server listens on 127.0.0.1 only, refuses requests that name another host (DNS rebinding), needs the
+  `x-atlas-client` header for every change, sends no cross-site (CORS) headers, and serves the window with a strict
+  Content-Security-Policy. Everything from the AI or a server is shown as plain text, never as HTML.
+- A local MCP server starts with a clean environment: your Atlas keys and other secrets in environment variables are
+  not passed to it. Server answers are capped in size and handed to the AI marked as untrusted, so instructions
+  hidden in them are treated as data.
+- Settings and MCP files are written so only you can read them. Keys are removed from errors and the activity log.
+- Atlas sends nothing anywhere except to the AI provider you chose and the MCP servers you added. No telemetry.
+
+Remaining risks: a local MCP server is a program running as you (only add ones you trust; Probe asks first). The
+OpenClaw preset pins openclaw-mcp 2.0.0, but npx picks its dependencies within their version ranges.
+
+## Develop
+
+```
+python -m venv .venv && .venv\Scripts\activate     (Linux/macOS: . .venv/bin/activate)
+pip install -e ".[dev]"
+python -m pytest -q
+python -m atlas            (opens the window; ATLAS_NO_WINDOW=1 to run without it)
+```
+
+Windows package: `pip install pyinstaller`, `pyinstaller --noconfirm packaging/atlas.spec`, then
+`ISCC packaging\atlas.iss`. CI does this on every push and tests that the installed app starts, survives an upgrade
+while running, and uninstalls cleanly.
+
+See `NOTICE.md` for third-party work.

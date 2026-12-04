@@ -1,0 +1,288 @@
+"""The local web server behind Atlas's window. It listens on 127.0.0.1 only.
+
+Guards: requests must name this computer as the host (stops DNS-rebinding pages); anything that changes something
+needs the x-atlas-client header, which a web page on another site cannot send without the browser asking first; and
+no other site is allowed to read the answers (no CORS headers are sent at all).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import BaseModel, Field
+
+from . import __version__, talkstyle
+from .agent import Assistant
+from .config import PROVIDERS, Settings, data_dir, write_private
+from .llm import LLMError
+from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
+from .security import redact
+from .tools import ToolError
+
+UI_DIR = Path(__file__).resolve().parent / "ui"
+
+
+class ChatBody(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class DecideBody(BaseModel):
+    allow: bool
+
+
+class SettingsBody(BaseModel):
+    assistant_name: str | None = Field(default=None, min_length=1, max_length=40)
+    call_me: str | None = Field(default=None, max_length=40)
+    talk_style: str | None = Field(default=None, pattern="^(normal|terse|ultra)$")
+    provider: str | None = Field(default=None, max_length=20)
+    model: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
+    voice_replies: bool | None = None
+
+
+class KeyBody(BaseModel):
+    provider: str
+    key: str = Field(max_length=400, pattern=r"^[\x21-\x7e]*$")  # one line, no spaces; "" removes the key
+
+
+class McpImportBody(BaseModel):
+    text: str = Field(min_length=1, max_length=100_000)
+
+
+class McpEnabledBody(BaseModel):
+    enabled: bool
+
+
+class McpPresetBody(BaseModel):
+    name: str = Field("", pattern=r"^[A-Za-z0-9_.-]{0,40}$")
+    values: dict[str, str] = Field(default_factory=dict)
+
+
+class Audit:
+    """A plain log of what Atlas did, with keys removed."""
+
+    def __init__(self, path: Path, secrets):
+        self.path, self.secrets = path, secrets
+
+    def __call__(self, action: str, detail: dict[str, Any]) -> None:
+        line = json.dumps({"at": time.time(), "action": action, "detail": detail}, default=str)
+        try:
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(redact(line, self.secrets()) + "\n")
+        except OSError:
+            pass
+
+    def tail(self, n: int = 100) -> list[dict[str, Any]]:
+        try:
+            lines = self.path.read_text(encoding="utf-8").splitlines()[-n:]
+        except OSError:
+            return []
+        out = []
+        for ln in reversed(lines):
+            try:
+                out.append(json.loads(ln))
+            except ValueError:
+                continue
+        return out
+
+
+def create_app(port: int = 8765) -> FastAPI:
+    app = FastAPI(title="Atlas", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    state: dict[str, Any] = {"settings": Settings.load()}
+    registry = McpRegistry(data_dir() / "mcp_servers.json")
+    audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
+    assistant = Assistant(lambda: state["settings"], build_mcp_tools(registry), audit)
+    app.state.assistant, app.state.registry = assistant, registry
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost", "testserver"}
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        host = (request.headers.get("host") or "").lower()
+        if host not in allowed_hosts:
+            return JSONResponse({"detail": "Atlas only answers on this computer."}, status_code=403)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-atlas-client") != "1":
+            return JSONResponse({"detail": "Missing x-atlas-client header."}, status_code=403)
+        resp: Response = await call_next(request)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        if request.url.path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    def settings() -> Settings:
+        return state["settings"]
+
+    def save(s: Settings) -> dict[str, Any]:
+        s.save()
+        state["settings"] = s
+        return s.public()
+
+    def mcp_view() -> dict[str, Any]:
+        try:
+            found = registry.servers()
+        except McpError as exc:
+            raise HTTPException(500, str(exc))
+        return {"servers": [c.public() | {"last_error": registry.last_error.get(n)} for n, c in found.items()],
+                "file": str(registry.path)}
+
+    # ------------------------------------------------------------------ basics
+    @app.get("/api/health")
+    async def health() -> dict[str, Any]:
+        s = settings()
+        return {"ok": True, "app": "atlas", "version": __version__, "assistant_name": s.assistant_name,
+                "ready": bool(s.active_provider()), "pending_approvals": len(assistant.pending())}
+
+    @app.post("/api/quit")
+    async def quit_() -> dict[str, Any]:
+        server = getattr(app.state, "server", None)
+        if server is not None:
+            server.should_exit = True
+        return {"ok": True}
+
+    # ------------------------------------------------------------------ settings
+    @app.get("/api/settings")
+    async def get_settings() -> dict[str, Any]:
+        return settings().public() | {"talk_styles": [{"id": k, **v} for k, v in talkstyle.STYLES.items()]}
+
+    @app.post("/api/settings")
+    async def set_settings(body: SettingsBody) -> dict[str, Any]:
+        s = Settings.load()
+        s.keys = settings().keys
+        for k, v in body.model_dump(exclude_none=True).items():
+            if k == "provider" and v and v not in PROVIDERS:
+                raise HTTPException(400, "Unknown AI provider.")
+            setattr(s, k, v.strip() if isinstance(v, str) else v)
+        audit("settings.changed", body.model_dump(exclude_none=True))
+        return save(s)
+
+    @app.post("/api/keys")
+    async def set_key(body: KeyBody) -> dict[str, Any]:
+        if body.provider not in PROVIDERS:
+            raise HTTPException(400, "Unknown AI provider.")
+        s = settings()
+        if body.key:
+            s.keys[body.provider] = body.key
+            s.provider = body.provider
+        else:
+            s.keys.pop(body.provider, None)
+        audit("key.saved" if body.key else "key.removed", {"provider": body.provider})
+        return save(s)
+
+    # ------------------------------------------------------------------ chat
+    @app.post("/api/chat")
+    async def chat(body: ChatBody) -> dict[str, Any]:
+        try:
+            return await assistant.chat(body.text)
+        except LLMError as exc:
+            raise HTTPException(502, assistant.redact(str(exc)))
+
+    @app.get("/api/chat")
+    async def transcript() -> dict[str, Any]:
+        return {"messages": assistant.transcript}
+
+    @app.post("/api/chat/reset")
+    async def reset() -> dict[str, Any]:
+        assistant.reset()
+        return {"ok": True}
+
+    @app.get("/api/approvals")
+    async def approvals() -> list[dict[str, Any]]:
+        return assistant.pending()
+
+    @app.post("/api/approvals/{approval_id}")
+    async def decide(approval_id: str, body: DecideBody) -> dict[str, Any]:
+        if not assistant.decide(approval_id, body.allow):
+            raise HTTPException(404, "That request is no longer waiting.")
+        return {"ok": True}
+
+    @app.get("/api/activity")
+    async def activity() -> list[dict[str, Any]]:
+        return audit.tail()
+
+    # ------------------------------------------------------------------ MCP servers
+    @app.get("/api/mcp/servers")
+    async def mcp_list() -> dict[str, Any]:
+        return mcp_view()
+
+    @app.post("/api/mcp/import")
+    async def mcp_import(body: McpImportBody) -> dict[str, Any]:
+        try:
+            added = registry.import_text(body.text)
+        except McpError as exc:
+            raise HTTPException(400, str(exc))
+        audit("mcp.imported", {"names": added})
+        return mcp_view() | {"added": added}
+
+    @app.post("/api/mcp/servers/{name}/enabled")
+    async def mcp_enabled(name: str, body: McpEnabledBody) -> dict[str, Any]:
+        try:
+            registry.set_enabled(name, body.enabled)
+        except (ToolError, McpError) as exc:
+            raise HTTPException(404, str(exc))
+        audit("mcp.enabled" if body.enabled else "mcp.disabled", {"name": name})
+        return mcp_view()
+
+    @app.delete("/api/mcp/servers/{name}")
+    async def mcp_remove(name: str) -> dict[str, Any]:
+        if not registry.remove(name):
+            raise HTTPException(404, "No such server.")
+        audit("mcp.removed", {"name": name})
+        return mcp_view()
+
+    @app.post("/api/mcp/servers/{name}/doctor")
+    async def mcp_doctor(name: str, probe: bool = False) -> dict[str, Any]:
+        try:
+            report = await registry.doctor(name, probe=probe)
+        except ToolError as exc:
+            raise HTTPException(404, str(exc))
+        except McpError as exc:
+            raise HTTPException(500, str(exc))
+        audit("mcp.doctor", {"name": name, "probe": probe, "ok": report["ok"]})
+        return report
+
+    @app.get("/api/mcp/presets")
+    async def mcp_presets() -> list[dict[str, Any]]:
+        return [{"id": k, "name": v["name"], "about": v["about"], "fields": v["fields"]} for k, v in PRESETS.items()]
+
+    @app.post("/api/mcp/presets/{preset}")
+    async def mcp_add_preset(preset: str, body: McpPresetBody) -> dict[str, Any]:
+        try:
+            cfg = registry.upsert(body.name or preset, preset_config(preset, body.values))
+        except McpError as exc:
+            raise HTTPException(400, str(exc))
+        audit("mcp.added", {"name": cfg.name, "preset": preset})
+        return mcp_view()
+
+    # ------------------------------------------------------------------ the window
+    @app.get("/")
+    async def index() -> FileResponse:
+        return FileResponse(UI_DIR / "index.html")
+
+    @app.get("/{name}")
+    async def asset(name: str) -> FileResponse:
+        allowed = {"app.js", "style.css", "icon.png", "favicon.ico"}
+        if name not in allowed:
+            raise HTTPException(404)
+        p = UI_DIR / ("icon.png" if name == "favicon.ico" else name)
+        return FileResponse(p)
+
+    return app
+
+
+def first_run_note() -> None:
+    """Create the settings file on first run so the data folder is obviously Atlas's."""
+    p = Settings.path()
+    if not p.exists():
+        Settings().save()
+    readme = data_dir() / "README.txt"
+    if not readme.exists():
+        write_private(readme, "Atlas keeps its settings, MCP servers and activity log here. "
+                              "Delete this folder to reset Atlas completely.\n")
