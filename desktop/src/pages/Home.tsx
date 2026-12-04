@@ -29,6 +29,8 @@ export function Home({
   setConversationId,
   goTo,
   openEarth,
+  draft,
+  clearDraft,
 }: {
   health: Health | null;
   cpu: number[];
@@ -37,11 +39,19 @@ export function Home({
   setConversationId: (id: string | null) => void;
   goTo: (page: string) => void;
   openEarth?: (command: string) => void;
+  draft?: string | null;
+  clearDraft?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [run, setRun] = useState<Run | null>(null);
   const [approval, setApproval] = useState<Approval | null>(null);
   const [text, setText] = useState("");
+  useEffect(() => {
+    if (draft) {
+      setText(draft);
+      clearDraft?.();
+    }
+  }, [draft, clearDraft]);
   const [mode, setMode] = useState("auto");
   const [autonomy, setAutonomy] = useState("copilot");
   const [modes, setModes] = useState<ModeInfo[]>([]);

@@ -32,6 +32,7 @@ export function Settings({ onChanged }: { onChanged?: () => void }) {
     <div className="page settings">
       <h2>Settings</h2>
       <Identity profile={profile} onSaved={changed} />
+      <TalkStyle profile={profile} onSaved={changed} />
       <Brain profile={profile} onSaved={changed} />
       <EmailCalendar />
       <Calls configured={profile.calls_configured} onSaved={load} />
@@ -115,6 +116,20 @@ function Identity({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile
         </label>
       </div>
       <p className="muted small">The wake word follows the assistant's name: say "Hey {assistant || "Atlas"}" on the Live HUD.</p>
+      <div className="row">
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            setAssistant("JARVIS");
+            setCallMe("sir");
+            run(() => api.saveProfile({ assistant_name: "JARVIS", call_me: "sir" }), "JARVIS it is, sir.").then((p) => p && onSaved(p));
+          }}
+        >
+          JARVIS preset
+        </button>
+        <span className="muted small">Names it JARVIS and has it call you "sir". Change either any time.</span>
+      </div>
       <button
         className="btn primary"
         disabled={busy || !assistant.trim()}
@@ -124,6 +139,28 @@ function Identity({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile
       >
         Save names
       </button>
+      {note}
+    </section>
+  );
+}
+
+function TalkStyle({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile) => void }) {
+  const { busy, run, note } = useAction();
+  const styles = profile.talk_styles ?? [];
+  if (!styles.length) return null;
+  const current = profile.talk_style ?? "normal";
+  return (
+    <section className="panel glass" data-testid="settings-talk-style">
+      <h3>How it talks</h3>
+      <div className="seg" role="radiogroup" aria-label="Talk style">
+        {styles.map((s) => (
+          <button key={s.id} role="radio" aria-checked={current === s.id} className={`seg-btn ${current === s.id ? "on" : ""}`} disabled={busy}
+            onClick={() => run(() => api.saveProfile({ talk_style: s.id }), `${s.label}.`).then((r) => r && onSaved(r))}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{styles.find((s) => s.id === current)?.about} Warnings and anything that cannot be undone are always in full sentences.</p>
       {note}
     </section>
   );

@@ -11,6 +11,9 @@ import { Welcome } from "./components/Welcome";
 import { Reminders } from "./components/Reminders";
 import { Live } from "./pages/Live";
 import { Arcade } from "./arcade/Arcade";
+import { Skills } from "./pages/Skills";
+import { GameDev } from "./pages/GameDev";
+import { Prompts } from "./pages/Prompts";
 
 const Earth = lazy(() => import("./pages/Earth").then((m) => ({ default: m.Earth })));
 
@@ -19,16 +22,19 @@ const NAV = [
   { id: "home", label: "Home", icon: "⌂" },
   { id: "arcade", label: "Arcade", icon: "✧" },
   { id: "earth", label: "Earth", icon: "◍" },
+  { id: "prompts", label: "Prompts", icon: "❝" },
   { id: "tasks", label: "Tasks", icon: "☰" },
   { id: "approvals", label: "Approvals", icon: "✓" },
   { id: "computer", label: "Computer", icon: "▣" },
+  { id: "gamedev", label: "Game dev", icon: "⬢" },
+  { id: "skills", label: "Skills", icon: "✎" },
   { id: "security", label: "Security", icon: "⛨" },
   { id: "system", label: "System", icon: "◉" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
 /** Pages a paired phone cannot use: they change the PC itself, keys or settings. */
-const PC_ONLY = new Set(["computer", "security", "system", "settings"]);
+const PC_ONLY = new Set(["computer", "gamedev", "skills", "security", "system", "settings"]);
 
 export default function App() {
   const [page, setPageState] = useState(() => {
@@ -54,6 +60,8 @@ export default function App() {
   const [earthCommand, setEarthCommand] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [stopped, setStopped] = useState(false);
+  // Text a page (the Prompt library) hands to the Home box.
+  const [draft, setDraft] = useState<string | null>(null);
 
   useEffect(() => {
     let skipped = false;
@@ -145,7 +153,8 @@ export default function App() {
       <nav className="sidebar glass">
         <div className="brand">
           <div className="brand-orb">
-            ✦<span className={`brand-dot ${online ? "ok" : "bad"}`} />
+            <img className="brand-icon" src="/icon.png" alt="" />
+            <span className={`brand-dot ${online ? "ok" : "bad"}`} />
           </div>
           <div className="brand-name" data-testid="assistant-name">
             {name}
@@ -204,8 +213,13 @@ export default function App() {
             setConversationId={setConversationId}
             goTo={setPage}
             openEarth={openEarth}
+            draft={draft}
+            clearDraft={() => setDraft(null)}
           />
         )}
+        {page === "prompts" && <Prompts onUse={(t) => { setDraft(t); setPage("home"); }} />}
+        {page === "gamedev" && !remote && <GameDev />}
+        {page === "skills" && !remote && <Skills />}
         {page === "earth" && (
           <Suspense fallback={<div className="muted">Loading the Earth…</div>}>
             <Earth health={health} command={earthCommand} clearCommand={() => setEarthCommand(null)} />

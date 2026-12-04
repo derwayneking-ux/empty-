@@ -389,3 +389,21 @@ label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .source-card { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
 .block .cites { display: block; margin-top: 6px; }
 .source-card { padding: 10px; border: 1px solid rgba(127,127,127,.3); border-radius: 8px; }
+
+/* Skills, Game dev, Prompts, MCP servers */
+.input { background: rgba(8, 18, 36, 0.85); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; color: inherit; font: inherit; width: 100%; box-sizing: border-box; }
+textarea.input { resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.row > .input { flex: 1; }
+.field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+.skill-list { padding-left: 18px; margin: 6px 0; }
+.skill-list li { padding: 3px 0; }
+.skill-body { white-space: pre-wrap; max-height: 60vh; overflow: auto; font-size: 13px; }
+.modal-back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal { width: min(820px, 92vw); padding: 18px 20px; }
+.prompt-row { border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 6px 0 !important; word-break: normal !important; }
+.mcp-server { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 10px 0 !important; word-break: normal !important; }
+.tool-list li { padding: 6px 0 !important; word-break: normal !important; }
+.tree { padding-left: 4px; }
+.tree ul { padding-left: 18px; }
+.brand-icon { width: 72%; height: 72%; border-radius: 22%; }

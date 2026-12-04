@@ -5,11 +5,13 @@ import os
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
-datas = [(os.path.join(root, "desktop", "dist"), "ui"), (os.path.join(root, ".env.example"), ".")]
+datas = [(os.path.join(root, "desktop", "dist"), "ui"), (os.path.join(root, ".env.example"), "."),
+         # Bundled skill packs (with their licences), game-dev catalogues and the prompt library
+         (os.path.join(root, "core", "atlas_core", "data"), os.path.join("atlas_core", "data"))]
 binaries = []
 hiddenimports = collect_submodules("uvicorn") + collect_submodules("atlas_core")
 import sys
-for pkg in ("playwright", "mss", "anthropic", "httpx", "pypdf", "kokoro_onnx", "espeakng_loader", "phonemizer", "onnxruntime", "dlinfo", "joblib") + (("uiautomation", "comtypes", "pystray", "PIL", "winrt") if sys.platform == "win32" else ()):
+for pkg in ("yaml", "playwright", "mss", "anthropic", "httpx", "pypdf", "kokoro_onnx", "espeakng_loader", "phonemizer", "onnxruntime", "dlinfo", "joblib") + (("uiautomation", "comtypes", "pystray", "PIL", "winrt") if sys.platform == "win32" else ()):
     d, b, h = collect_all(pkg)
     datas += d
     binaries += b

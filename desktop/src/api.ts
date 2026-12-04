@@ -458,7 +458,44 @@ export interface Profile {
   workspace: string;
   settings_file: string;
   autostart: { supported: boolean; enabled: boolean; reason?: string };
+  talk_style?: string;
+  talk_styles?: { id: string; label: string; about: string }[];
+  unreal_project?: string;
 }
+
+export interface SkillPack {
+  name: string; description: string; pack: string; pack_title: string; by: string; license: string; source: string;
+  trust: string; user_only: boolean; files: string[]; warnings: string[]; body?: string;
+}
+export interface SkillPacks {
+  skills: SkillPack[];
+  packs: Record<string, { title: string; by: string; license: string; url: string }>;
+  user_dir: string | null;
+  problems: string[];
+}
+export interface McpServer {
+  name: string; transport: "http" | "stdio"; url?: string; headers?: string[]; command?: string; args?: string[];
+  env?: string[]; cwd?: string; enabled?: boolean; toolFilter?: { include: string[]; exclude: string[] }; last_error?: string | null;
+}
+export interface McpServers { servers: McpServer[]; file: string }
+export interface McpCheck { check: string; ok: boolean | null; detail: string }
+export interface McpDoctor { name: string; ok: boolean; checks: McpCheck[] }
+export interface McpPreset { id: string; name: string; about: string; fields: { key: string; label: string; default?: string; secret?: boolean }[] }
+export interface GameTool { name: string; url: string; description: string; category: string; subcategory: string; tags: string[]; source: string }
+export interface TechNode { title: string; size: number; children?: TechNode[] }
+export interface Guide { id: string; title: string; kind: string; summary: string; source: string; license: string;
+  sections: { title: string; items: string[] }[]; links: { name: string; url: string }[] }
+export interface CraftPlan {
+  goal: Record<string, number>; edition: string; fuel: string; steps: { goal: Record<string, number>; type: string; text: string }[];
+  raw: Record<string, number>; leftover: Record<string, number>; keeps: string[]; from_inventory: Record<string, number>; text: string;
+  memory: { goal: string; success: boolean; note: string; at: number }[];
+}
+export interface UnrealStatus {
+  unrealmcp: { ok: boolean; port: number; detail: string };
+  enginewire: { ok: boolean; url: string; token: boolean; note?: string; detail: string };
+  project: string; connected: boolean;
+}
+export interface PromptGroup { category: string; prompts: { text: string; placeholders: string[] }[] }
 
 export interface Todo {
   id: string;
@@ -666,11 +703,32 @@ export const api = {
   report: (runId: string) => req<Report>(`/api/reports/${runId}`),
   buildReport: (runId: string) => post<Report>(`/api/reports/${runId}`),
   profile: () => req<Profile>("/api/profile"),
-  saveProfile: (body: Partial<Pick<Profile, "assistant_name" | "user_name" | "call_me" | "home_city" | "brain">>) => post<Profile>("/api/profile", body),
+  saveProfile: (body: Partial<Pick<Profile, "assistant_name" | "user_name" | "call_me" | "home_city" | "brain" | "talk_style" | "unreal_project">>) => post<Profile>("/api/profile", body),
   removeKey: (provider: string) => req<Profile>(`/api/keys/${encodeURIComponent(provider)}`, { method: "DELETE" }),
   resetProfile: (wipe_personal = true, wipe_history = false) => post<Profile>("/api/profile/reset", { wipe_personal, wipe_history }),
   setAutostart: (enabled: boolean) => post<Profile["autostart"]>("/api/autostart", { enabled }),
   agenda: () => req<Agenda>("/api/agenda"),
+  skillPacks: () => req<SkillPacks>("/api/skillpacks"),
+  skillPack: (name: string) => req<SkillPack>(`/api/skillpacks/${encodeURIComponent(name)}`),
+  mcpServers: () => req<McpServers>("/api/mcp/servers"),
+  mcpRemove: (name: string) => req<McpServers>(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  mcpCheck: (name: string) => post<{ name: string; hidden: number; tools: { name: string; description: string }[] }>(`/api/mcp/servers/${encodeURIComponent(name)}/check`),
+  mcpDoctor: (name: string, probe = false) => post<McpDoctor>(`/api/mcp/servers/${encodeURIComponent(name)}/doctor?probe=${probe}`),
+  mcpEnabled: (name: string, enabled: boolean) => post<McpServers>(`/api/mcp/servers/${encodeURIComponent(name)}/enabled`, { enabled }),
+  mcpImport: (text: string) => post<McpServers & { added: string[] }>("/api/mcp/import", { text }),
+  mcpPresets: () => req<McpPreset[]>("/api/mcp/presets"),
+  mcpAddPreset: (preset: string, values: Record<string, string>, name = "") => post<McpServers>(`/api/mcp/presets/${encodeURIComponent(preset)}`, { name, values }),
+  gameTools: (q = "", category = "", limit = 30) =>
+    req<{ tools: GameTool[]; count: number; tags: Record<string, string>; sources: { name: string; url: string; license: string }[] }>(
+      `/api/gamedev/tools?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&limit=${limit}`),
+  gameCategories: () => req<{ name: string; count: number }[]>("/api/gamedev/categories"),
+  techMap: (topic = "", depth = 2) =>
+    req<{ path: string[]; node: TechNode; source: string; license: string; topics: number }>(`/api/gamedev/techmap?topic=${encodeURIComponent(topic)}&depth=${depth}`),
+  guides: () => req<Guide[]>("/api/gamedev/learn"),
+  craftPlan: (goal: string, inventory = "", fuel = "") => post<CraftPlan>("/api/gamedev/craftplan", { goal, inventory, fuel }),
+  craftResult: (goal: string, success: boolean, note = "") => post<{ goal: string; success: boolean }>("/api/gamedev/craftplan/result", { goal, success, note }),
+  unrealStatus: () => req<UnrealStatus>("/api/gamedev/unreal/status"),
+  prompts: (q = "") => req<PromptGroup[]>(`/api/prompts?q=${encodeURIComponent(q)}`),
   dueReminders: () => req<{ due: Reminder[] }>("/api/reminders/due"),
   addTodo: (text: string, due?: string | null) => post<Todo>("/api/todos", { text, due: due || null }),
   setTodoDone: (id: string, done: boolean) => req<Todo>(`/api/todos/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ done }) }),
