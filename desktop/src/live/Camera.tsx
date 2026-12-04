@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { CAMERA_SCAN_PRESETS, GESTURES, GestureMapper, PinchClicker, clickAt, loadModels, pointer, snapshot, type Detection, type GestureAction } from "./camera";
+import { CAMERA_SCAN_PRESETS, GESTURES, GestureMapper, PinchClicker, clickAt, loadModels, pointer, snapshot, type Detection, type GestureAction } from "./vision";
 import { attachCameraStream, releaseCameraStream } from "./camera-stream.mjs";
 
 const load = (k: string, d: string) => {

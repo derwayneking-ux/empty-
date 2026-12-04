@@ -5,6 +5,9 @@ description = "Central intelligence service for a personal AI system"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.110",
+  # FastAPI's built-in telemetry calls get_logger(name, version, provider); opentelemetry-api 1.46 changed that
+  # signature and every request then fails with a TypeError. Lift the cap once FastAPI is updated for it.
+  "opentelemetry-api<1.46",
   "uvicorn[standard]>=0.29",
   "httpx>=0.27",
   "anthropic>=2.14",
@@ -49,3 +52,4 @@ atlas_core = ["data/**/*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["."]  # tests import scripts/ whether pytest or python -m pytest starts them

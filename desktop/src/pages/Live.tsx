@@ -10,7 +10,7 @@ import { ParticleOrb } from "../live/ParticleOrb";
 import { HandsFree, say, stopSpeaking } from "../live/voice";
 import { CallAssist } from "../live/CallAssist";
 import { CameraCard } from "../live/Camera";
-import { ASKS_CAMERA, type GestureAction } from "../live/camera";
+import { ASKS_CAMERA, type GestureAction } from "../live/vision";
 import { afterEcho, isEcho, isNoise } from "../live/heard";
 import { progressLine } from "../live/progress";
 import { findCallCard, takeHandedOver } from "../live/callCard";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { ASKS_CAMERA, COOLDOWN_MS, GestureMapper, HOLD_MS, PinchClicker, clickAt, pointer } from "./camera";
+import { ASKS_CAMERA, COOLDOWN_MS, GestureMapper, HOLD_MS, PinchClicker, clickAt, pointer } from "./vision";
 import { CAMERA_SCAN_PRESETS } from "./camera-presets.mjs";
 
 describe("hand gestures", () => {
