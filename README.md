@@ -54,6 +54,19 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture,
   USGS earthquakes, the space station's position, place search (OpenStreetMap) and street-level
   satellite imagery (Esri). The globe works offline; live data and imagery need the internet.
 
+- **Combined in from other projects** (see `third_party/README.md` for sources and licences):
+  - **Skills page**: skill packs Atlas follows when a job matches (Superpowers, Caveman, Atlas's own game-dev skills, and
+    your own `SKILL.md` folders). Instructions only: no new powers, same approvals.
+  - **Talk styles** in Settings: Normal, Terse, Ultra terse. Warnings and anything that cannot be undone stay in full
+    sentences. Settings also has a **JARVIS preset** (named JARVIS, calls you "sir").
+  - **Game dev page**: a finder over 1,039 game-dev tools, the GameDevMind technology map, guides, a Minecraft crafting
+    planner, and the status of the two Unreal Editor bridges (tested against simulated plugins only).
+  - **Prompt library**: ready-made requests; Use puts one in the Home box. Also works from a paired phone.
+  - **MCP servers, OpenClaw-style**: paste a config from Claude Desktop, OpenClaw or VS Code, or `mcp add` lines; turn
+    servers on and off, set time limits and a tool filter, run Doctor or Probe. A one-click **OpenClaw** preset asks an
+    OpenClaw agent to do a job (it runs `npx -y openclaw-mcp@2.0.0`, so it downloads that package from npm the first
+    time and needs Node.js). Every MCP tool call asks you first. Not yet tried against a real MCP server or gateway.
+
 Everything not listed is on the roadmap and marked `not started` in the app.
 
 ## Install on Windows (no Python needed)
@@ -89,6 +102,22 @@ cd desktop && npm install && npm run tauri dev
 # 3b. Or in a browser: build once and the core serves the UI at http://127.0.0.1:8765
 cd desktop && npm install && npm run build
 ```
+
+## MCP servers from a terminal
+
+`atlas mcp` follows OpenClaw's `openclaw mcp` commands, so lines from its docs work after changing the program name:
+
+```
+atlas mcp list
+atlas mcp add docs --url https://mcp.example.com/mcp --transport streamable-http --include 'search,read_*'
+atlas mcp add local-tools --command node --arg ./dist/mcp-server.js --cwd /srv/openclaw-tools
+atlas mcp doctor docs --probe        # check settings; --probe connects (and starts a local server's program)
+atlas mcp disable docs               # enable / remove work the same way
+atlas mcp import servers.json        # a config from Claude Desktop, OpenClaw (mcp.servers) or VS Code; "-" reads stdin
+```
+
+Servers are kept in `mcp_servers.json` in your Atlas data folder (private to you). From source, run
+`python -m atlas_core.launcher mcp …` in `core/`.
 
 ## Tests
 
@@ -133,3 +162,5 @@ The stage 2 additions:
   "Delete" buttons are destructive, "Send"/"Buy" buttons are external, password fields and system
   settings are privileged. Those always ask, even in Autonomous mode.
 - Web page text is wrapped as untrusted content, and instruction-like text is flagged to the model.
+- MCP servers: every tool call asks; a local server starts without Atlas's keys in its environment; the tool filter is
+  enforced on every call. See `docs/SECURITY_REVIEW.md` for the 4 Dec review and the risks that remain.
