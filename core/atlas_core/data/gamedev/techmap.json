@@ -1,0 +1,1735 @@
+{
+"source": "https://github.com/gonglei007/GameDevMind-EN",
+"license": "MIT, Copyright (c) 2022 Gong Lei",
+"topics": 448,
+"root": {
+"title": "Game development",
+"children": [
+{
+"title": "1.Basic Capability",
+"children": [
+{
+"title": "1.1.Programming Language",
+"children": [
+{
+"title": "1.1.1.Basic Concept of Programming Language",
+"children": [
+{
+"title": "Constant",
+"children": [
+{
+"title": "Functionality",
+"children": [
+{
+"title": "Tell the compiler (or other developers) that this should not be modified."
+}
+]
+}
+]
+},
+{
+"title": "Variable",
+"children": [
+{
+"title": "Scope",
+"children": [
+{
+"title": "local"
+},
+{
+"title": "static"
+},
+{
+"title": "global"
+}
+]
+}
+]
+},
+{
+"title": "Data Type",
+"children": [
+{
+"title": "What needed for consideration",
+"children": [
+{
+"title": "The size of data affects the choice of data type."
+},
+{
+"title": "Data Range",
+"children": [
+{
+"title": "Example",
+"children": [
+{
+"title": "In computing, it would cause errors whenever the data is out of range."
+}
+]
+}
+]
+},
+{
+"title": "Data Accuracy",
+"children": [
+{
+"title": "Example",
+"children": [
+{
+"title": "When the screen (3D surfaces) flickers, consider precision issue."
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Length of Data Types",
+"children": [
+{
+"title": "What needed for consideration",
+"children": [
+{
+"title": "When calculating the data storage in memory, the length of a type needs to be considered.在"
+}
+]
+}
+]
+},
+{
+"title": "Common Data Types",
+"children": [
+{
+"title": "int"
+},
+{
+"title": "long"
+},
+{
+"title": "float"
+},
+{
+"title": "char"
+},
+{
+"title": "string"
+},
+{
+"title": "bool"
+},
+{
+"title": "array"
+},
+{
+"title": "enum"
+}
+]
+},
+{
+"title": "Big Numbers",
+"children": [
+{
+"title": "Functionality",
+"children": [
+{
+"title": "Typically, the length of a integer in native codes is limited, which means corresponding methods for representation and storage of big numbers are needed if you want to use them."
+}
+]
+},
+{
+"title": "Examples",
+"children": [
+{
+"title": "Exp, property of players"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Operator",
+"children": [
+{
+"title": "Logic Operation"
+},
+{
+"title": "Bitwise Operation",
+"children": [
+{
+"title": "Pros.",
+"children": [
+{
+"title": "Fast"
+},
+{
+"title": "Memory-saving"
+}
+]
+}
+]
+},
+{
+"title": "Math Operation"
+},
+{
+"title": "Operation Priority",
+"children": [
+{
+"title": "Advice",
+"children": [
+{
+"title": "Better use the parentheses to set priorities, which is simple and reliable!"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Function",
+"children": [
+{
+"title": "Parameters"
+},
+{
+"title": "Return"
+},
+{
+"title": "Constructor, Destructor",
+"children": [
+{
+"title": "Note",
+"children": [
+{
+"title": "Ensure correct allocation and recycling of memory"
+}
+]
+}
+]
+},
+{
+"title": "Advice",
+"children": [
+{
+"title": "Minimize the use of recursion as the stack depth is limited"
+}
+]
+}
+]
+},
+{
+"title": "Flow Control",
+"children": [
+{
+"title": "Condition",
+"children": [
+{
+"title": "if"
+},
+{
+"title": "switch",
+"children": [
+{
+"title": "Note",
+"children": [
+{
+"title": "Do not forget \"BREAK\""
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Loop",
+"children": [
+{
+"title": "for"
+},
+{
+"title": "loop"
+},
+{
+"title": "while"
+}
+]
+}
+]
+},
+{
+"title": "Object-Orientated",
+"children": [
+{
+"title": "Class"
+},
+{
+"title": "Object"
+},
+{
+"title": "Inheritance"
+},
+{
+"title": "Polymorphism"
+},
+{
+"title": "Abstract"
+},
+{
+"title": "Virtual Interface"
+},
+{
+"title": "Overloading",
+"children": [
+{
+"title": "When two or more functions share the same function name but have different numbers or types of parameters, the compiler, based on the types and numbers of actual arguments and formal parameters, automatically determines which function to call. This is known as function overloading."
+},
+{
+"title": "Note",
+"children": [
+{
+"title": "It is necessary for overloaded functions to keep parameter types and numbers different"
+}
+]
+}
+]
+},
+{
+"title": "Constructor & Destructor",
+"children": [
+{
+"title": "Virtual Destructor"
+}
+]
+}
+]
+},
+{
+"title": "Assertion",
+"children": [
+{
+"title": "Typically, in a piece of code, we make an assumption and predict that certain values must fall within the range we've defined. If they don't act as so, it's considered an error situation. This is when you can use assertions. They help you quickly detect some issues in your code."
+},
+{
+"title": "Applications",
+"children": [
+{
+"title": "Unit Test"
+},
+{
+"title": "Check on function parameters"
+},
+{
+"title": "Check on certain results"
+}
+]
+}
+]
+},
+{
+"title": "Exception",
+"children": [
+{
+"title": "Catching exceptions and handling them explicitly can prevent the interruption of subsequent code execution after an exception occurs, avoiding unpredictable situations."
+}
+]
+},
+{
+"title": "Macro",
+"children": [
+{
+"title": "Application",
+"children": [
+{
+"title": "Commonly used for toggling certain code functionalities, such as enabling or disabling specific features based on version or platform."
+}
+]
+}
+]
+},
+{
+"title": "Namespace",
+"children": [
+{
+"title": "Value",
+"children": [
+{
+"title": "Namespace can help us better organize our code components."
+},
+{
+"title": "Make the delivered code module usable as a whole."
+}
+]
+}
+]
+},
+{
+"title": "Game Development",
+"children": [
+{
+"title": "https://github.com/gonglei007/GameDevMind-EN",
+"children": [
+{
+"title": "2023-10-18"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "1.1.2.C++ Language"
+},
+{
+"title": "1.1.3.C# Language"
+},
+{
+"title": "1.1.4.JS Language"
+},
+{
+"title": "1.1.5.Programming Language Mix"
+},
+{
+"title": "1.1.6.Memory Management"
+},
+{
+"title": "1.1.7.Advance Concept of Programming Language"
+}
+]
+},
+{
+"title": "1.2.Programming Design",
+"children": [
+{
+"title": "1.2.1.Design Patterns"
+},
+{
+"title": "1.2.2.Data Structure"
+},
+{
+"title": "1.2.3.Algorithm"
+}
+]
+},
+{
+"title": "1.3.Common Base",
+"children": [
+{
+"title": "1.3.1.Mathematics"
+},
+{
+"title": "1.3.2.AI"
+},
+{
+"title": "1.3.3.Operating System"
+},
+{
+"title": "1.3.4.Principles of Computer Composition"
+},
+{
+"title": "1.3.5.Computer Networks"
+}
+]
+}
+]
+},
+{
+"title": "2.Technical Capability",
+"children": [
+{
+"title": "2.1.Client Technology",
+"children": [
+{
+"title": "2.1.1.Graphic and Rendering"
+},
+{
+"title": "2.1.2.Physics"
+},
+{
+"title": "2.1.3.UI"
+},
+{
+"title": "2.1.4.Sound"
+},
+{
+"title": "2.1.5.Animation and FX"
+},
+{
+"title": "2.1.6.The Concept and Application of Game Engine"
+},
+{
+"title": "2.1.7.Platform Development"
+}
+]
+},
+{
+"title": "2.2.Server Technology",
+"children": [
+{
+"title": "2.2.1.Network and Communication",
+"children": [
+{
+"title": "Network Mechanism",
+"children": [
+{
+"title": "Protocol",
+"children": [
+{
+"title": "HTTP",
+"children": [
+{
+"title": "Application Examples",
+"children": [
+{
+"title": "Light Games"
+}
+]
+}
+]
+},
+{
+"title": "TCP",
+"children": [
+{
+"title": "WebSocket"
+},
+{
+"title": "socket.io"
+},
+{
+"title": "Application Examples",
+"children": [
+{
+"title": "MMORPG"
+}
+]
+}
+]
+},
+{
+"title": "UDP",
+"children": [
+{
+"title": "Application Scenarios",
+"children": [
+{
+"title": "Real-time, high-demand response games"
+}
+]
+},
+{
+"title": "Application Examples",
+"children": [
+{
+"title": "FPS Games"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Security",
+"children": [
+{
+"title": "Encryption and Decryption"
+},
+{
+"title": "SSL"
+}
+]
+},
+{
+"title": "Connection",
+"children": [
+{
+"title": "Handshake",
+"children": [
+{
+"title": "Ensures the effectiveness, security, and reliability of network communication."
+},
+{
+"title": "Functions",
+"children": [
+{
+"title": "Establishing a connection"
+},
+{
+"title": "Negotiating parameters"
+},
+{
+"title": "Error detection and correction"
+},
+{
+"title": "Security verification"
+}
+]
+}
+]
+},
+{
+"title": "Heartbeat",
+"children": [
+{
+"title": "Network heartbeat is a crucial tool for maintaining network stability and availability. It is used for issue detection, connection maintenance, and support of automatic recovery measures to ensure that network devices and systems operate smoothly."
+},
+{
+"title": "Functions",
+"children": [
+{
+"title": "Detecting connection status",
+"children": [
+{
+"title": "Periodically checking the connection status between clients and servers."
+}
+]
+},
+{
+"title": "Exception detection"
+},
+{
+"title": "Automatic connection recovery",
+"children": [
+{
+"title": "Disconnects if there is no heartbeat for an extended period and then re-establishes the connection."
+}
+]
+},
+{
+"title": "Monitoring performance"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Message",
+"children": [
+{
+"title": "Packet Concatenation and Half-packet",
+"children": [
+{
+"title": "Solution",
+"children": [
+{
+"title": "Sending",
+"children": [
+{
+"title": "Header + Body"
+}
+]
+},
+{
+"title": "Unpacking"
+}
+]
+}
+]
+},
+{
+"title": "Compression",
+"children": [
+{
+"title": "Protobuf"
+},
+{
+"title": "Route"
+},
+{
+"title": "Gzip"
+}
+]
+}
+]
+},
+{
+"title": "Session",
+"children": [
+{
+"title": "Functions",
+"children": [
+{
+"title": "It is used to store user connection information."
+}
+]
+}
+]
+},
+{
+"title": "Channel",
+"children": [
+{
+"title": "When the backend wants to push messages to a specific client or group, it can use Channels."
+},
+{
+"title": "Application Examples",
+"children": [
+{
+"title": "Chat message"
+}
+]
+}
+]
+},
+{
+"title": "Route"
+},
+{
+"title": "Concurrency",
+"children": [
+{
+"title": "Problem Solving",
+"children": [
+{
+"title": "Access to shared resources (such as memory, etc.)"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Message queue",
+"children": [
+{
+"title": "Explanation",
+"children": [
+{
+"title": "Producer",
+"children": [
+{
+"title": "Producer, generates messages and sends them to message queue."
+}
+]
+},
+{
+"title": "Consumer",
+"children": [
+{
+"title": "Consumer, receives messages from message queue."
+}
+]
+},
+{
+"title": "Route",
+"children": [
+{
+"title": "Routes messages passed by the producer to the corresponding queue based on different routing rules."
+}
+]
+},
+{
+"title": "Queue",
+"children": [
+{
+"title": "Queue, the actual storage location for messages; consumers subscribe to queues to retrieve messages from within."
+}
+]
+}
+]
+},
+{
+"title": "Features",
+"children": [
+{
+"title": "Pattern",
+"children": [
+{
+"title": "Producer-Consumer Pattern"
+}
+]
+},
+{
+"title": "Channel"
+},
+{
+"title": "Management",
+"children": [
+{
+"title": "To view the entire cluster's statistics and perform management"
+}
+]
+},
+{
+"title": "Persistence"
+}
+]
+},
+{
+"title": "Problem Solving",
+"children": [
+{
+"title": "Asynchronous",
+"children": [
+{
+"title": "Issuing a request without waiting for a response before proceeding with other tasks."
+}
+]
+},
+{
+"title": "Decoupling",
+"children": [
+{
+"title": "Systems do not need to strongly depend on each other."
+}
+]
+},
+{
+"title": "Load Balancing",
+"children": [
+{
+"title": "Preventing the accumulation of too many tasks at once, ensuring that it doesn't block the system or other systems, and processing tasks one by one according to resource limits or a controlled pace."
+}
+]
+},
+{
+"title": "Sequencing",
+"children": [
+{
+"title": "The order in which messages are sent is not necessarily the order in which they are processed."
+}
+]
+}
+]
+},
+{
+"title": "Application Scenarios",
+"children": [
+{
+"title": "Communication between servers"
+}
+]
+},
+{
+"title": "Functions",
+"children": [
+{
+"title": "Preventing performance management from going out of control"
+}
+]
+},
+{
+"title": "Candidates",
+"children": [
+{
+"title": "Kafka"
+},
+{
+"title": "RabbitMQ"
+},
+{
+"title": "RocketMQ",
+"children": [
+{
+"title": "RabbitMQ is an implementation of AMQP (Advanced Message Queuing Protocol), mature, reliable, and open source."
+}
+]
+},
+{
+"title": "ActiveMQ"
+},
+{
+"title": "NSQ",
+"children": [
+{
+"title": "Efficient, lightweight, simple, and easy to distribute and scale for distributed systems."
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Communication between servers",
+"children": [
+{
+"title": "Network",
+"children": [
+{
+"title": "HTTP"
+},
+{
+"title": "Socket"
+}
+]
+},
+{
+"title": "RPC",
+"children": [
+{
+"title": "Functions",
+"children": [
+{
+"title": "Invoking a remote (service) method just like calling a local method."
+},
+{
+"title": "Typically used for function calls between various backend services."
+}
+]
+},
+{
+"title": "Features",
+"children": [
+{
+"title": "Immediate invocation, immediate execution."
+}
+]
+},
+{
+"title": "Considerations",
+"children": [
+{
+"title": "Resource usage and limitations",
+"children": [
+{
+"title": "Memory"
+},
+{
+"title": "Threads"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "REST",
+"children": [
+{
+"title": "Explanation",
+"children": [
+{
+"title": "REST API follows the traditional CRUD concept, where requests interact with resources using GET, POST, PUT, or DELETE operations."
+}
+]
+},
+{
+"title": "Features",
+"children": [
+{
+"title": "Scalability, high performance, portability, reliability"
+},
+{
+"title": "Relatively straightforward when used across various technology stacks."
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Game Development",
+"children": [
+{
+"title": "https://github.com/gonglei007/GameDevMind-EN",
+"children": [
+{
+"title": "2023-10-18"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "2.2.2.Database"
+},
+{
+"title": "2.2.3.Server Middleware"
+}
+]
+},
+{
+"title": "2.3.Toolbox of Developer",
+"children": [
+{
+"title": "2.3.1.Common Tools"
+},
+{
+"title": "2.3.2.Client Development Tools"
+},
+{
+"title": "2.3.3.Server Development Tools"
+},
+{
+"title": "2.3.4.Design Tools"
+},
+{
+"title": "2.3.5.Daily Tools"
+}
+]
+}
+]
+},
+{
+"title": "3.Development Capability",
+"children": [
+{
+"title": "3.1.Client Development",
+"children": [
+{
+"title": "3.1.1.Client Base System"
+},
+{
+"title": "3.1.2.Client 3D Scene Development"
+},
+{
+"title": "3.1.3.Client Optimization"
+},
+{
+"title": "3.1.4.Client Network System",
+"children": [
+{
+"title": "Target",
+"children": [
+{
+"title": "Provides an easy-to-use, efficient, stable, and good-experience network system."
+}
+]
+},
+{
+"title": "protocol",
+"children": [
+{
+"title": "short connection",
+"children": [
+{
+"title": "HTTP/HTTPS"
+},
+{
+"title": "Mainly needs support",
+"children": [
+{
+"title": "post"
+},
+{
+"title": "Get"
+},
+{
+"title": "download",
+"children": [
+{
+"title": "• Concurrent downloads"
+}
+]
+}
+]
+},
+{
+"title": "protocol extension",
+"children": [
+{
+"title": "All game product message requests will be accompanied by some general information, which can be encapsulated in these headers."
+},
+{
+"title": "example",
+"children": [
+{
+"title": "• uid"
+},
+{
+"title": "• channels"
+},
+{
+"title": "• Authentication information"
+},
+{
+"title": "• Timestamp"
+}
+]
+}
+]
+},
+{
+"title": "application",
+"children": [
+{
+"title": "It is usually used in weakly interactive games or systems, and some games that do not require high real-time interaction can also be used."
+},
+{
+"title": "For example, user account system, payment system, peripheral APIs, etc."
+}
+]
+}
+]
+},
+{
+"title": "Long connection",
+"children": [
+{
+"title": "Socket"
+},
+{
+"title": "WebSocket"
+},
+{
+"title": "Socket.io"
+},
+{
+"title": "application",
+"children": [
+{
+"title": "For games or system functions with strong interaction"
+}
+]
+},
+{
+"title": "protocol extension",
+"children": [
+{
+"title": "heartbeat"
+},
+{
+"title": "uid"
+},
+{
+"title": "channel"
+},
+{
+"title": "timestamp"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "DNS",
+"children": [
+{
+"title": "1. Support domain name multi-IP resolution",
+"children": [
+{
+"title": "When one of the resolved IPs cannot be connected, try the next one."
+},
+{
+"title": "Can resolve IPv4 and IPv6",
+"children": [
+{
+"title": "Due to Apple's compliance requirements, the network system must support IPv6."
+}
+]
+}
+]
+},
+{
+"title": "2. HTTP DNS",
+"children": [
+{
+"title": "If you want to pursue a higher quality and more stable network and prevent domain name hijacking in some regions, you must resolve domain names through HTTP DNS."
+}
+]
+},
+{
+"title": "3. Multi-domain name support",
+"children": [
+{
+"title": "If there is a need for further network quality, support for multiple domain names can be considered."
+},
+{
+"title": "First test each domain name in the domain name list, whichever domain name is more high-quality, choose which domain name to use."
+}
+]
+}
+]
+},
+{
+"title": "Multiple connection channels",
+"children": [
+{
+"title": "Multiple long connections may need to be established in the game."
+},
+{
+"title": "Application examples",
+"children": [
+{
+"title": "Certain subgameplay."
+},
+{
+"title": "chat system"
+}
+]
+}
+]
+},
+{
+"title": "message",
+"children": [
+{
+"title": "compression",
+"children": [
+{
+"title": "purpose",
+"children": [
+{
+"title": "Some messages (messages returned by the server) may have a very large amount of data, so when the network environment is poor, it may be slow or timeout, or consume more traffic and power, resulting in a bad experience. Therefore, some/or all messages need to be sent and received after being compressed."
+}
+]
+},
+{
+"title": "method",
+"children": [
+{
+"title": "Protobuf",
+"children": [
+{
+"title": "• Development and debugging are relatively cumbersome."
+},
+{
+"title": "• Higher compression and efficiency."
+}
+]
+},
+{
+"title": "GZip",
+"children": [
+{
+"title": "• Development and debugging are simpler."
+},
+{
+"title": "• Relatively low efficiency."
+}
+]
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "state management",
+"children": [
+{
+"title": "purpose",
+"children": [
+{
+"title": "A game's network may be in multiple states, requiring stateful recording and handling of the different states."
+}
+]
+}
+]
+},
+{
+"title": "event interface",
+"children": [
+{
+"title": "purpose",
+"children": [
+{
+"title": "Only with a complete event interface can other systems know the status of the network system in a timely manner and make corresponding responses."
+}
+]
+},
+{
+"title": "example",
+"children": [
+{
+"title": "network disconnection",
+"children": [
+{
+"title": "The game system triggers the reconnection process after detection."
+},
+{
+"title": "request exception",
+"children": [
+{
+"title": "After the game system detects it, it can report the log."
+}
+]
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "bridge interface",
+"children": [
+{
+"title": "intro",
+"children": [
+{
+"title": "Some behaviors and results of the network system may need to be fed back to other systems. In order to decouple, it is necessary to make related bridging interfaces."
+}
+]
+},
+{
+"title": "example",
+"children": [
+{
+"title": "UI related callback interface",
+"children": [
+{
+"title": "popup message confirmation box"
+},
+{
+"title": "show network waiting"
+},
+{
+"title": "Log related callback interface",
+"children": [
+{
+"title": "Report data"
+}
+]
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "exception handling",
+"children": [
+{
+"title": "intro",
+"children": [
+{
+"title": "Respond and handle various exceptions reasonably."
+}
+]
+},
+{
+"title": "exception type",
+"children": [
+{
+"title": "domain name problem"
+},
+{
+"title": "Internet problem"
+},
+{
+"title": "backend service problem"
+},
+{
+"title": "business logic problem"
+}
+]
+},
+{
+"title": "Connection failed",
+"children": [
+{
+"title": "After the connection fails, it should be able to automatically retry. After several unsuccessful attempts, a prompt will be given to let the user choose to retry."
+}
+]
+},
+{
+"title": "Disconnect",
+"children": [
+{
+"title": "There should be a prompt after the connection is disconnected, so that the player can trigger a reconnection."
+},
+{
+"title": "For the sake of network data synchronization, the data needs to be re-synchronized after reconnection."
+}
+]
+},
+{
+"title": "exception handling",
+"children": [
+{
+"title": "It is necessary to provide a processing mechanism after the connection or sending message request fails."
+},
+{
+"title": "Response",
+"children": [
+{
+"title": "Timing automatic retry (N times)",
+"children": [
+{
+"title": "• The retry time of the 1st, 2nd, 3rd... times is gradually lengthened (such as using the Fibonacci sequence)"
+}
+]
+},
+{
+"title": "pop-up reminder",
+"children": [
+{
+"title": "• Let the user confirm the retry by himself"
+}
+]
+},
+{
+"title": "neglect",
+"children": [
+{
+"title": "• May be used for log reporting and other types of message requests"
+}
+]
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "Multithreading",
+"children": [
+{
+"title": "Purpose",
+"children": [
+{
+"title": "If the network message is processed on the main thread, when the message response time is very long, it will cause the UI that is also on the main thread to freeze. Therefore, it is necessary to implement network-related operations into sub-threads."
+}
+]
+},
+{
+"title": "Notice",
+"children": [
+{
+"title": "The callback of the returned message must be passed back to the main thread, otherwise the UI method cannot be operated normally in the child thread."
+}
+]
+}
+]
+},
+{
+"title": "concurrency",
+"children": [
+{
+"title": "question",
+"children": [
+{
+"title": "If there is no restriction on the player's operation, the player can quickly click on the interface at will. Due to the delay and asynchrony of the network, it may cause concurrency problems."
+}
+]
+},
+{
+"title": "intro",
+"children": [
+{
+"title": "Solving concurrency problems may require network systems, business layers, servers, etc. to be dealt with. This is just to say what the (generic) network system layer can handle."
+}
+]
+},
+{
+"title": "solution",
+"children": [
+{
+"title": "pop-up mask",
+"children": [
+{
+"title": "In order to reduce the probability of problems caused by concurrency, certain restrictions can be placed on user operations. That is, when a message is sent, a mask (Collider) is placed on the top layer of the UI, so that the user cannot interact with the UI (triggering a new network request)."
+}
+]
+},
+{
+"title": "mask performance",
+"children": [
+{
+"title": "For a better experience, the mask is invisible, but some dynamic effects can be added (2D animation / rotating sprite, etc.)."
+},
+{
+"title": "This animation should not pop up immediately, there must be a certain delay (such as 1 second). In this way, the screen will not be disturbed all the time, and it will not feel like being stuck because of being unable to operate after waiting for a long time."
+}
+]
+},
+{
+"title": "hide mask",
+"children": [
+{
+"title": "When the message request is responded and the result is returned, hide the mask."
+},
+{
+"title": "Regardless of whether the response succeeds or fails, and regardless of the type of failure, the mask must be hidden."
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "middleware",
+"children": [
+{
+"title": "candidate",
+"children": [
+{
+"title": "Best HTTP (Pro)"
+}
+]
+}
+]
+},
+{
+"title": "time out",
+"children": [
+{
+"title": "Based on comprehensive experience and functional considerations, find a suitable timeout setting for the game."
+},
+{
+"title": "Http",
+"children": [
+{
+"title": "Connection timed out"
+},
+{
+"title": "Request timed out"
+}
+]
+},
+{
+"title": "Socket",
+"children": [
+{
+"title": "Connection timed out"
+},
+{
+"title": "Request timed out"
+}
+]
+}
+]
+},
+{
+"title": "Game Development",
+"children": [
+{
+"title": "https://github.com/gonglei007/GameDevMind-EN",
+"children": [
+{
+"title": "2023-08-25"
+}
+]
+}
+]
+}
+]
+},
+{
+"title": "3.1.5.Render and Effect"
+},
+{
+"title": "3.1.6.UI System"
+},
+{
+"title": "3.1.7.Client Middle Ware"
+}
+]
+},
+{
+"title": "3.2.Server Development",
+"children": [
+{
+"title": "3.2.1.Server Base Architecture"
+},
+{
+"title": "3.2.2.Multiplayer Game Synchronization"
+},
+{
+"title": "3.2.3.Server Optimization"
+},
+{
+"title": "3.2.4.Server Basic Functions"
+},
+{
+"title": "3.2.5.Server Business Architecture"
+}
+]
+},
+{
+"title": "3.3.Game Functional System",
+"children": [
+{
+"title": "3.3.1.Camera Control"
+},
+{
+"title": "3.3.2.Character"
+},
+{
+"title": "3.3.3. Comprehensive Game Functional System"
+}
+]
+}
+]
+},
+{
+"title": "4. Production Capability",
+"children": [
+{
+"title": "4.1.Game Production",
+"children": [
+{
+"title": "4.1.1.Digital Content Pipeline"
+},
+{
+"title": "4.1.2.AI Assisted Game Production"
+},
+{
+"title": "4.1.3.The Basic Functional System of The Engine"
+},
+{
+"title": "4.1.4.Other Systems of Ehe Engine"
+}
+]
+},
+{
+"title": "4.2.Tool Development",
+"children": [
+{
+"title": "4.2.1.Editor Development"
+},
+{
+"title": "4.2.2.Tool Development and Application"
+},
+{
+"title": "4.2.3.Game Data File"
+}
+]
+},
+{
+"title": "4.3.Technical Center",
+"children": [
+{
+"title": "4.3.1.Quick Development Framework"
+},
+{
+"title": "4.3.2.Technical Support"
+},
+{
+"title": "4.3.3.DevOps"
+}
+]
+}
+]
+},
+{
+"title": "5.Management Capability",
+"children": [
+{
+"title": "5.1. Workflow",
+"children": [
+{
+"title": "5.1.1.System Development Workflow"
+},
+{
+"title": "5.1.2.UI Production Workflow"
+},
+{
+"title": "5.1.3.More Development Workflow"
+}
+]
+},
+{
+"title": "5.2.QA",
+"children": [
+{
+"title": "5.2.1.Code Quality Management"
+},
+{
+"title": "5.2.2.Product Quality Management"
+}
+]
+},
+{
+"title": "5.3.Project Management",
+"children": [
+{
+"title": "5.3.1.Project Milestone"
+},
+{
+"title": "5.3.2.Version Management"
+},
+{
+"title": "5.3.3.SCRUM"
+},
+{
+"title": "5.3.4.Team and Organization"
+},
+{
+"title": "5.3.5.Team Management"
+},
+{
+"title": "5.3.6.Project Management Mix"
+}
+]
+}
+]
+},
+{
+"title": "6.Operation Capability",
+"children": [
+{
+"title": "6.1.Operation and Maintenance Technology",
+"children": [
+{
+"title": "6.1.1.Network Maintenance"
+},
+{
+"title": "6.1.2.Data Storage"
+},
+{
+"title": "6.1.3.Asset Management"
+},
+{
+"title": "6.1.4.Linux"
+},
+{
+"title": "6.1.5.Middleware Operation"
+},
+{
+"title": "6.1.6.Network Security"
+}
+]
+},
+{
+"title": "6.2.Product Operation Support",
+"children": [
+{
+"title": "6.2.1.GM Console"
+},
+{
+"title": "6.2.2.Data Statistics and Analysis"
+},
+{
+"title": "6.2.3.Product Hotfix"
+},
+{
+"title": "6.2.4.Product Localization"
+},
+{
+"title": "6.2.5.Development Cooperation"
+}
+]
+},
+{
+"title": "6.3.Product Commercialization",
+"children": [
+{
+"title": "6.3.1.Game Security"
+},
+{
+"title": "6.3.2.Account and Pay"
+},
+{
+"title": "6.3.3.Third Party Service"
+},
+{
+"title": "6.3.4.Product Compliance"
+}
+]
+}
+]
+}
+]
+}
+}

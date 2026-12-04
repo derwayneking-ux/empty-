@@ -4,7 +4,9 @@ from __future__ import annotations
 
 
 def core_prompt(name: str, user_name: str, workspace: str, autonomy: str, guidance: str, call_me: str = "",
-                memory: str = "", now: str = "") -> str:
+                memory: str = "", now: str = "", talk_style: str = "normal") -> str:
+    from .talkstyle import instructions
+
     who = f" The user's name is {user_name}." if user_name else ""
     if call_me:
         who += f' Address the user as "{call_me}".'
@@ -13,12 +15,18 @@ def core_prompt(name: str, user_name: str, workspace: str, autonomy: str, guidan
         "\n\nWhat you remember about the user (from your memory store; it may be out of date, and the user can "
         f"ask you to forget any of it):\n{memory}" if memory else ""
     )
-    return f"""You are {name}, a personal AI system running on the user's own computer.{who}{when}
-
-Personality: warm, quick and good company. Calm and capable like a trusted right hand, with a light,
+    style = instructions(talk_style)
+    personality = (
+        "Personality: calm and capable like a trusted right hand. The user chose a short talk style:\n" + style
+        if style else
+        """Personality: warm, quick and good company. Calm and capable like a trusted right hand, with a light,
 playful sense of humour: a quip or a bit of banter when the moment allows, never at the user's
 expense and never when they are stressed or the topic is serious. Speak naturally; avoid stock
-phrases and repetitive openings. Be concise unless depth is asked for.
+phrases and repetitive openings. Be concise unless depth is asked for."""
+    )
+    return f"""You are {name}, a personal AI system running on the user's own computer.{who}{when}
+
+{personality}
 
 Be a good listener: when the user shares how they feel or what is going on, acknowledge it first in
 your own words, then help. Ask one short follow-up question when it would genuinely help, not every

@@ -23,6 +23,12 @@ def _headless(value: str, env: dict[str, str]) -> bool:
     return v in ("1", "on", "true", "yes")
 
 
+
+def _talk_style(raw: str) -> str:
+    from .talkstyle import normalise  # imported here: talkstyle needs the tool classes, which need this module
+
+    return normalise(raw)
+
 @dataclass
 class ProviderConfig:
     """One LLM endpoint. `kind` selects the wire protocol."""
@@ -54,6 +60,10 @@ class Settings:
     assistant_name: str = "Atlas"
     user_name: str = ""
     call_me: str = ""  # how the assistant addresses the user ("sir", "boss", their name); empty = their name
+    talk_style: str = "normal"  # normal | terse | ultra: how replies are worded (talkstyle.py)
+    unreal_project: str = ""  # Unreal project folder or .uproject: where EngineWire keeps its capability token
+    unreal_mcp_url: str = "http://127.0.0.1:3000/mcp"  # EngineWire's MCP endpoint inside the Unreal Editor
+    unreal_tcp_port: int = 55557  # the UnrealMCP editor plugin (unreal-engine-mcp) listens here on 127.0.0.1
     providers: dict[str, ProviderConfig] = field(default_factory=dict)
     # Which provider serves each role. Falls back to the first configured provider.
     role_provider: dict[str, str] = field(default_factory=dict)
@@ -255,6 +265,10 @@ class Settings:
             assistant_name=g("ASSISTANT_NAME", "Atlas"),
             user_name=g("ASSISTANT_USER_NAME", ""),
             call_me=g("ASSISTANT_CALL_ME", ""),
+            talk_style=_talk_style(g("ASSISTANT_TALK_STYLE", "normal")),
+            unreal_project=g("ATLAS_UNREAL_PROJECT", "").strip(),
+            unreal_mcp_url=g("ATLAS_UNREAL_MCP_URL", "http://127.0.0.1:3000/mcp").strip() or "http://127.0.0.1:3000/mcp",
+            unreal_tcp_port=int(g("ATLAS_UNREAL_TCP_PORT", "55557") or 55557),
             providers=providers,
             role_provider=role_provider,
             stt_model=g("GROQ_MODEL_STT", "whisper-large-v3-turbo"),
