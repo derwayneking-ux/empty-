@@ -45,6 +45,10 @@ from .tools.handy import Handy, build_handy_tools
 from .tools.life import Life, build_life_tools
 from .tools.insight import build_insight_tools
 from .watchtower import Watchtower, build_watch_tools
+from .skills import SkillLibrary, build_skill_tools
+from .talkstyle import build_talkstyle_tools
+from .mcp import McpRegistry, build_mcp_tools
+from .gamedev import build_gamedev_tools, build_unreal_tools
 from .toolpick import CORE, GROUPS, groups_for, more_tools_tool, select
 from . import agents as agentlib
 from . import recovery
@@ -156,8 +160,16 @@ class Engine:
         self.routines = Routines(db)
         self.life = Life(db, [f.strip() for f in (getattr(settings, "news_feeds", "") or "").split(",") if f.strip()] or None)
         self.watchtower = Watchtower(db, Reader(), None, notify=self.personal.push_notice)
+        # combined in from other projects: skill packs, talk styles, MCP servers, game-dev helpers, Unreal bridges
+        self.skills = SkillLibrary(user_dir=Path(settings.data_dir) / "skills")
+        self.mcp = McpRegistry(Path(settings.data_dir) / "mcp_servers.json")
         if tools is None:
             tools = build_tools(settings)
+            tools.update(build_skill_tools(self.skills))
+            tools.update(build_talkstyle_tools(settings))
+            tools.update(build_mcp_tools(self.mcp))
+            tools.update(build_gamedev_tools(Path(settings.data_dir)))
+            tools.update(build_unreal_tools(settings))
             tools.update(build_personal_tools(self.personal))
             tools.update(build_everyday_tools(self.timers, settings, self.focus))
             tools.update(build_contact_tools(self.contacts))
@@ -365,7 +377,8 @@ class Engine:
         if who is not None and who.key == "strategy" and parent is None and "delegate" in self.tools:
             groups.add(agentlib.GROUP)
         system = core_prompt(self.s.assistant_name, self.s.user_name, str(self.s.workspace), aut.value, profile.guidance, self.s.call_me,
-                             memory=self.personal.brief(), now=time.strftime("%A %d %B %Y, %H:%M")) + agentlib.instructions(who)
+                             memory=self.personal.brief(), now=time.strftime("%A %d %B %Y, %H:%M"),
+                             talk_style=getattr(self.s, "talk_style", "normal")) + agentlib.instructions(who)
         messages = [Message("system", system), *history, Message("user", objective)]
         state = {
             "phase": "plan" if profile.plan else "act",

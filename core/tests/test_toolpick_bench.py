@@ -53,6 +53,16 @@ CASES: list[tuple[str, set[str]]] = [
     ("text my wife I'm running late", {"personal"}),
     ("is it going to rain later", {"everyday"}),
     ("how much did I spend this month", {"money"}),
+    # Combined in from other projects (Dec 2026): skill packs and talk styles, game development, Unreal, MCP.
+    ("help me brainstorm a name for my bakery", {"skills"}),
+    ("talk like a caveman from now on", {"skills"}),
+    ("switch to ultra terse replies", {"skills"}),
+    ("find me a free pixel art editor", {"gamedev"}),
+    ("which game engine should I use for a 2d platformer", {"gamedev"}),
+    ("how do I craft a diamond pickaxe in minecraft", {"gamedev"}),
+    ("is unreal connected", {"unreal"}),
+    ("spawn a point light in my unreal level", {"unreal"}),
+    ("what tools does my mcp server have", {"mcp"}),
 ]
 
 

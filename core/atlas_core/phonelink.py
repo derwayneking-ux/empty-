@@ -26,7 +26,8 @@ PAIR_TTL = 600.0
 REMOTE_ALLOW: list[tuple[str, re.Pattern[str]]] = [
     (m, re.compile(p)) for m, p in [
         ("GET", r"/api/(health|modes|features|runs|approvals|conversations|events|agenda|reminders/due|todos|memories|briefing|"
-                r"email/drafts|email/status|creations|listening|calls/status|geo/search|computer/status|browser/status|telemetry)"),
+                r"email/drafts|email/status|creations|listening|calls/status|geo/search|computer/status|browser/status|telemetry|"
+                r"prompts)"),
         ("GET", r"/api/runs/[\w-]+"),
         ("GET", r"/api/conversations/[\w-]+/messages"),
         ("GET", r"/api/(calls|reports)/[\w-]+"),

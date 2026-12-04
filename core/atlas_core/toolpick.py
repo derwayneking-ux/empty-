@@ -42,6 +42,13 @@ GROUPS: dict[str, str] = {
     "travel": "flight search with live prices, times, stops and sources (never books)",
     "thinking": "council_debate: several different AI brains debate a question or red-team a plan, then a short verdict",
     "watch": "watch a web page, a price or a flight fare and alert only when it really changes",
+    # No description on purpose: every description rides along in more_tools on every request, which counts against
+    # the free per-minute limit (+160 tokens a call for these four). Their names, in more_tools' list of groups, say
+    # enough; the rules below pick them for the usual wording.
+    "skills": "",
+    "gamedev": "",
+    "unreal": "",
+    "mcp": "",
 }
 
 _RULES: list[tuple[str, re.Pattern[str]]] = [
@@ -68,6 +75,10 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
     # Only for really driving a web page. Plain questions ("latest news", "stock prices", "who is") are answered by
     # web_research, which is always offered: pulling in 12 browser tools for them cost ~1,500 tokens on every call
     # and was a big part of hitting the free per-minute limit (26 Nov).
+    ("skills", re.compile(r"\b(skills?|brainstorm\w*|debug\w*|root cause|tdd|test[- ]driven|(write|make) (me )?(a |an |the )?(implementation )?plan|code review|review (my|this|the) (code|pr|diff|changes)|terse|caveman|ultra ?(terse|cave|mode)|talk(ing)? style|(shorter|briefer) (answers|replies)|fewer words|less wordy|normal mode|talk normal(ly)?)\b", re.I)),
+    ("gamedev", re.compile(r"\b(game ?dev\w*|game (engines?|design|jams?|ideas?|projects?|prototypes?|art|assets?|audio|music|frameworks?)|(make|making|build|building) (a|my) game|indie games?|unity|godot|game ?maker|pixel art|sprites?|tile ?maps?|tilesets?|level (design|editor)s?|shaders?|sfml|blender|minecraft|crafting|craft (a|an|me|some|\d+)|smelt\w*|pickaxe|diamonds?|redstone|enchanting|tech(nology)? map)\b", re.I)),
+    ("unreal", re.compile(r"\b(unreal|ue ?[45]|blueprints?|enginewire|unrealmcp|actors? in (the|my) level|(spawn|place) (a |an |the )?(point )?(light|actor|cube|camera|mesh))\b", re.I)),
+    ("mcp", re.compile(r"\b(mcp|model context protocol|mcp servers?)\b", re.I)),
     ("browser", re.compile(r"\b(website|web ?site|web ?page|browser|browse|google it|in google|sign ?in|log ?in|fill (in|out)|forms?|tabs?|open (the |that |this )?(page|site|link)|click (on )?(the )?(link|button)|amazon|ebay|add to cart|checkout|book (a|the) (table|room|hotel)|screenshot of (the |that )?(page|site))\b", re.I)),
 ]
 
@@ -87,7 +98,10 @@ def select(tools: dict[str, Tool], groups: set[str]) -> list[Tool]:
 
 def more_tools_tool(available: set[str]) -> Tool:
     names = [g for g in GROUPS if g in available]
-    listing = "; ".join(f"{g}: {GROUPS[g]}" for g in names)
+    listing = "; ".join(f"{g}: {GROUPS[g]}" for g in names if GROUPS[g])
+    plain = [g for g in names if not GROUPS[g]]
+    if plain:
+        listing += ("; " if listing else "") + ", ".join(plain)
 
     async def run(a: dict[str, Any]) -> ToolResult:
         asked = [g.strip().lower() for g in (a.get("groups") or []) if isinstance(g, str)]
@@ -103,5 +117,7 @@ def more_tools_tool(available: set[str]) -> Tool:
     return Tool(
         "more_tools",
         "Ask for more tools when the ones you have can't do the job. Groups: " + listing + ".",
-        _obj({"groups": {"type": "array", "items": {"type": "string", "enum": names}}}, ["groups"]),
+        # No "enum" of group names: the description already lists them, and a second copy cost ~70 tokens on every
+        # request against the free per-minute limit. run() checks the names and answers a wrong one with the list.
+        _obj({"groups": {"type": "array", "items": {"type": "string"}}}, ["groups"]),
         lambda a: Risk.READ, run, "meta")

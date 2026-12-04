@@ -22,7 +22,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .situation import black_box
-from . import __version__
+from . import __version__, talkstyle
+from .api_more import add_routes as add_more_routes
 from .computer import ComputerController, ComputerError
 from .briefing import Briefing
 from .phonelink import COOKIE, UNPAIRED_PAGE, PhoneLink, host_ok, remote_allowed
@@ -134,6 +135,8 @@ class ProfileBody(BaseModel):
     assistant_name: str | None = Field(default=None, min_length=1, max_length=24, pattern=r"^[\w .'-]+$")
     user_name: str | None = Field(default=None, max_length=60)
     call_me: str | None = Field(default=None, max_length=40)
+    talk_style: str | None = Field(default=None, pattern="^(normal|terse|ultra)$")
+    unreal_project: str | None = Field(default=None, max_length=400, pattern=r"^[^\x00-\x1f\x7f]*$")  # one line: it goes into atlas.env
     home_city: str | None = Field(default=None, max_length=80)
     brain: str | None = Field(default=None, pattern="^(auto|groq|anthropic|openrouter|llmgateway|bazaarlink|meta|gemini|ollama)$")
 
@@ -468,6 +471,9 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
     def bad(exc: Exception, code: int = 400) -> HTTPException:
         return HTTPException(status_code=code, detail=str(exc))
 
+    # skill packs, MCP servers, game-dev helpers, Unreal bridges and the Prompt Library (api_more.py)
+    add_more_routes(app, engine, settings, audit, bad)
+
     # ---------------------------------------------------------------- health and config
     @app.get("/api/brains")
     async def brains() -> dict[str, Any]:
@@ -507,7 +513,7 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
 
     # ---------------------------------------------------------------- first-run setup and app control
     def settings_path() -> Path:
-        return Path(os.environ.get("ATLAS_SETTINGS_FILE") or settings.data_dir / "atlas.env")
+        return talkstyle.settings_file(settings)
 
     @app.get("/api/setup")
     async def setup_status() -> dict[str, Any]:
@@ -958,6 +964,9 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
             "assistant_name": settings.assistant_name,
             "user_name": settings.user_name,
             "call_me": settings.call_me,
+            "talk_style": talkstyle.normalise(settings.talk_style),
+            "talk_styles": [{"id": k, **v} for k, v in talkstyle.STYLES.items()],
+            "unreal_project": settings.unreal_project,
             "home_city": settings.home_city,
             "brain": current_brain(),
             "active_brain": active[0].name if active else None,
@@ -982,6 +991,10 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
             updates["ASSISTANT_USER_NAME"] = body.user_name.strip()
         if body.call_me is not None:
             updates["ASSISTANT_CALL_ME"] = body.call_me.strip()
+        if body.talk_style is not None:
+            updates["ASSISTANT_TALK_STYLE"] = talkstyle.normalise(body.talk_style)
+        if body.unreal_project is not None:
+            updates["ATLAS_UNREAL_PROJECT"] = body.unreal_project.strip()
         if body.home_city is not None:
             updates["ATLAS_HOME_CITY"] = body.home_city.strip()
         if body.brain is not None:
@@ -1001,13 +1014,17 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
             settings.user_name = updates["ASSISTANT_USER_NAME"]
         if "ASSISTANT_CALL_ME" in updates:
             settings.call_me = updates["ASSISTANT_CALL_ME"]
+        if "ASSISTANT_TALK_STYLE" in updates:
+            settings.talk_style = updates["ASSISTANT_TALK_STYLE"]
+        if "ATLAS_UNREAL_PROJECT" in updates:
+            settings.unreal_project = updates["ATLAS_UNREAL_PROJECT"]
         if body.brain is not None:
             for r in ("fast", "reasoning", "coding"):
                 if body.brain == "auto":
                     settings.role_provider.pop(r, None)
                 else:
                     settings.role_provider[r] = body.brain
-        audit.record("user", "profile.saved", {k: (v if "NAME" in k or "PROVIDER" in k or "CALL_ME" in k else "set") for k, v in updates.items()})
+        audit.record("user", "profile.saved", {k: (v if "NAME" in k or "PROVIDER" in k or "CALL_ME" in k or "STYLE" in k else "set") for k, v in updates.items()})
         return await profile_get()
 
     @app.delete("/api/keys/{provider}")
@@ -1035,15 +1052,17 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
         nonlocal tts
         from .launcher import save_settings
 
-        updates = {k: "" for k in KEY_VARS} | {"ASSISTANT_USER_NAME": "", "ASSISTANT_CALL_ME": "", "ASSISTANT_NAME": "Atlas"}
+        updates = {k: "" for k in KEY_VARS} | {"ASSISTANT_USER_NAME": "", "ASSISTANT_CALL_ME": "", "ASSISTANT_NAME": "Atlas",
+                                                "ASSISTANT_TALK_STYLE": "normal", "ATLAS_UNREAL_PROJECT": ""}
         updates |= {f"ASSISTANT_PROVIDER_{r.upper()}": "" for r in ("fast", "reasoning", "coding", "vision")}
         save_settings(settings_path(), updates)
         for name, p in settings.providers.items():
             p.api_key = None
             router.forget(name)
         settings.role_provider.clear()
-        settings.user_name = settings.call_me = ""
+        settings.user_name = settings.call_me = settings.unreal_project = ""
         settings.assistant_name = "Atlas"
+        settings.talk_style = "normal"
         settings.fish_api_key = settings.vapi_private_key = settings.vapi_public_key = settings.vapi_phone_number_id = None
         tts = None
         if body.wipe_personal:
