@@ -125,6 +125,21 @@ try:
           f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
           f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")
 
+    # Two of the real-world missions, through chat with the real model
+    call("POST", "/api/chat/reset", {})
+    r = call("POST", "/api/chat", {"text": "Find out what's wrong with my computer."})
+    used = [t["tool"] for t in r["tools"]]
+    check("\"what's wrong with my computer\" runs a real diagnosis",
+          any(t in used for t in ("system_diagnose", "system_status")) and len(r["answer"]) > 20,
+          f"tools {used}, answer {r['answer'][:160]!r}")
+
+    call("POST", "/api/calendar", {"title": "Dentist appointment", "when": "in 3 hours", "minutes": 45})
+    call("POST", "/api/chat/reset", {})
+    r = call("POST", "/api/chat", {"text": "Prepare my day: what is on my calendar and what should I know today?"})
+    used = [t["tool"] for t in r["tools"]]
+    check("\"prepare my day\" reads the real calendar", any(t in used for t in ("daily_briefing", "calendar_list"))
+          and "dentist" in r["answer"].lower(), f"tools {used}, answer {r['answer'][:200]!r}")
+
     print(f"\nReal AI ({MODEL} via Ollama): {sum(ok for _, ok, _ in results)} of {len(results)} checks passed "
           f"in {time.time() - t0:.0f} s")
 finally:
