@@ -180,6 +180,16 @@
         <p class="muted small">Ask in chat: "remind me to call Sam tomorrow at 9:00".</p>
       </div>
       <div class="card">
+        <h3>Calendar</h3>
+        <form class="row" id="event-form">
+          <input id="event-title" placeholder="What" maxlength="200" aria-label="Event">
+          <input id="event-when" placeholder="When: tomorrow at 9:00" maxlength="80" aria-label="When">
+          <button type="submit">Add</button>
+        </form>
+        <table id="event-list"></table>
+        <p class="muted small" id="event-msg">Atlas's own calendar. Ask in chat to export it as an .ics file for Outlook or Google, or to import one.</p>
+      </div>
+      <div class="card">
         <h3>Decisions</h3>
         <table id="decision-list"></table>
         <p class="muted small">Say "remember that we decided … because …" and Atlas records it.</p>
@@ -239,6 +249,21 @@
     <!-- Settings -->
     <section class="page hidden" id="page-settings">
       <h2>Settings</h2>
+      <div class="card">
+        <h3>Email</h3>
+        <p class="muted small">Atlas sends email only through your own account, and asks you before every message.
+          Use your provider's outgoing (SMTP) server and an app password.</p>
+        <div class="grid2">
+          <label class="field">Outgoing server <input id="m-host" placeholder="smtp.gmail.com" maxlength="200"></label>
+          <label class="field">Port <input id="m-port" type="number" min="1" max="65535" value="587"></label>
+          <label class="field">Security <select id="m-security"><option value="starttls">STARTTLS (port 587)</option>
+            <option value="ssl">SSL/TLS (port 465)</option><option value="none">None (local servers only)</option></select></label>
+          <label class="field">Your address <input id="m-from" placeholder="you@example.com" maxlength="200"></label>
+          <label class="field">User name <input id="m-user" maxlength="200" autocomplete="off"></label>
+          <label class="field">App password <input id="m-pass" type="password" maxlength="400" autocomplete="new-password"></label>
+        </div>
+        <div class="row"><button id="m-save">Save email settings</button><span class="small muted" id="m-msg"></span></div>
+      </div>
       <div class="card">
         <h3>Names</h3>
         <div class="grid2">

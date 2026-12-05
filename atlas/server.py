@@ -22,9 +22,10 @@ from . import __version__, builtin, talkstyle
 from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
-from .productivity import Reminders, build_productivity_tools, when_text
+from .productivity import Reminders, build_productivity_tools, parse_when, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
+from .daily import Calendar, build_daily_tools, recipients, today_text
 from .software import build_software_tools
 from .uia import build_uia_tools
 from .watch import Watches, build_watch_tools
@@ -56,8 +57,31 @@ ERASABLE = {
     "file_versions": ["versions"], "screenshots": ["screenshots"], "reminders": ["reminders.json"],
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
-    "tool_record": ["tool_record.json", "benchmark.json"],
+    "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
 }
+
+
+def daily_recipients_ok(addr: str) -> bool:
+    try:
+        return len(recipients(addr)) == 1
+    except ToolError:
+        return False
+
+
+class EventBody(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    when: str = Field(min_length=1, max_length=80)
+    minutes: float = Field(60, gt=0, le=60 * 24 * 14)
+    location: str = Field("", max_length=200)
+
+
+class MailBody(BaseModel):
+    host: str = Field("", max_length=200, pattern=r"^[A-Za-z0-9.-]*$")
+    port: int = Field(587, ge=1, le=65535)
+    security: str = Field("starttls", pattern="^(starttls|ssl|none)$")
+    user: str = Field("", max_length=200)
+    from_addr: str = Field("", max_length=200)
+    password: str | None = Field(None, max_length=400)  # None keeps the saved one; "" removes it
 
 
 class WorkflowBody(BaseModel):
@@ -212,7 +236,7 @@ def create_app(port: int = 8765) -> FastAPI:
         open_ = [f"{m['objective'][:80]} ({m['status']})" for m in missions().all()
                  if m["status"] in ("running", "planning", "interrupted", "stopped")]
         recent = [d["decision"][:100] for d in decisions.all()[-3:]]
-        return ("Computer health: " + ("; ".join(bad) if bad else "all checks fine.")
+        return (today_text(calendar) + "\nComputer health: " + ("; ".join(bad) if bad else "all checks fine.")
                 + ("\nUnfinished missions: " + "; ".join(open_) if open_ else "")
                 + ("\nRecent decisions: " + "; ".join(recent) if recent else ""))
 
@@ -234,6 +258,8 @@ def create_app(port: int = 8765) -> FastAPI:
     app.state.guardian = Guardian(alert)
     decisions = Decisions(data_dir() / "decisions.json")
     contacts = Contacts(data_dir() / "contacts.json")
+    calendar = Calendar(data_dir() / "calendar.json")
+    tools.update(build_daily_tools(calendar, lambda: settings(), contacts))
     workflows = Workflows(data_dir() / "workflows.json")
     bench = Benchmark(data_dir() / "benchmark.json")
     app.state.bench = bench
@@ -473,6 +499,32 @@ def create_app(port: int = 8765) -> FastAPI:
         except ToolError as exc:
             raise HTTPException(400, str(exc))
 
+    @app.get("/api/calendar")
+    async def calendar_list(days: float = 31) -> list[dict[str, Any]]:
+        return calendar.upcoming(min(max(days, 0), 366))
+
+    @app.post("/api/calendar")
+    async def calendar_add(body: EventBody) -> dict[str, Any]:
+        try:
+            start = parse_when(body.when)
+            return calendar.add(body.title, start, body.minutes, body.location)
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.post("/api/mail")
+    async def mail_settings(body: MailBody) -> dict[str, Any]:
+        s = settings()
+        if body.from_addr and not daily_recipients_ok(body.from_addr):
+            raise HTTPException(400, "The sender address does not look like an email address.")
+        s.mail = {"host": body.host, "port": body.port, "security": body.security, "user": body.user.strip(),
+                  "from_addr": body.from_addr.strip()}
+        if body.password is not None:
+            s.mail_password = body.password
+        s.save()
+        state["settings"] = s
+        audit("mail.settings", {"host": body.host, "port": body.port, "security": body.security})
+        return s.public()
+
     @app.get("/api/undo")
     async def undo_list() -> list[dict[str, Any]]:
         return builtin.changes()
@@ -512,7 +564,7 @@ def create_app(port: int = 8765) -> FastAPI:
 
     @app.delete("/api/items/{kind}/{item_id}")
     async def remove_item(kind: str, item_id: str) -> dict[str, Any]:
-        box = {"decisions": decisions, "contacts": contacts, "workflows": workflows}.get(kind)
+        box = {"decisions": decisions, "contacts": contacts, "workflows": workflows, "calendar": calendar}.get(kind)
         if box is None or not box.remove(item_id):
             raise HTTPException(404, "Not found.")
         audit(f"{kind}.removed", {"id": item_id})

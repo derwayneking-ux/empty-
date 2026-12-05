@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -270,6 +270,36 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.fill("#s-name", "Atlas"); await page.fill("#s-callme", "");
       await page.click("#s-names-save");
       await page.locator("#brand-name", { hasText: /^Atlas$/ }).waitFor();
+    });
+    await step("email settings", async () => {
+      await tab("Settings");
+      const secret = `robot-pass-${round}-${Date.now()}`;
+      await page.fill("#m-host", "127.0.0.1"); await page.fill("#m-port", "2525");
+      await page.selectOption("#m-security", "none");
+      await page.fill("#m-from", "robot@example.org"); await page.fill("#m-user", "robot"); await page.fill("#m-pass", secret);
+      await page.click("#m-save");
+      await page.locator("#m-msg.ok", { hasText: "stored protected" }).waitFor();
+      if (await page.inputValue("#m-pass")) throw new Error("the password stayed in the box");
+      const pub = await page.evaluate(async () => JSON.stringify(await (await fetch("/api/settings")).json()));
+      if (pub.includes(secret)) throw new Error("the window was sent the mail password");
+      if (!JSON.parse(pub).mail_password_set) throw new Error("the password was not saved");
+    });
+    await step("calendar", async () => {
+      await tab("Memory");
+      const title = `Robot meeting ${round}`;
+      await page.fill("#event-title", title); await page.fill("#event-when", "tomorrow at 9:00");
+      await page.click("#event-form button[type=submit]");
+      const row = page.locator("#event-list tr", { hasText: title });
+      await row.waitFor();
+      await row.getByRole("button", { name: "Remove" }).click();
+      await row.waitFor({ state: "detached" });
+      const before = errors.length;  // the browser logs the refused request; that one is expected
+      await page.fill("#event-title", "Bad date"); await page.fill("#event-when", "whenever");
+      await page.click("#event-form button[type=submit]");
+      await page.locator("#event-msg.fail").waitFor();
+      const added = errors.splice(before);
+      const other = added.filter((x) => !x.includes("status of 400"));
+      if (other.length || added.length > 1) throw new Error(`unexpected errors: ${added.join(" | ")}`);
     });
     await step("voice consent", async () => {
       await tab("Chat");

@@ -468,6 +468,15 @@ async function loadMemory() {
       : [el("tr", {}, el("td", { class: "muted", text: "No reminders." }))]));
   } catch { /* offline */ }
   try {
+    const evs = await api("/api/calendar?days=31");
+    $("event-list").replaceChildren(...(evs.length ? evs.map((e) => el("tr", {},
+      el("td", { class: "muted", text: new Date(e.start).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }),
+      el("td", { text: e.title + (e.location ? ` · ${e.location}` : "") }),
+      el("td", {}, el("button", { class: "danger", text: "Remove", onclick: async () => {
+        await api(`/api/items/calendar/${encodeURIComponent(e.id)}`, { method: "DELETE" }); loadMemory(); } }))))
+      : [el("tr", {}, el("td", { class: "muted", text: "Nothing in the next month." }))]));
+  } catch { /* offline */ }
+  try {
     const ws = await api("/api/watches");
     $("watch-list").replaceChildren(...(ws.length ? ws.map((w) => el("tr", {},
       el("td", { text: w.target }), el("td", { class: "muted", text: `every ${w.every_minutes} min · ${w.changes} change(s)${w.error ? " · " + w.error : ""}` }),
@@ -557,8 +566,31 @@ async function saveSettings(body, note) {
     settingsMsg(note || "Saved.");
   } catch (e) { settingsMsg(e.message, true); }
 }
+$("event-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/calendar", { method: "POST", body: { title: $("event-title").value.trim(), when: $("event-when").value.trim() } });
+    $("event-title").value = ""; $("event-when").value = ""; $("event-msg").textContent = "Added."; $("event-msg").className = "small ok";
+    loadMemory();
+  } catch (err) { $("event-msg").textContent = err.message; $("event-msg").className = "small fail"; }
+});
+$("m-save").addEventListener("click", async () => {
+  const body = { host: $("m-host").value.trim(), port: Number($("m-port").value) || 587, security: $("m-security").value,
+    user: $("m-user").value.trim(), from_addr: $("m-from").value.trim() };
+  if ($("m-pass").value) body.password = $("m-pass").value;
+  try {
+    settings = await api("/api/mail", { method: "POST", body });
+    $("m-pass").value = "";
+    $("m-msg").textContent = "Saved." + (settings.mail_password_set ? " The password is stored protected." : ""); $("m-msg").className = "small ok";
+  } catch (err) { $("m-msg").textContent = err.message; $("m-msg").className = "small fail"; }
+});
+
 function loadSettings() {
   if (!settings) return;
+  const m = settings.mail || {};
+  $("m-host").value = m.host || ""; $("m-port").value = m.port || 587; $("m-security").value = m.security || "starttls";
+  $("m-user").value = m.user || ""; $("m-from").value = m.from_addr || "";
+  $("m-pass").placeholder = settings.mail_password_set ? "saved (leave empty to keep)" : "";
   $("s-name").value = settings.assistant_name;
   $("s-callme").value = settings.call_me;
   $("s-styles").replaceChildren(...settings.talk_styles.map((st) => el("button", {

@@ -110,6 +110,8 @@ class Settings:
     voice_replies: bool = False
     verify_answers: bool = False  # a second pass checks each answer for mistakes (costs one more AI call)
     simulate: bool = False        # simulation mode: describe what would be done instead of doing anything that asks
+    mail: dict[str, Any] = field(default_factory=dict)  # outgoing mail server: host, port, security, user, from_addr
+    mail_password: str = ""       # stored protected, like the AI keys
 
     # ------------------------------------------------------------------ files
     @classmethod
@@ -129,11 +131,14 @@ class Settings:
         s = cls(**known)
         keys = {k: unprotect_key(v) for k, v in (s.keys or {}).items() if k in PROVIDERS and isinstance(v, str) and v}
         s.keys = {k: v for k, v in keys.items() if v}
+        s.mail = s.mail if isinstance(s.mail, dict) else {}
+        s.mail_password = unprotect_key(s.mail_password) if isinstance(s.mail_password, str) and s.mail_password else ""
         return s
 
     def save(self) -> None:
         data = asdict(self)
         data["keys"] = {k: protect_key(v) for k, v in self.keys.items()}
+        data["mail_password"] = protect_key(self.mail_password) if self.mail_password else ""
         write_private(self.path(), json.dumps(data, indent=2))
 
     # ------------------------------------------------------------------ AI provider
@@ -152,7 +157,7 @@ class Settings:
         return self.model if (self.model and p == self.provider) else PROVIDERS[p]["model"]
 
     def secrets(self) -> list[str]:
-        return [self.key_for(p) for p in PROVIDERS if self.key_for(p)]
+        return [self.key_for(p) for p in PROVIDERS if self.key_for(p)] + ([self.mail_password] if self.mail_password else [])
 
     def public(self) -> dict[str, Any]:
         """For the window: never the keys themselves."""
@@ -161,6 +166,7 @@ class Settings:
             "assistant_name": self.assistant_name, "call_me": self.call_me, "talk_style": self.talk_style,
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
             "verify_answers": self.verify_answers, "simulate": self.simulate,
+            "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),
             "active_provider": active, "active_model": self.active_model(),
             "providers": [{"id": k, "label": v["label"], "default_model": v["model"], "key_url": v["key_url"],
                            "has_key": bool(self.key_for(k))} for k, v in PROVIDERS.items()],
