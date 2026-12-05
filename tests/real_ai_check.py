@@ -80,17 +80,17 @@ try:
     call("POST", "/api/settings", {"provider": "ollama", "model": MODEL})
     t0 = time.time()
 
-    r = call("POST", "/api/chat", {"text": "What is the capital of France? Answer with one word."})
+    r, _ = chat_with_approvals("What is the capital of France? Answer with one word.", allow=False)
     check("plain answer", "paris" in r["answer"].lower() and r["provider"] == "ollama",
           f"{r['answer'][:80]!r} from {r['provider']}/{r['model']}")
 
-    r = call("POST", "/api/chat", {"text": "Use the calculator tool to work out 48271 * 913, then tell me the result."})
+    r, _ = chat_with_approvals("Use the calculator tool to work out 48271 * 913, then tell me the result.", allow=False)
     rec = {t["tool"]: t for t in call("GET", "/api/tools/record")["tools"]}
     digits = r["answer"].replace(",", "").replace(" ", "")
     check("tool use (calculator)", rec.get("calculate", {}).get("ok", 0) >= 1 and "44071423" in digits,
           f"tools {r['tools']}, answer {r['answer'][:100]!r}")
 
-    r = call("POST", "/api/chat", {"text": "Please remember this about me: my favourite colour is teal."})
+    r, _ = chat_with_approvals("Please remember this about me: my favourite colour is teal.", allow=False)
     facts = [m["fact"] for m in call("GET", "/api/memory")["items"]]
     check("memory", any("teal" in f.lower() for f in facts), f"tools {r['tools']}, memory {facts}")
 
@@ -132,7 +132,7 @@ try:
 
     # Two of the real-world missions, through chat with the real model
     call("POST", "/api/chat/reset", {})
-    r = call("POST", "/api/chat", {"text": "Find out what's wrong with my computer."})
+    r, _ = chat_with_approvals("Find out what's wrong with my computer.", allow=False)
     used = [t["tool"] for t in r["tools"]]
     check("\"what's wrong with my computer\" runs a real diagnosis",
           any(t in used for t in ("system_diagnose", "system_status")) and len(r["answer"]) > 20,
@@ -140,7 +140,7 @@ try:
 
     call("POST", "/api/calendar", {"title": "Dentist appointment", "when": "in 3 hours", "minutes": 45})
     call("POST", "/api/chat/reset", {})
-    r = call("POST", "/api/chat", {"text": "Prepare my day: what is on my calendar and what should I know today?"})
+    r, _ = chat_with_approvals("Prepare my day: what is on my calendar and what should I know today?", allow=False)
     used = [t["tool"] for t in r["tools"]]
     check("\"prepare my day\" reads the real calendar", any(t in used for t in ("daily_briefing", "calendar_list"))
           and "dentist" in r["answer"].lower(), f"tools {used}, answer {r['answer'][:200]!r}")

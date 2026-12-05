@@ -338,7 +338,8 @@ class Assistant:
             results = []
             for call in reply.tool_calls:
                 out, err = await self.run_tool(call.name, call.arguments)
-                used.append({"tool": call.name, "ok": not err})
+                used.append({"tool": call.name, "ok": not err, **({"path": str(call.arguments["path"])[:300]}
+                             if isinstance(call.arguments.get("path"), str) else {})})  # evidence for the mission check
                 results.append((call, out, err))
             history.extend(llm.tool_results_messages(kind, results))
         return "FAILED: too many tool steps without finishing.", used

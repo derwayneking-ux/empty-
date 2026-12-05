@@ -51,6 +51,8 @@ VERIFY_PROMPT = (
 
 MAX_RETRIES = 2
 MAX_REPLANS = 2  # new plans after a step fails every attempt
+WRITE_TOOLS = {"files_write", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "files_move", "message_draft",
+               "calendar_export", "files_restore"}
 
 
 def _json(text: str) -> Any:
@@ -269,10 +271,22 @@ class Missions:
 
     async def _verify(self, m: dict[str, Any]) -> None:
         self._log(m, "Verifying the result.")
-        lines = [f"Step {s['n']}: {s['title']}\nResult: {s['result']}\nTools: "
-                 + (", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none")
-                 for s in m["steps"]]
-        raw = await self.ask_ai(VERIFY_PROMPT, f"Objective: {m['objective']}\n\n" + "\n\n".join(lines))
+
+        def describe(s: dict[str, Any]) -> str:
+            return (f"Step {s['n']}: {s['title']}\nResult: {s['result']}\nTools: "
+                    + (", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none"))
+
+        final = [describe(s) for s in m["steps"] if s["status"] != "replaced"]
+        earlier = [describe(s) for s in m["steps"] if s["status"] == "replaced"]
+        text = f"Objective: {m['objective']}\n\nThe work:\n\n" + "\n\n".join(final)
+        if earlier:
+            text += ("\n\nEarlier attempts that failed and were replaced by a new plan (judge the work above, not "
+                     "these):\n\n" + "\n\n".join(earlier))
+        evidence = self._file_evidence(m)
+        if evidence:
+            text += ("\n\nEvidence checked by Atlas itself, not claimed by any step: the files the tools wrote, as they "
+                     "are now:\n\n" + evidence)
+        raw = await self.ask_ai(VERIFY_PROMPT, text)
         try:
             v = _json(raw)
             m["verdict"] = {"complete": bool(v.get("complete")), "verdict": str(v.get("verdict", ""))[:1000],
@@ -281,6 +295,27 @@ class Missions:
             m["verdict"] = {"complete": False, "verdict": "The check could not be read, so completion is not confirmed.",
                             "missing": []}
         self._log(m, ("Verified complete: " if m["verdict"]["complete"] else "Not complete: ") + m["verdict"]["verdict"])
+
+    def _file_evidence(self, m: dict[str, Any]) -> str:
+        """The real contents of the files the mission's tools wrote, so the check rests on facts, not on claims."""
+        from .productivity import read_document
+        from .tools import ToolError
+
+        ext = {"doc_word": ".docx", "doc_pdf": ".pdf", "doc_sheet": ".xlsx", "doc_slides": ".pptx"}
+        found = dict.fromkeys((u["path"], u["tool"]) for s in m["steps"] for u in s["tools"]
+                              if u.get("ok") and u.get("path") and u["tool"] in WRITE_TOOLS)
+        out = []
+        for rel, tool in list(found)[:8]:
+            want = ext.get(tool, "")
+            if want and not rel.lower().endswith(want):  # the document tools add the extension themselves
+                rel += want
+            try:
+                p = builtin.inside(rel)
+                body = read_document(p.relative_to(builtin.workspace()).as_posix(), 600) if p.is_file() else None
+            except (ToolError, OSError, ValueError):
+                body = None
+            out.append(f"- {rel}: " + ("does not exist" if body is None else f"exists, it contains:\n{body.strip()}"))
+        return "\n".join(out)
 
     def _report(self, m: dict[str, Any]) -> None:
         mark = {"done": "✓", "failed": "✗", "pending": "·", "running": "…", "replaced": "↺"}

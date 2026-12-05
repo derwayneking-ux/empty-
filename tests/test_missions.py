@@ -288,3 +288,61 @@ def test_a_failed_step_leads_to_a_new_plan_that_avoids_it(dirs):
     assert [(s["title"], s["status"]) for s in m["steps"]] == [
         ("Open Notepad", "replaced"), ("Save fruits.txt with the file tool", "done")]
     assert "Notepad is not installed" in asked[1] and "do not plan them again" in asked[1]
+
+
+def test_the_check_sees_the_real_files_not_just_claims(dirs):
+    seen = []
+    one = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"}, {"title": "Make a report", "check": "saved"},
+                                {"title": "Claim a file", "check": "saved"}]})
+
+    async def go():
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                return one
+            seen.append(prompt)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            if "of 3): Write fruits.txt" in prompt:
+                (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
+                return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+            if "of 3): Make a report" in prompt:
+                from atlas.productivity import make_word
+                make_word("report", "Report", "All good")
+                return "RESULT: report saved", [{"tool": "doc_word", "ok": True, "path": "report"}]
+            return "RESULT: ghost.txt saved", [{"tool": "files_write", "ok": True, "path": "ghost.txt"}]
+
+        builtin.workspace().mkdir(parents=True, exist_ok=True)
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Write the files"))
+
+    asyncio.run(go())
+    evidence = seen[0].split("Evidence checked by Atlas itself")[1]
+    assert "fruits.txt: exists, it contains:\napple\npear\nplum" in evidence
+    assert "report.docx: exists, it contains:" in evidence and "All good" in evidence
+    assert "ghost.txt: does not exist" in evidence
+
+
+def test_replaced_steps_are_shown_apart_to_the_check(dirs):
+    seen = []
+    plans = [json.dumps({"steps": [{"title": "Open Notepad", "check": "open"}]}),
+             json.dumps({"steps": [{"title": "Save it", "check": "saved"}]})]
+
+    async def go():
+        answers = [("FAILED: no Notepad", [])] * 3 + [("RESULT: saved", [{"tool": "files_write", "ok": True}])]
+
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                return plans.pop(0)
+            seen.append(prompt)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            return answers.pop(0)
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Save it"))
+
+    asyncio.run(go())
+    work_part, earlier = seen[0].split("Earlier attempts that failed and were replaced")
+    assert "Save it" in work_part and "Open Notepad" not in work_part and "Open Notepad" in earlier
