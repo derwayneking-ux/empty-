@@ -141,9 +141,20 @@ def quiet_disconnects(loop: asyncio.AbstractEventLoop, context: dict[str, Any]) 
     """A client that drops its connection (the window closing, a browser tab, a test) is normal, not an error. On
     Windows, asyncio reports it as a ConnectionResetError traceback (WinError 10054) from transport clean-up; skip
     those and pass everything else to asyncio's usual handler."""
-    if isinstance(context.get("exception"), _DISCONNECTS):
+    exc = context.get("exception")
+    if isinstance(exc, _DISCONNECTS) or _late_bytes_after_close(exc):
         return
     loop.default_exception_handler(context)
+
+
+def _late_bytes_after_close(exc: BaseException | None) -> bool:
+    """A client sent bytes on a connection the server had already closed; uvicorn then tries to answer 400 on it and
+    h11 refuses. Nobody is there to read that answer, so it is a disconnect, not an error. Only that exact case."""
+    try:
+        import h11
+    except ImportError:
+        return False
+    return isinstance(exc, h11.LocalProtocolError) and "state=CLOSED" in str(exc)
 
 
 @asynccontextmanager

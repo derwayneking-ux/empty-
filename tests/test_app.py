@@ -369,6 +369,37 @@ def test_dropped_connections_are_not_logged_as_errors():
     assert [c["message"] for c in seen] == ["real"]
 
 
+def test_late_bytes_on_a_closed_connection_are_not_logged():
+    """Seen in the 200-start soak on Windows: uvicorn answered 400 on a connection that was already closed."""
+    import h11
+
+    from atlas.server import quiet_disconnects
+
+    conn = h11.Connection(h11.SERVER)
+    conn.receive_data(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+    conn.next_event(); conn.next_event()
+    conn.send(h11.Response(status_code=200, headers=[("content-length", "0")]))
+    conn.send(h11.EndOfMessage())
+    conn.send(h11.ConnectionClosed())
+    try:
+        conn.send(h11.Response(status_code=400, headers=[]))
+        raise AssertionError("h11 accepted a response on a closed connection")
+    except h11.LocalProtocolError as exc:
+        late = exc
+    assert "state=CLOSED" in str(late)
+
+    seen = []
+
+    class Loop:
+        def default_exception_handler(self, context):
+            seen.append(context)
+
+    quiet_disconnects(Loop(), {"message": "late", "exception": late})
+    assert seen == []
+    quiet_disconnects(Loop(), {"message": "other", "exception": h11.LocalProtocolError("Too much data for declared Content-Length")})
+    assert [c["message"] for c in seen] == ["other"]
+
+
 def test_an_unexpected_error_is_explained_not_a_bare_500(client, monkeypatch):
     client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "g" * 40})
 
