@@ -227,6 +227,11 @@
     <!-- Activity -->
     <section class="page hidden" id="page-activity">
       <h2>Activity</h2>
+      <div class="card">
+        <h3>Changes to files <button id="undo-last">Undo the newest change</button></h3>
+        <table id="undo-list"></table>
+        <p class="muted small" id="undo-msg">Undo puts back the earlier version, removes a file Atlas created or moves a file back. It never overwrites, and what it replaces is kept.</p>
+      </div>
       <p class="muted">What Atlas did, newest first. Keys are removed before anything is written.</p>
       <table class="activity" id="activity"></table>
     </section>

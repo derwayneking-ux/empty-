@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, talkstyle
+from . import __version__, builtin, talkstyle
 from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
@@ -472,6 +472,19 @@ def create_app(port: int = 8765) -> FastAPI:
             return vault_search(q[:300], memory, decisions, assistant.transcript)
         except ToolError as exc:
             raise HTTPException(400, str(exc))
+
+    @app.get("/api/undo")
+    async def undo_list() -> list[dict[str, Any]]:
+        return builtin.changes()
+
+    @app.post("/api/undo")
+    async def undo_last() -> dict[str, Any]:
+        try:
+            done = builtin.undo_last()
+        except ToolError as exc:
+            raise HTTPException(409, str(exc))
+        audit("undo", {"done": done})
+        return {"ok": True, "done": done}
 
     @app.get("/api/graph")
     async def graph() -> dict[str, Any]:

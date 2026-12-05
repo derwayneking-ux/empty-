@@ -173,10 +173,90 @@ def versions(p: Path) -> list[dict[str, Any]]:
 def restore_version(p: Path, vid: str) -> str:
     if not vid or any(c in vid for c in "/\\.") or not (_versions_dir(p) / vid).is_file():
         raise ToolError("No such version of that file.")
-    keep_version(p)  # restoring is itself undoable
+    before_write(p)  # restoring is itself undoable
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes((_versions_dir(p) / vid).read_bytes())
     return vid
+
+
+# --------------------------------------------------------------------------- undo journal
+# Every change Atlas makes to files in its folder is written down (newest last): a file written (with the version kept
+# of what was there before, if anything) or a file moved. undo_last() reverses the newest change. It never overwrites:
+# if things changed since, it says so and leaves them alone. Undoing is itself undoable (the replaced content is kept).
+
+
+def _journal() -> list[dict[str, Any]]:
+    try:
+        items = json.loads((data_dir() / "undo.json").read_text(encoding="utf-8"))
+        return [c for c in items if isinstance(c, dict)]
+    except (OSError, ValueError):
+        return []
+
+
+def _save_journal(items: list[dict[str, Any]]) -> None:
+    write_private(data_dir() / "undo.json", json.dumps(items[-200:], indent=1))
+
+
+def _rel(p: Path) -> str:
+    return p.relative_to(workspace()).as_posix()
+
+
+def before_write(p: Path) -> str | None:
+    """Call just before Atlas creates or replaces a file: keeps the old version and notes the change for undo."""
+    vid = keep_version(p)
+    if not _rel(p).startswith(".atlas-selftest/"):  # the self-test's scratch files are not the user's changes
+        _save_journal(_journal() + [{"op": "write", "path": _rel(p), "version": vid, "at": time.time()}])
+    return vid
+
+
+def record_move(a: Path, b: Path) -> None:
+    _save_journal(_journal() + [{"op": "move", "from": _rel(a), "to": _rel(b), "at": time.time()}])
+
+
+def describe_change(c: dict[str, Any]) -> str:
+    if c["op"] == "move":
+        return f"moved {c['from']} to {c['to']}"
+    return f"{'replaced' if c.get('version') else 'created'} {c['path']}"
+
+
+def changes(limit: int = 20) -> list[dict[str, Any]]:
+    return [{**c, "what": describe_change(c)} for c in reversed(_journal()[-limit:])]
+
+
+def undo_last() -> str:
+    items = _journal()
+    if not items:
+        raise ToolError("There is nothing to undo.")
+    c = items[-1]
+    if c["op"] == "write":
+        p = inside(c["path"])
+        if c.get("version"):
+            kept = _versions_dir(p) / c["version"]
+            if not kept.is_file():
+                raise ToolError(f"The earlier version of {c['path']} is no longer kept, so this cannot be undone.")
+            keep_version(p)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(kept.read_bytes())
+            done = f"Put the earlier version of {c['path']} back."
+        elif p.is_file():
+            keep_version(p)
+            p.unlink()
+            done = f"Removed {c['path']}, which Atlas had created (a copy is kept; files_restore can bring it back)."
+        else:
+            done = f"{c['path']} was already gone."
+    elif c["op"] == "move":
+        a, b = inside(c["from"]), inside(c["to"])
+        if not b.exists():
+            raise ToolError(f"Cannot undo the move: {c['to']} is no longer there.")
+        if a.exists():
+            raise ToolError(f"Cannot undo the move: something is already at {c['from']}, and Atlas never overwrites.")
+        a.parent.mkdir(parents=True, exist_ok=True)
+        b.rename(a)
+        done = f"Moved {c['to']} back to {c['from']}."
+    else:
+        raise ToolError("The newest change cannot be undone.")
+    _save_journal(items[:-1])
+    return done
 
 
 # --------------------------------------------------------------------------- web
@@ -394,7 +474,7 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         if len(content) > 2_000_000:
             raise ToolError("That is too much text for one file.")
         p.parent.mkdir(parents=True, exist_ok=True)
-        kept = keep_version(p)
+        kept = before_write(p)
         p.write_text(content, encoding="utf-8")
         return ToolResult(True, f"Saved {p.relative_to(workspace())} ({len(content)} characters)."
                           + (f" The previous version was kept (id {kept}); files_restore can bring it back." if kept else ""))

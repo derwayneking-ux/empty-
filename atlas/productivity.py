@@ -47,7 +47,7 @@ def _blocks(text: str) -> list[tuple[str, str]]:
 def _target(path: str, ext: str) -> Path:
     p = builtin.inside(path if path.lower().endswith(ext) else path + ext)
     p.parent.mkdir(parents=True, exist_ok=True)
-    builtin.keep_version(p)  # replacing a document keeps the old one (files_restore)
+    builtin.before_write(p)  # replacing a document keeps the old one (files_restore, undo)
     return p
 
 
@@ -257,6 +257,7 @@ def move(src: str, dst: str) -> str:
         raise ToolError(f"{b.relative_to(builtin.workspace()).as_posix()} already exists; Atlas never overwrites when moving.")
     b.parent.mkdir(parents=True, exist_ok=True)
     a.rename(b)
+    builtin.record_move(a, b)
     return b.relative_to(builtin.workspace()).as_posix()
 
 

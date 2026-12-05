@@ -7,6 +7,7 @@ from __future__ import annotations
 import difflib
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -160,6 +161,14 @@ def build_extra_tools(transcript: Callable[[], list[dict[str, Any]]]) -> dict[st
         text = "\n".join(f"- [{h['when']}, {h['where']}] {h['role']}: {h['text']}" for h in hits) or "Nothing found."
         return ToolResult(True, wrap_untrusted("conversations", text).render())
 
+    async def undo_list(a):
+        items = builtin.changes()
+        return ToolResult(True, "\n".join(f"- {datetime.fromtimestamp(c['at']):%d %b %H:%M}: {c['what']}" for c in items)
+                          or "No changes to undo.")
+
+    async def undo(a):
+        return ToolResult(True, builtin.undo_last())
+
     async def settings_page(a):
         return ToolResult(True, f"Opened Windows Settings: {open_settings(str(a.get('page', '')))}.")
 
@@ -168,6 +177,11 @@ def build_extra_tools(transcript: Callable[[], list[dict[str, Any]]]) -> dict[st
                                _obj({"path": s}, ["path"]), lambda a: Risk.READ, vers),
         "files_restore": Tool("files_restore", "Undo: put an earlier version of a file back (from files_versions).",
                               _obj({"path": s, "version": s}, ["path", "version"]), lambda a: Risk.WRITE, restore),
+        "undo_list": Tool("undo_list", "The recent changes Atlas made to files (newest first), which undo_last can "
+                          "reverse one by one.", _obj({}, []), lambda a: Risk.READ, undo_list),
+        "undo_last": Tool("undo_last", "Undo the newest change Atlas made to files: put back the earlier version, "
+                          "remove a file it created, or move a file back. Never overwrites. The user approves it.",
+                          _obj({}, []), lambda a: Risk.WRITE, undo),
         "files_compare": Tool("files_compare", "Compare two documents in Atlas's folder (Word, PDF, Excel, PowerPoint or "
                               "text) and show what changed.", _obj({"first": s, "second": s}, ["first", "second"]),
                               lambda a: Risk.READ, cmp),

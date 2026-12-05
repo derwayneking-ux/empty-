@@ -2,7 +2,7 @@
 // every feature, and ends with the "Turn off Atlas" button, checking that Atlas really exits.
 //   node tests/e2e/e2e.mjs ROUNDS [msedge]
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "voice consent", "read aloud saved", "activity log", "erase my data", "turn off"];
+  "names", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -352,6 +352,20 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Activity");
       await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
       await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+    });
+    await step("undo", async () => {
+      const f = join(data, "workspace", "notes", `round-${round}.txt`);
+      if (!existsSync(f)) throw new Error("the file written earlier is not on disk");
+      await page.locator("#undo-list tr", { hasText: `notes/round-${round}.txt` }).first().waitFor();
+      for (let i = 0; i < 20 && existsSync(f); i++) {
+        const [r] = await Promise.all([
+          page.waitForResponse((x) => x.url().endsWith("/api/undo") && x.request().method() === "POST"),
+          page.click("#undo-last")]);
+        if (!r.ok()) throw new Error(`undo refused: ${(await r.json()).detail}`);
+        await page.locator("#undo-msg.ok").waitFor();
+      }
+      if (existsSync(f)) throw new Error("undo did not remove the file Atlas created");
+      await page.locator("#undo-list tr", { hasText: `notes/round-${round}.txt` }).waitFor({ state: "detached" });
     });
     await step("erase my data", async () => {
       await tab("Settings");

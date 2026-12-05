@@ -446,7 +446,7 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
         name = re.sub(r"[^\w -]", "", f"{to} {subject}")[:60].strip() or "draft"
         p = builtin.inside(f"Drafts/{time.strftime('%Y-%m-%d %H%M')} {name}.txt")
         p.parent.mkdir(parents=True, exist_ok=True)
-        builtin.keep_version(p)
+        builtin.before_write(p)
         p.write_text(f"To: {to}\nSubject: {subject}\n\n{body}\n", encoding="utf-8")
         return ToolResult(True, f"Draft saved as Drafts/{p.name}. Atlas does not send messages; copy it into your "
                           "email or messaging app to send it.")

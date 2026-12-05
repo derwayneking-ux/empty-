@@ -623,8 +623,23 @@ $("erase-go").addEventListener("click", async () => {
 });
 
 // ------------------------------------------------------------------ activity
+async function loadUndo() {
+  const items = await api("/api/undo");
+  $("undo-list").replaceChildren(...(items.length ? items.map((c) => el("tr", {},
+    el("td", { class: "muted", text: new Date(c.at * 1000).toLocaleString() }), el("td", { text: c.what })))
+    : [el("tr", {}, el("td", { class: "muted", text: "No changes to undo." }))]));
+  $("undo-last").disabled = !items.length;
+}
+$("undo-last").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/undo", { method: "POST" });
+    $("undo-msg").textContent = r.done; $("undo-msg").className = "small ok";
+  } catch (e) { $("undo-msg").textContent = e.message; $("undo-msg").className = "small fail"; }
+  loadActivity();
+});
 async function loadActivity() {
   try {
+    await loadUndo();
     const rows = await api("/api/activity");
     $("activity").replaceChildren(...rows.map((r) => el("tr", {},
       el("td", { class: "muted", text: new Date(r.at * 1000).toLocaleString() }),
