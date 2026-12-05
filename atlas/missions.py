@@ -102,12 +102,14 @@ class Missions:
         write_private(self._path(m["id"]), json.dumps(m, indent=1))
 
     # ------------------------------------------------------------------ control
-    def start(self, objective: str) -> dict[str, Any]:
+    def start(self, objective: str, note: str = "") -> dict[str, Any]:
         objective = " ".join(objective.split())[:2000]
         if not objective:
             raise ValueError("What should the mission achieve?")
         m = {"id": uuid.uuid4().hex[:12], "objective": objective, "status": "planning", "steps": [], "log": [],
              "verdict": None, "report": None, "created": time.time(), "updated": time.time()}
+        if note:
+            self._log(m, note)
         self.save(m)
         self.audit("mission.started", {"id": m["id"], "objective": objective})
         self._launch(m["id"])

@@ -16,9 +16,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Several AI brains: Claude, OpenAI, Groq, OpenRouter, local (Ollama)", "status": "needs",
      "note": "Needs a key for each cloud brain; Ollama needs no key.", "test": "test_app.py, test_brains.py"},
     {"group": "Intelligence", "name": "Works with a real AI brain end to end: answers, tool use, memory, permissions",
-     "status": "real", "note": "Checked with the local model llama3.2 (Ollama) on every build: it answered, used the "
-     "calculator for real, saved a memory, wrote a file only after permission and wrote nothing when refused. Cloud "
-     "brains were not checked from the build machine (no keys there).", "test": "build.yml real-ai: real_ai_check.py"},
+     "status": "real", "note": "Checked with the local model llama3.2 (Ollama) on every build, and 10 times in the Soak: "
+     "answers, memory, permission and refusal, diagnosis and the daily briefing passed 10 of 10; the calculator 8 of 10 "
+     "(the model misquoted the result, so Atlas now adds the exact result). Cloud brains were not checked from the "
+     "build machine (no keys there).", "test": "build.yml real-ai; Soak real-ai (10 runs)"},
     {"group": "Intelligence", "name": "Never passes on a false claim: Atlas adds its own line when a tool was refused or failed",
      "status": "real", "note": "Found by the real-AI check, where the model said it had saved a file the user had refused.",
      "test": "test_brains.py::test_atlas_says_plainly_what_did_not_happen; build.yml real-ai"},
@@ -39,7 +40,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "Tick Debate in Chat; needs two or more brains.", "test": "test_more.py::test_debate_*"},
     # 2. Missions
     {"group": "Missions", "name": "Mission Director: plan, work step by step, verify, report with evidence", "status": "tested",
-     "note": "", "test": "test_missions.py"},
+     "note": "Measured with a real small local model (llama3.2 3B, no graphics card): a simple file mission finished in "
+     "1 of 10 runs before the fact check was added. Use a stronger brain (Claude or OpenAI) for missions that matter; "
+     "Atlas says so when the local AI is the only brain.", "test": "test_missions.py; Soak real-ai (10 runs)"},
     {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested",
      "note": "Two retries; a retry may use any tool.",
      "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},

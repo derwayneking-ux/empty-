@@ -4,6 +4,7 @@ start a program or act through another app."""
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -49,6 +50,19 @@ def atlas_note(used: list[dict[str, Any]]) -> str:
     parts = [f"{u['tool']} was not run because you did not allow it" if u.get("denied")
              else f"{u['tool']} did not work ({u.get('why', 'it failed')})" for u in bad]
     return "\n\n— Atlas: " + "; ".join(parts) + "."
+
+
+def exact_results(answer: str, outcomes: list[dict[str, Any]]) -> str:
+    """A model can quote a calculation wrongly. If the answer does not contain the calculator's exact result, Atlas
+    adds it."""
+    flat = re.sub(r"[\s,_]", "", answer)
+    missing = []
+    for o in outcomes:
+        if o["tool"] == "calculate" and o["ok"]:
+            value = o["why"].rsplit("=", 1)[-1].strip()  # the tool says "48271 * 913 = 44071423"
+            if value and re.fullmatch(r"-?[\d.eE+-]+", value) and value not in flat and value not in missing:
+                missing.append(value)
+    return ("\n\n— Atlas: the calculator's exact result is " + ", ".join(missing) + ".") if missing else ""
 
 
 APPROVAL_WAIT = 300.0  # seconds a permission prompt waits before it counts as "no"
@@ -295,7 +309,7 @@ class Assistant:
                     self.history.extend(llm.tool_results_messages(kind, results))
                 else:
                     reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
-                answer = (reply.text or "(no answer)") + atlas_note(outcomes)
+                answer = (reply.text or "(no answer)") + atlas_note(outcomes) + exact_results(reply.text or "", outcomes)
                 if s.verify_answers and reply.text and not reply.stopped:
                     answer, corrected = await brains.self_check(s, provider, text, answer)
                     checked = "corrected" if corrected else "ok"

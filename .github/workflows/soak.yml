@@ -143,6 +143,7 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:11434/api/version && break; sleep 1; done
           OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
       - name: Real-AI checks, 10 runs
+        shell: bash  # -eo pipefail, so a failing run is counted as failing
         run: |
           ok=0; checks=0; passed=0
           for i in $(seq 1 10); do

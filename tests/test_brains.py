@@ -139,3 +139,14 @@ def test_every_tool_that_asks_has_a_plain_explanation():
                if any(needs_approval(t.risk(a)) for a in ({}, {"target": "https://x.org"}, {"server": "s"}))
                and explain(n, {}).startswith("Run ")]
     assert generic == []
+
+
+def test_atlas_adds_the_calculators_exact_result_when_the_answer_misquotes_it():
+    from atlas.agent import exact_results
+
+    calc = [{"tool": "calculate", "ok": True, "denied": False, "why": "48271 * 913 = 44071423"}]
+    assert exact_results("The result is 44,071,423.", calc) == ""
+    assert exact_results("The result is 44 071 423.", calc) == ""
+    assert exact_results("The result of 48271 * 913 is 44,070,723.", calc) == \
+        "\n\n— Atlas: the calculator's exact result is 44071423."
+    assert exact_results("It is about 44 million.", [{"tool": "calculate", "ok": False, "denied": False, "why": "bad"}]) == ""

@@ -473,6 +473,9 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         content = str(a.get("content", ""))
         if len(content) > 2_000_000:
             raise ToolError("That is too much text for one file.")
+        if ("\n" not in content and content.count("\\n") >= 2
+                and p.suffix.lower() in (".txt", ".md", ".csv", "")):  # a model wrote "\n" instead of line breaks
+            content = content.replace("\\r\\n", "\n").replace("\\n", "\n")
         p.parent.mkdir(parents=True, exist_ok=True)
         kept = before_write(p)
         p.write_text(content, encoding="utf-8")

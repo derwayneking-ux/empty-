@@ -399,3 +399,19 @@ def test_atlas_checks_the_facts_itself_whatever_the_ai_concludes(dirs):
     # no tool did anything: not complete, whatever the AI says
     m = run(("RESULT: all done", [{"tool": "files_write", "ok": False}]), objective="Tidy my notes")
     assert m["status"] == "failed"
+
+
+def test_a_mission_with_only_the_local_brain_says_so(dirs, monkeypatch):
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    app = create_app()
+
+    async def never(*a, **k):
+        await asyncio.sleep(3600)
+
+    app.state.assistant.ask_ai = never
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        m = c.post("/api/missions", json={"objective": "Tidy my notes"}, headers=H).json()
+        assert any("Small local models often fail" in x["text"] for x in m["log"])
+        c.post(f"/api/missions/{m['id']}/stop", headers=H)

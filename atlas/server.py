@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, builtin, talkstyle
+from . import __version__, brains, builtin, talkstyle
 from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
@@ -269,7 +269,7 @@ def create_app(port: int = 8765) -> FastAPI:
                 + ("\nRecent decisions: " + "; ".join(recent) if recent else ""))
 
     async def start_mission(a):
-        m = missions().start(str(a.get("objective", "")))
+        m = missions().start(str(a.get("objective", "")), mission_note(str(a.get("objective", ""))))
         return ToolResult(True, f"Mission {m['id']} started: it plans, works step by step (asking you before anything "
                           "sensitive), checks the result and writes a report. Follow it on the Missions page.", {"id": m["id"]})
 
@@ -446,10 +446,17 @@ def create_app(port: int = 8765) -> FastAPI:
         return [{k: m[k] for k in ("id", "objective", "status", "created", "updated")} | {
             "done": sum(1 for s in m["steps"] if s["status"] == "done"), "total": len(m["steps"])} for m in missions().all()]
 
+    def mission_note(objective: str) -> str:
+        brain = brains.route(settings(), "plan " + objective)
+        if brain in brains.SMALL_CONTEXT:  # measured: a small local model finishes few missions
+            return ("Note: the only brain for this mission is the local AI. Small local models often fail multi-step "
+                    "missions; for important ones add a stronger brain (Claude or OpenAI) in Settings.")
+        return ""
+
     @app.post("/api/missions")
     async def missions_start(body: MissionBody) -> dict[str, Any]:
         try:
-            return missions().start(body.objective)
+            return missions().start(body.objective, mission_note(body.objective))
         except ValueError as exc:
             raise HTTPException(400, str(exc))
 

@@ -163,3 +163,19 @@ def test_memory_routes_and_kept_conversation(dirs, monkeypatch):
         c.post("/api/chat/reset", headers=H)
     with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
         assert c.get("/api/chat").json()["messages"] == []
+
+
+def test_a_literal_backslash_n_becomes_line_breaks_in_text_files_only(tmp_path, monkeypatch):
+    import asyncio
+
+    from atlas import builtin
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    w = builtin.build_builtin_tools(builtin.Memory(tmp_path / "m.json"))["files_write"]
+    asyncio.run(w.run({"path": "fruits.txt", "content": "apple\\nbanana\\norange"}))
+    assert (tmp_path / "ws" / "fruits.txt").read_text(encoding="utf-8") == "apple\nbanana\norange"
+    asyncio.run(w.run({"path": "code.py", "content": 'print("a\\nb\\nc")'}))  # code keeps its escapes
+    assert (tmp_path / "ws" / "code.py").read_text(encoding="utf-8") == 'print("a\\nb\\nc")'
+    asyncio.run(w.run({"path": "mixed.txt", "content": "real\nline and a literal \\n and \\n"}))  # real breaks: untouched
+    assert "\\n" in (tmp_path / "ws" / "mixed.txt").read_text(encoding="utf-8")
