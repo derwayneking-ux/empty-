@@ -3,9 +3,13 @@
 1. Plan: the strongest brain breaks the objective into 2-8 concrete steps, each with how to tell it is done.
 2. Work: each step runs as its own small task with all of Atlas's tools; anything sensitive still asks the user.
 3. Check and recover: a step that fails is retried (twice at most) with what went wrong, so a different approach is
-   tried; a step that still fails is reported, and the mission stops there rather than pretending.
-4. Verify and report: a reviewer reads the objective and every step's result and says whether the mission is really
-   complete. The report (steps, results, tools used, verdict) is saved in Atlas's folder under Missions.
+   tried; a step that still fails gets a new plan for the rest (twice at most). If it still fails, Atlas checks
+   whether the objective is met anyway (only when it can confirm that itself) and otherwise stops rather than
+   pretending.
+4. Verify and report: a reviewer reads the objective, every step's result and the real files, and Atlas checks the
+   facts it can itself (the files the objective names exist, are not empty and are not garbled). When the check finds
+   something missing, Atlas plans the missing work and checks again. The report (steps, results, tools used, verdict)
+   is saved in Atlas's folder under Missions.
 
 Missions are saved after every change, so after a restart an interrupted mission can be resumed from its next step.
 Several missions can run at once.
@@ -17,6 +21,7 @@ import asyncio
 import json
 import re
 import time
+import unicodedata
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -50,9 +55,31 @@ VERIFY_PROMPT = (
     "not count.")
 
 MAX_RETRIES = 2
-MAX_REPLANS = 2  # new plans after a step fails every attempt
+MAX_REPLANS = 2  # new plans after a step fails every attempt, or after the check finds work missing
+NAMED_FILE = re.compile(r"\b[\w-]+\.(?:txt|md|csv|json|docx|xlsx|pptx|pdf|ics|html)\b", re.I)
+TEXT_FILES = {".txt", ".md", ".csv", ".json", ".ics", ".html"}
+# A request that asks for another language or alphabet may rightly get text Atlas cannot compare with the request.
+OTHER_LANGUAGE = re.compile(
+    r"translat|language|alphabet|unicode|emoji|\b(arabic|chinese|mandarin|cantonese|japanese|korean|thai|hindi|hebrew|"
+    r"greek|russian|ukrainian|bulgarian|serbian|cyrillic|bengali|tamil|telugu|urdu|persian|farsi|amharic|georgian|"
+    r"armenian|khmer|lao|burmese|sinhala|nepali|punjabi|gujarati|marathi|kannada|malayalam)\b", re.I)
+# The check's own words saying the objective was not reached, whatever its "complete" field says.
+SAYS_NOT_DONE = re.compile(r"\bnot\s+(?:been\s+)?(?:fully\s+|entirely\s+|completely\s+|yet\s+)?(?:achieved|complete|"
+                           r"completed|met|done|fulfilled|accomplished|finished)\b|\bincomplete\b", re.I)
 WRITE_TOOLS = {"files_write", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "files_move", "message_draft",
                "calendar_export", "files_restore"}
+
+
+def _garbled(text: str, objective: str) -> bool:
+    """Text in a different alphabet from an English request (for example Thai letters for a list of fruits) is what a
+    small model produces when it goes wrong. Requests in another language, or asking for one, are not judged."""
+    if not objective.isascii() or OTHER_LANGUAGE.search(objective):
+        return False
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 3:
+        return False
+    foreign = sum(1 for c in letters if not unicodedata.name(c, "").startswith("LATIN"))
+    return foreign / len(letters) > 0.3
 
 
 def _json(text: str) -> Any:
@@ -154,27 +181,24 @@ class Missions:
         try:
             if not m["steps"]:
                 await self._plan(m)
-            m["status"] = "running"
-            self.save(m)
-            i = 0
-            while i < len(m["steps"]):
-                st = m["steps"][i]
-                i += 1
-                if st["status"] in ("done", "replaced"):
-                    continue
-                if await self._do_step(m, st):
-                    continue
-                if m.get("replans", 0) < MAX_REPLANS and await self._replan(m, st):
-                    continue  # the new steps come right after the failed one
-                m["status"] = "failed"
-                self._log(m, f"Step {st['n']} failed after {st['attempts']} attempts; the mission stops here.")
-                self._report(m)
+            while True:
+                m["status"] = "running"
                 self.save(m)
-                return
-            m["status"] = "verifying"
-            self.save(m)
-            await self._verify(m)
-            m["status"] = "done" if m["verdict"]["complete"] else "failed"
+                stuck = await self._work_through(m)
+                m["status"] = "verifying"
+                self.save(m)
+                if stuck:
+                    self._log(m, f"Step {stuck['n']} failed after {stuck['attempts']} attempts; checking whether the "
+                                 "objective is met anyway.")
+                await self._verify(m, stuck)
+                if m["verdict"]["complete"]:
+                    m["status"] = "done"
+                    break
+                if stuck or m.get("replans", 0) >= MAX_REPLANS or not await self._recover(m):
+                    m["status"] = "failed"
+                    if stuck:
+                        self._log(m, f"Step {stuck['n']} could not be done; the mission stops here.")
+                    break
             self._report(m)
             self.save(m)
             self.audit("mission.finished", {"id": mid, "status": m["status"]})
@@ -185,6 +209,41 @@ class Missions:
             self._log(m, f"Stopped by an error: {type(exc).__name__}: {exc}")
             self._report(m)
             self.save(m)
+
+    async def _work_through(self, m: dict[str, Any]) -> dict[str, Any] | None:
+        """Do every step not yet done. Returns the step that could not be done, even after new plans, if any."""
+        i = 0
+        while i < len(m["steps"]):
+            st = m["steps"][i]
+            i += 1
+            if st["status"] in ("done", "replaced"):
+                continue
+            if await self._do_step(m, st):
+                continue
+            if m.get("replans", 0) < MAX_REPLANS and await self._replan(m, st):
+                continue  # the new steps come right after the failed one
+            return st
+        return None
+
+    async def _recover(self, m: dict[str, Any]) -> bool:
+        """Verify, then recover: the check found the objective not met, so plan only the work that is missing."""
+        m["replans"] = m.get("replans", 0) + 1
+        v = m["verdict"]
+        missing = "\n".join(f"- {x}" for x in v.get("missing") or []) or f"- {v['verdict']}"
+        self._log(m, f"The check found the objective not met; planning the missing work (new plan {m['replans']}).")
+        done = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] == "done") or "(nothing yet)"
+        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}\n\nSteps that ran:\n{done}\n\nA check of the "
+                                f"real result found this missing or wrong, so plan only the work that fixes it:\n{missing}")
+        steps = self._parse_steps(raw)
+        if not steps:
+            self._log(m, "The new plan could not be read.")
+            return False
+        new = self._new_steps(steps, max((x["n"] for x in m["steps"]), default=0) + 1)
+        m["steps"] += new
+        m["verdict"] = None
+        self._log(m, f"New plan: {len(new)} steps.")
+        self.save(m)
+        return True
 
     async def _plan(self, m: dict[str, Any]) -> None:
         self._log(m, "Planning.")
@@ -272,7 +331,7 @@ class Missions:
         self.save(m)
         return False
 
-    async def _verify(self, m: dict[str, Any]) -> None:
+    async def _verify(self, m: dict[str, Any], stuck: dict[str, Any] | None = None) -> None:
         self._log(m, "Verifying the result.")
 
         def describe(s: dict[str, Any]) -> str:
@@ -297,10 +356,21 @@ class Missions:
         except (ValueError, AttributeError):
             m["verdict"] = {"complete": False, "verdict": "The check could not be read, so completion is not confirmed.",
                             "missing": []}
+        if m["verdict"]["complete"] and SAYS_NOT_DONE.search(m["verdict"]["verdict"]):
+            # a check whose own words say the objective was not reached does not get to call it complete
+            m["verdict"] = {"complete": False, "verdict": m["verdict"]["verdict"],
+                            "missing": m["verdict"]["missing"] or ["what the check itself says is not achieved"]}
         facts = self._facts(m)
         if facts and m["verdict"]["complete"]:  # Atlas's own check of the facts overrides what the AI concluded
             m["verdict"] = {"complete": False, "missing": facts[:10],
                             "verdict": "Atlas's own check found the work is not finished: " + "; ".join(facts[:3]) + "."}
+        if stuck and m["verdict"]["complete"]:
+            if NAMED_FILE.search(m["objective"]):
+                self._log(m, f"Step {stuck['n']} failed, but the objective is met: Atlas confirmed the files it names.")
+            else:  # with a step that failed, the AI's word alone is not enough
+                m["verdict"] = {"complete": False, "missing": [stuck["title"]],
+                                "verdict": f"Step {stuck['n']} ({stuck['title']}) could not be done, and Atlas has no "
+                                           "facts of its own to confirm the objective was met anyway."}
         self._log(m, ("Verified complete: " if m["verdict"]["complete"] else "Not complete: ") + m["verdict"]["verdict"])
 
     def _facts(self, m: dict[str, Any]) -> list[str]:
@@ -308,15 +378,37 @@ class Missions:
         folder, and some tool must have done some of the work."""
         problems = []
         root = builtin.workspace()
-        for name in dict.fromkeys(re.findall(r"\b[\w-]+\.(?:txt|md|csv|json|docx|xlsx|pptx|pdf|ics|html)\b",
-                                             m["objective"], re.I)):
+        for name in dict.fromkeys(NAMED_FILE.findall(m["objective"])):
             hits = [p for p in root.rglob(name) if p.is_file()] if root.is_dir() else []
             if not hits:
                 problems.append(f"{name} does not exist in Atlas's folder")
+                continue
+            body = self._text_of(max(hits, key=lambda p: p.stat().st_mtime))
+            if body is not None and not body.strip():
+                problems.append(f"{name} is empty")
+            elif body and _garbled(body, m["objective"]):
+                problems.append(f"{name} looks garbled: its text is not in the alphabet of the request")
         final = [st for st in m["steps"] if st["status"] != "replaced"]
         if final and not any(u.get("ok") for st in final for u in st["tools"]):
             problems.append("no tool did any of the work; the steps only claimed it")
         return problems
+
+    @staticmethod
+    def _text_of(p: Path) -> str | None:
+        """The text of a file, or None when Atlas cannot read it (then it is not judged)."""
+        from .productivity import read_document
+        from .tools import ToolError
+
+        try:
+            if p.suffix.lower() in TEXT_FILES:
+                raw = p.read_bytes()[:200_000]
+                try:
+                    return raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    return raw.decode("cp1252", errors="replace")
+            return read_document(p.relative_to(builtin.workspace()).as_posix(), 20_000)
+        except (ToolError, OSError, ValueError):
+            return None
 
     def _file_evidence(self, m: dict[str, Any]) -> str:
         """The real contents of the files the mission's tools wrote, so the check rests on facts, not on claims."""

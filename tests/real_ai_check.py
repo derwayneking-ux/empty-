@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -124,7 +125,10 @@ try:
             print("  log:", line["text"][:200])
     fruits = work / "fruits.txt"
     lines = [x for x in fruits.read_text(encoding="utf-8").splitlines() if x.strip()] if fruits.exists() else []
-    check("mission (plan, work, verify, report)", m["status"] == "done" and len(lines) >= 3 and bool(m.get("report_file")),
+    # each line a real word ("1. Apple" and "- apple" are fine); garbled text such as "¦ntara" is not a fruit
+    words = [re.sub(r"^\s*(?:[-*•]|\d+[.)])?\s*", "", x).strip() for x in lines]
+    real = len(words) >= 3 and all(re.fullmatch(r"[A-Za-z][A-Za-z' -]{1,30}", w) for w in words)
+    check("mission (plan, work, verify, report)", m["status"] == "done" and real and bool(m.get("report_file")),
           f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
           f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")
 

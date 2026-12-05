@@ -139,7 +139,11 @@ def test_finished_mission_becomes_a_workflow(monkeypatch):
     plan = json.dumps({"steps": [{"title": "Do it", "check": "done"}]})
 
     async def complete(provider, key, model, system, history, tools, timeout=300.0):
-        last = str(history[-1].get("content"))
+        if "plan missions" not in system and "verify missions" not in system and history[-1].get("role") != "tool":
+            # the step does its work with a real tool first: a bare claim would not count as done
+            args = {"expression": "2+2"}
+            return llm.Reply("", [llm.ToolCall("c1", "calculate", args)], {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]})
         t = plan if "plan missions" in system else (json.dumps({"complete": True, "verdict": "ok", "missing": []})
                                                     if "verify missions" in system else "RESULT: done")
         return llm.Reply(t, [], {"role": "assistant", "content": t})
@@ -153,6 +157,7 @@ def test_finished_mission_becomes_a_workflow(monkeypatch):
             if c.get(f"/api/missions/{m['id']}").json()["status"] == "done":
                 break
             _t.sleep(0.05)
+        assert c.get(f"/api/missions/{m['id']}").json()["status"] == "done"
         w = c.post(f"/api/workflows/from-mission/{m['id']}", headers=H, json={"name": "Tidy"}).json()
         assert w["name"] == "Tidy" and w["steps"] == ["Do it"]
         assert c.post(f"/api/workflows/{w['id']}/run", headers=H).json()["objective"].startswith("Tidy the notes")

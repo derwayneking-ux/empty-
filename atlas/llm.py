@@ -10,6 +10,7 @@ thinking blocks, for example, must be sent back unchanged). Switching provider s
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -164,6 +165,23 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
 
 OLLAMA_CONTEXT = 8192  # tokens. Ollama's default window is small and it cuts prompts silently, dropping the tools.
 OLLAMA_MAX_ANSWER = 2048  # tokens. Ollama's default is no limit, and a small model can repeat itself for ever.
+OLLAMA_TEMPERATURE: float | None = None  # None: the model's own. ATLAS_OLLAMA_TEMPERATURE sets it (0 to 2).
+
+
+def ollama_options() -> dict[str, Any]:
+    opts: dict[str, Any] = {"num_ctx": OLLAMA_CONTEXT, "num_predict": OLLAMA_MAX_ANSWER}
+    raw = os.environ.get("ATLAS_OLLAMA_TEMPERATURE", "").strip().lower()
+    temp = OLLAMA_TEMPERATURE
+    if raw == "default":
+        temp = None
+    elif raw:
+        try:
+            temp = min(max(float(raw), 0.0), 2.0)
+        except ValueError:
+            pass  # not a number: keep Atlas's own setting
+    if temp is not None:
+        opts["temperature"] = temp
+    return opts
 
 
 def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
@@ -217,7 +235,7 @@ def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None
 async def _ollama(base_url: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
                   timeout: float) -> Reply:
     body: dict[str, Any] = {"model": model, "stream": False,
-                            "options": {"num_ctx": OLLAMA_CONTEXT, "num_predict": OLLAMA_MAX_ANSWER},
+                            "options": ollama_options(),
                             "messages": [{"role": "system", "content": system}, *map(_for_ollama, history)]}
     if tools:
         body["tools"] = [{"type": "function", "function": t} for t in tools]

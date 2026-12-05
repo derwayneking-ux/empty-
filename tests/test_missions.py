@@ -98,11 +98,112 @@ def test_verification_can_say_not_complete(dirs):
     nope = json.dumps({"complete": False, "verdict": "The file was never saved.", "missing": ["the file"]})
 
     async def go():
-        d = director(dirs, [("RESULT: a", []), ("RESULT: b", [])], verdict=nope)
+        # the check keeps finding the file missing: two plans for the missing work, then the mission fails honestly
+        d = director(dirs, [("RESULT: a", [])] * 6, verdict=nope)
         return await finish(d, d.start("Objective"))
 
     m = asyncio.run(go())
-    assert m["status"] == "failed" and m["verdict"]["missing"] == ["the file"]
+    assert m["status"] == "failed" and m["verdict"]["missing"] == ["the file"] and m["replans"] == 2
+    assert sum("planning the missing work" in x["text"] for x in m["log"]) == 2
+
+
+def test_a_failed_check_leads_to_a_plan_for_what_is_missing(dirs):
+    plans = [json.dumps({"steps": [{"title": "Say it is saved", "check": "saved"}]}),
+             json.dumps({"steps": [{"title": "Save notes.txt with the file tool", "check": "saved"}]})]
+    asked = []
+
+    async def go():
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                asked.append(prompt)
+                return plans.pop(0)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            if "Save notes.txt" in prompt:
+                (builtin.workspace() / "notes.txt").write_text("milk\neggs\n", encoding="utf-8")
+                return "RESULT: notes.txt saved", [{"tool": "files_write", "ok": True, "path": "notes.txt"}]
+            return "RESULT: notes.txt saved", [{"tool": "web_search", "ok": True}]  # a claim; nothing was saved
+
+        builtin.workspace().mkdir(parents=True, exist_ok=True)
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Write notes.txt with my shopping list"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["replans"] == 1 and m["verdict"]["complete"]
+    assert "notes.txt does not exist" in asked[1] and "plan only the work that fixes it" in asked[1]
+    assert [s["title"] for s in m["steps"]] == ["Say it is saved", "Save notes.txt with the file tool"]
+
+
+def test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_anyway(dirs):
+    plan = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"},
+                                 {"title": "Open it in Notepad to admire it", "check": "open"}]})
+
+    def run(objective, write=True):
+        async def go():
+            async def ask_ai(system, prompt):
+                return plan if "plan missions" in system else COMPLETE
+
+            async def work(prompt, role="generalist"):
+                if "Write fruits.txt" in prompt.split("This step")[1]:
+                    if write:
+                        (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
+                    return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+                return "FAILED: no Notepad", [{"tool": "app_open", "ok": False}]
+
+            builtin.workspace().mkdir(parents=True, exist_ok=True)
+            d = Missions(dirs / "missions", ask_ai, work)
+            return await finish(d, d.start(objective))
+        return asyncio.run(go())
+
+    # the extra step failed every way, but the file the objective names is really there: done, and the log says so
+    m = run("Create fruits.txt with three fruits")
+    assert m["status"] == "done" and any("but the objective is met" in x["text"] for x in m["log"])
+    # an objective Atlas cannot check itself: the AI's word is not enough when a step failed
+    m = run("Tidy my notes")
+    assert m["status"] == "failed" and "no facts of its own" in m["verdict"]["verdict"]
+    # the named file is missing: failed
+    (builtin.workspace() / "fruits.txt").unlink()
+    m = run("Create fruits.txt with three fruits", write=False)
+    assert m["status"] == "failed" and "fruits.txt does not exist" in m["verdict"]["verdict"]
+
+
+def test_empty_or_garbled_files_are_not_finished_work(dirs):
+    one = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"}]})
+
+    def run(text, objective="Create a text file named fruits.txt that lists three fruits, one per line."):
+        async def go():
+            async def ask_ai(system, prompt):
+                return one if "plan missions" in system else COMPLETE
+
+            async def work(prompt, role="generalist"):
+                (builtin.workspace() / "fruits.txt").write_text(text, encoding="utf-8")
+                return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+
+            builtin.workspace().mkdir(parents=True, exist_ok=True)
+            d = Missions(dirs / "missions", ask_ai, work)
+            return await finish(d, d.start(objective))
+        return asyncio.run(go())
+
+    m = run("")
+    assert m["status"] == "failed" and "fruits.txt is empty" in m["verdict"]["verdict"]
+    m = run("เบส้หฬ ซรา, ซร่สหฬ สยหร, สาสหฬ")  # what a small model really wrote
+    assert m["status"] == "failed" and "looks garbled" in m["verdict"]["verdict"]
+    assert run("Äpfel\nBirnen\nPflaumen\n")["status"] == "done"  # accented Latin letters are fine
+    assert run("แอปเปิ้ล\nกล้วย\nส้ม\n", objective="Write fruits.txt with three fruits in Thai")["status"] == "done"
+    assert run("りんご\nバナナ\nみかん\n", objective="果物を三つ fruits.txt に書いて")["status"] == "done"
+
+
+def test_a_check_that_says_not_achieved_is_not_complete(dirs):
+    contradiction = json.dumps({"complete": True, "missing": [], "verdict": "The objective was not fully achieved due "
+                                "to tool failures, but the final result matches the expected output."})
+
+    async def go():
+        d = director(dirs, [("RESULT: a", [{"tool": "files_write", "ok": True}])] * 6, verdict=contradiction)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "failed" and not m["verdict"]["complete"]
 
 
 def test_unreadable_plan_runs_as_one_step(dirs):

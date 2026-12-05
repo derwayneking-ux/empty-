@@ -47,14 +47,23 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "Two retries; a retry may use any tool.",
      "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},
     {"group": "Missions", "name": "Completion is checked against facts, not just the AI's word", "status": "tested",
-     "note": "The check sees the real contents of the files the tools wrote; files the objective names must exist and "
-     "some tool must have done the work, or the mission is not complete whatever the AI concludes. Found by the "
-     "real-AI check, where a small model called a mission complete although the file was never made.",
+     "note": "The check sees the real contents of the files the tools wrote; files the objective names must exist, "
+     "must not be empty and must not be garbled, and some tool must have done the work, or the mission is not complete "
+     "whatever the AI concludes. A check whose own words say the objective was not achieved cannot call it complete. "
+     "All found by the real-AI check, where a small model called missions complete with no file, an empty file and "
+     "a file of garbled Thai letters.",
      "test": "test_missions.py::test_atlas_checks_the_facts_itself_whatever_the_ai_concludes, "
-     "test_the_check_sees_the_real_files_not_just_claims"},
+     "test_the_check_sees_the_real_files_not_just_claims, test_empty_or_garbled_files_are_not_finished_work, "
+     "test_a_check_that_says_not_achieved_is_not_complete"},
     {"group": "Missions", "name": "Adaptive planning: a new plan for the rest when a step keeps failing", "status": "tested",
      "note": "Up to two new plans per mission; the failed step stays in the report, marked replaced.",
      "test": "test_missions.py::test_a_failed_step_leads_to_a_new_plan_that_avoids_it"},
+    {"group": "Missions", "name": "Verify, then recover: a plan for what the check found missing", "status": "tested",
+     "note": "When the final check finds the objective not met, Atlas plans only the missing work and checks again "
+     "(within the same two new plans). When a step cannot be done at all, Atlas checks whether the objective is met "
+     "anyway, and accepts that only when it can confirm the named files itself.",
+     "test": "test_missions.py::test_a_failed_check_leads_to_a_plan_for_what_is_missing, "
+     "test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_anyway"},
     {"group": "Missions", "name": "Resume an interrupted mission after a restart", "status": "tested", "note": "",
      "test": "test_missions.py::test_interrupted_mission_resumes_from_its_next_step"},
     {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},

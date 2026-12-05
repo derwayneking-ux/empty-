@@ -12,6 +12,10 @@ on:
         type: choice
         options: [all, tests, installed-app, e2e, real-ai]
         default: all
+      ollama_temperature:
+        description: "real-ai only: the local model's temperature (0 to 2, or 'default' for the model's own; empty: Atlas's setting)"
+        type: string
+        default: ""
 
 # The workflow's GitHub token can only read the code.
 permissions:
@@ -144,6 +148,8 @@ jobs:
           OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
       - name: Real-AI checks, 10 runs
         shell: bash  # -eo pipefail, so a failing run is counted as failing
+        env:
+          ATLAS_OLLAMA_TEMPERATURE: ${{ inputs.ollama_temperature }}
         run: |
           ok=0; checks=0; passed=0
           for i in $(seq 1 10); do
@@ -152,6 +158,6 @@ jobs:
             c=$(echo "$out" | grep -c . || true); p=$(echo "$out" | grep -c "^PASS" || true)
             checks=$((checks + c)); passed=$((passed + p))
           done
-          echo "real AI (llama3.2): $ok of 10 runs passed every check; $passed of $checks checks passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "real AI (llama3.2, temperature ${ATLAS_OLLAMA_TEMPERATURE:-Atlas default}): $ok of 10 runs passed every check; $passed of $checks checks passed" | tee -a "$GITHUB_STEP_SUMMARY"
           grep "^FAIL" real-ai.log | sort | uniq -c | sort -rn | tee -a "$GITHUB_STEP_SUMMARY" || true
 

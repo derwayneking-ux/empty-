@@ -134,3 +134,16 @@ def test_requests_bring_in_the_tools_for_the_job():
     assert {"browser_tabs", "browser_tab_close"} <= set(names("close the YouTube tab in Edge"))
     assert "email_send" in names("email Sam the report")
     assert len(names("Find out what's wrong with my computer.")) <= 20
+
+
+def test_temperature_setting(monkeypatch):
+    monkeypatch.delenv("ATLAS_OLLAMA_TEMPERATURE", raising=False)
+    monkeypatch.setattr(llm, "OLLAMA_TEMPERATURE", None)
+    assert "temperature" not in llm.ollama_options()  # the model's own
+    monkeypatch.setattr(llm, "OLLAMA_TEMPERATURE", 0.3)
+    assert llm.ollama_options()["temperature"] == 0.3
+    for raw, want in (("0.1", 0.1), ("5", 2.0), ("-1", 0.0), ("warm", 0.3)):
+        monkeypatch.setenv("ATLAS_OLLAMA_TEMPERATURE", raw)
+        assert llm.ollama_options()["temperature"] == want, raw
+    monkeypatch.setenv("ATLAS_OLLAMA_TEMPERATURE", "default")
+    assert "temperature" not in llm.ollama_options()

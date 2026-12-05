@@ -140,7 +140,7 @@ def test_planner_roles_are_checked(dirs):
 
     async def work(prompt, role="generalist"):
         roles.append(role)
-        return "RESULT: x", []
+        return "RESULT: x", [{"tool": "web_search", "ok": True}]
 
     async def go():
         d = Missions(dirs / "m", ask, work)
