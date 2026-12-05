@@ -167,12 +167,15 @@ def read_document(path: str, limit: int = 60000) -> str:
 
         wb = load_workbook(p, read_only=True, data_only=True)
         parts = []
-        for ws in wb.worksheets:
-            parts.append(f"## {ws.title}")
-            for row in ws.iter_rows(values_only=True):
-                parts.append(" | ".join("" if v is None else str(v) for v in row))
-                if len(parts) > 5000:
-                    break
+        try:  # read-only workbooks keep the file open until closed; on Windows that locks it
+            for ws in wb.worksheets:
+                parts.append(f"## {ws.title}")
+                for row in ws.iter_rows(values_only=True):
+                    parts.append(" | ".join("" if v is None else str(v) for v in row))
+                    if len(parts) > 5000:
+                        break
+        finally:
+            wb.close()
         text = "\n".join(parts)
     elif ext == ".pptx":
         from pptx import Presentation
@@ -188,7 +191,9 @@ def read_document(path: str, limit: int = 60000) -> str:
     elif ext == ".pdf":
         from pypdf import PdfReader
 
-        r = PdfReader(str(p))
+        import io
+
+        r = PdfReader(io.BytesIO(p.read_bytes()))  # read into memory so the file is never held open
         text = "\n".join(f"## Page {i}\n{pg.extract_text() or ''}" for i, pg in enumerate(r.pages[:300], 1))
     else:
         data = p.read_bytes()[:2_000_000]

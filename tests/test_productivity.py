@@ -145,3 +145,22 @@ def test_research_report_reads_sources_and_cites(monkeypatch):
     assert "<untrusted_content" in seen["prompt"] and "Cite every claim" in seen["system"]
     saved = list((builtin.workspace() / "Research").glob("*.md"))
     assert len(saved) == 1 and "It is so" in saved[0].read_text()
+
+
+def test_reading_a_spreadsheet_does_not_keep_it_open(tmp_path, monkeypatch):
+    """On Windows an open handle locks the file; reading must close it."""
+    import gc
+
+    import psutil
+
+    from atlas import productivity
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path))
+    p = productivity.make_sheet("locked", [["a", "b"], [1, 2]])
+    gc.disable()
+    try:
+        assert "1 | 2" in productivity.read_document("locked.xlsx")
+        open_files = [f.path for f in psutil.Process().open_files()]
+    finally:
+        gc.enable()
+    assert str(p) not in open_files

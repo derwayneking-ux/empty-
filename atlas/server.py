@@ -26,7 +26,8 @@ from .productivity import Reminders, build_productivity_tools, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
 from .watch import Watches, build_watch_tools
-from .knowledge import Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, vault_search
+from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, knowledge_graph,
+                        vault_search)
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
@@ -453,6 +454,10 @@ def create_app(port: int = 8765) -> FastAPI:
             return vault_search(q[:300], memory, decisions, assistant.transcript)
         except ToolError as exc:
             raise HTTPException(400, str(exc))
+
+    @app.get("/api/graph")
+    async def graph() -> dict[str, Any]:
+        return knowledge_graph(memory, decisions, contacts, workflows)
 
     @app.get("/api/decisions")
     async def decisions_list() -> list[dict[str, Any]]:

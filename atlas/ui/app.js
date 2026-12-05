@@ -492,6 +492,11 @@ async function loadKnowledge() {
     listRows("workflow-list", await api("/api/workflows"), (w) => [w.name, el("span", { class: "muted", text: `${w.steps.length} steps · run ${w.runs} time(s)` })],
       "workflows", "No workflows yet.", (w) => el("button", { text: "Run", onclick: async () => {
         const m = await api(`/api/workflows/${w.id}/run`, { method: "POST" }); selectedMission = m.id; show("missions"); } }));
+    const g = await api("/api/graph");
+    $("link-list").replaceChildren(...(g.links.length ? g.links.slice(0, 30).map((l) => el("tr", {},
+      el("td", { text: `${l.a} ↔ ${l.b}` }), el("td", { class: "muted", title: l.because.map((b) => `[${b.source}] ${b.text}`).join("\n"),
+        text: `${l.strength} link${l.strength === 1 ? "" : "s"} · ${l.because[0].source}: ${l.because[0].text}` })))
+      : [el("tr", {}, el("td", { class: "muted", text: "No links yet. Save contacts and decisions with a project." }))]));
   } catch { /* offline */ }
 }
 $("vault-form").addEventListener("submit", async (e) => {

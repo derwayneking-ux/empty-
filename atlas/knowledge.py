@@ -220,6 +220,50 @@ def vault_search(query: str, memory: Any, decisions: Decisions, transcript: list
     return sorted(hits, key=lambda h: -h["score"])[:limit]
 
 
+# --------------------------------------------------------------------------- links between things
+
+
+def knowledge_graph(memory: Any, decisions: Decisions, contacts: Contacts, workflows: Workflows) -> dict[str, Any]:
+    """Entities are your contacts and projects; two are linked when a memory, decision, contact note or workflow
+    mentions both. Each link keeps the items that connect them, so it can be checked."""
+    nodes: dict[str, dict[str, Any]] = {}
+    for c in contacts.all():
+        nodes[c["name"].lower()] = {"name": c["name"], "kind": "person"}
+    for d in decisions.all():
+        if d["project"].strip():
+            nodes.setdefault(d["project"].strip().lower(), {"name": d["project"].strip(), "kind": "project"})
+    items: list[tuple[str, str, set[str]]] = []  # (source, text, entities it is about)
+    for m in memory.all():
+        items.append(("memory", m["fact"], set()))
+    for d in decisions.all():
+        items.append(("decision", f"{d['decision']} {d['reason']}", {d["project"].strip().lower()} - {""}))
+    for c in contacts.all():
+        items.append(("contact", c["note"], {c["name"].lower()}))
+    for w in workflows.all():
+        items.append(("workflow", f"{w['name']} {w['objective']}", set()))
+
+    def mentions(text: str) -> set[str]:
+        t = text.lower()
+        return {k for k in nodes if re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", t)}
+
+    edges: dict[tuple[str, str], list[dict[str, str]]] = {}
+    for source, text, about in items:
+        found = sorted(mentions(text) | about)
+        for i, a in enumerate(found):
+            for b in found[i + 1:]:
+                edges.setdefault((a, b), []).append({"source": source, "text": text.strip()[:200]})
+    return {"nodes": sorted(nodes.values(), key=lambda n: n["name"].lower()),
+            "links": [{"a": nodes[a]["name"], "b": nodes[b]["name"], "because": why[:5], "strength": len(why)}
+                      for (a, b), why in sorted(edges.items(), key=lambda e: -len(e[1]))]}
+
+
+def links_for(name: str, graph: dict[str, Any]) -> list[dict[str, Any]]:
+    n = name.strip().lower()
+    if not n:
+        raise ToolError("Links for whom or what?")
+    return [l for l in graph["links"] if n in (l["a"].lower(), l["b"].lower())]
+
+
 # --------------------------------------------------------------------------- self-benchmark
 
 
@@ -353,6 +397,12 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
         return ToolResult(True, "\n".join(f"- {r['tool']}: {r['ok']} of {r['calls']} calls worked" for r in rows)
                           + (f"\nUnreliable lately: {', '.join(bad)}" if bad else ""))
 
+    async def links(a):
+        found = links_for(str(a.get("name", "")), knowledge_graph(memory, decisions, contacts, workflows))
+        text = "\n".join(f"- {l['a']} <-> {l['b']} ({l['strength']}): " + "; ".join(f"[{w['source']}] {w['text']}"
+                                                                           for w in l["because"]) for l in found)
+        return ToolResult(True, wrap_untrusted("knowledge links", text or "No links found.").render())
+
     async def selftest(a):
         r = bench.run()
         lines = [f"{'✓' if v['ok'] else '✗'} {n} ({v['ms']} ms){' — ' + v['error'] if v['error'] else ''}"
@@ -381,6 +431,9 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
                               lambda a: Risk.PERSONAL, wf_save),
         "workflow_run": Tool("workflow_run", "Run a saved workflow again as a mission, with this run's details.",
                              _obj({"name": s, "details": s}, ["name"]), lambda a: Risk.READ, wf_run),
+        "knowledge_links": Tool("knowledge_links", "Show what a person or project is connected to (other people and "
+                                "projects), and the notes, decisions and memories that link them.",
+                                _obj({"name": s}, ["name"]), lambda a: Risk.READ, links),
         "tools_record": Tool("tools_record", "How often each tool has worked, and which have been unreliable lately.",
                              _obj({}, []), lambda a: Risk.READ, tools_record),
         "self_test": Tool("self_test", "Run Atlas's self-benchmark and report regressions.", _obj({}, []),

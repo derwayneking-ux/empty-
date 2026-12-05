@@ -77,7 +77,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Memory page.", "test": "test_knowledge.py::test_vault_searches_everything, e2e robot"},
     {"group": "Memory", "name": "Track important decisions with reasons and projects", "status": "tested", "note": "",
      "test": "test_knowledge.py"},
-    {"group": "Memory", "name": "Knowledge graph with linked entities", "status": "planned", "note": "The vault searches; it does not draw links.", "test": ""},
+    {"group": "Memory", "name": "Knowledge graph with linked entities", "status": "tested",
+     "note": "People and projects are linked when notes, decisions or memories mention them together; each link shows why.",
+     "test": "test_knowledge_graph_links_people_and_projects; robot: knowledge links"},
     # 7. Voice
     {"group": "Voice", "name": "Speak to Atlas (browser speech recognition)", "status": "needs",
      "note": "Needs a microphone; Edge sends audio to Microsoft's speech service, and Atlas asks first.", "test": "e2e robot (consent prompt)"},

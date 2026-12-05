@@ -17,7 +17,7 @@ const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
-  "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "capabilities page", "self-test", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -320,6 +320,16 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.fill("#vault-q", `mission fact ${round}`);
       await page.locator("#vault-form button[type=submit]").click();
       await page.locator("#vault-results tr", { hasText: "mission" }).first().waitFor();
+    });
+    await step("knowledge links", async () => {
+      writeFileSync(join(data, "contacts.json"), JSON.stringify([
+        { id: `c${round}a`, name: "Sam", phone: "", email: "", note: "neighbour, knows Priya" },
+        { id: `c${round}b`, name: "Priya", phone: "", email: "", note: "" }]));
+      writeFileSync(join(data, "decisions.json"), JSON.stringify([
+        { id: `d${round}`, decision: "Sam builds the raised beds", reason: "", project: "Garden", at: Date.now() / 1000 }]));
+      await tab("Chat"); await tab("Memory");
+      await page.locator("#link-list tr", { hasText: "Priya ↔ Sam" }).waitFor();
+      await page.locator("#link-list tr", { hasText: "Garden ↔ Sam" }).waitFor();
     });
     await step("capabilities page", async () => {
       await tab("Capabilities");

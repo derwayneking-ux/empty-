@@ -156,3 +156,29 @@ def test_finished_mission_becomes_a_workflow(monkeypatch):
         w = c.post(f"/api/workflows/from-mission/{m['id']}", headers=H, json={"name": "Tidy"}).json()
         assert w["name"] == "Tidy" and w["steps"] == ["Do it"]
         assert c.post(f"/api/workflows/{w['id']}/run", headers=H).json()["objective"].startswith("Tidy the notes")
+
+
+def test_knowledge_graph_links_people_and_projects(tmp_path):
+    from atlas.builtin import Memory
+    from atlas.knowledge import Contacts, Decisions, Workflows, knowledge_graph, links_for
+
+    mem = Memory(tmp_path / "m.json")
+    mem.add("Sam is helping with the Garden project budget")
+    mem.add("Unrelated fact about tea")
+    dec = Decisions(tmp_path / "d.json")
+    dec.add("Use raised beds", "cheaper", "Garden")
+    con = Contacts(tmp_path / "c.json")
+    con.save("Sam", note="neighbour, knows Priya")
+    con.save("Priya")
+    wf = Workflows(tmp_path / "w.json")
+    g = knowledge_graph(mem, dec, con, wf)
+    names = {n["name"]: n["kind"] for n in g["nodes"]}
+    assert names == {"Garden": "project", "Priya": "person", "Sam": "person"}
+    pairs = {(l["a"], l["b"]): l for l in g["links"]}
+    assert ("Garden", "Sam") in pairs and pairs[("Garden", "Sam")]["because"][0]["source"] == "memory"
+    assert ("Priya", "Sam") in pairs and pairs[("Priya", "Sam")]["because"][0]["source"] == "contact"
+    assert {(l["a"], l["b"]) for l in links_for("sam", g)} == {("Garden", "Sam"), ("Priya", "Sam")}
+    assert links_for("Nobody", g) == []
+    # a name inside another word is not a mention
+    mem.add("Samantha likes the Garden")
+    assert len(knowledge_graph(mem, dec, con, wf)["links"]) == len(g["links"])
