@@ -351,8 +351,11 @@ def build_daily_tools(cal: Calendar, settings: Callable[[], Settings], contacts:
 
 
 def today_text(cal: Calendar, now: datetime | None = None) -> str:
+    """The calendar for the briefing: anything still to come today and in the next 24 hours (asked late in the
+    evening, tomorrow morning matters more than what is already over)."""
     now = now or datetime.now()
     start = datetime.combine(now.date(), datetime.min.time())
-    evs = cal.between(start, start + timedelta(days=1))
-    return ("Today's calendar: " + "; ".join(f"{when_text(e)} {e['title']}" for e in evs)) if evs else "Nothing on today's calendar."
+    evs = [e for e in cal.between(start, now + timedelta(hours=24)) if datetime.fromisoformat(e["end"]) > now]
+    return ("Calendar, next 24 hours: " + "; ".join(f"{when_text(e)} {e['title']}" for e in evs)) if evs \
+        else "Nothing on the calendar in the next 24 hours."
 

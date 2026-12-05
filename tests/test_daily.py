@@ -208,3 +208,13 @@ def test_what_asks_first(tmp_path):
     assert needs_approval(t["email_send"].risk({})) and needs_approval(t["call_start"].risk({}))
     assert needs_approval(t["calendar_export"].risk({}))
     assert t["calendar_add"].risk({}) is Risk.PERSONAL and t["calendar_list"].risk({}) is Risk.READ
+
+
+def test_late_evening_briefing_includes_tomorrow_morning(tmp_path):
+    cal = daily.Calendar(tmp_path / "c.json")
+    now = datetime(2026, 12, 5, 23, 50)
+    cal.add("Early meeting", datetime(2026, 12, 6, 8, 30), 30)
+    cal.add("Already over", datetime(2026, 12, 5, 9, 0), 30)
+    cal.add("Next week", datetime(2026, 12, 12, 9, 0), 30)
+    text = daily.today_text(cal, now)
+    assert "Early meeting" in text and "Already over" not in text and "Next week" not in text
