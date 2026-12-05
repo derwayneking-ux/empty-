@@ -28,7 +28,7 @@ from .extras import Guardian, build_extra_tools
 from .software import build_software_tools
 from .watch import Watches, build_watch_tools
 from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, knowledge_graph,
-                        vault_search)
+                        proposals, vault_search)
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
@@ -224,8 +224,11 @@ def create_app(port: int = 8765) -> FastAPI:
     workflows = Workflows(data_dir() / "workflows.json")
     bench = Benchmark(data_dir() / "benchmark.json")
     app.state.bench = bench
+    def improve() -> list[dict[str, str]]:
+        return proposals(record, bench.history(), missions().all(), diagnose(), workflows.all())
+
     tools.update(build_knowledge_tools(memory, decisions, contacts, workflows, record, lambda: assistant.transcript,
-                                       lambda objective: missions().start(objective), bench))
+                                       lambda objective: missions().start(objective), bench, improve))
     watches = Watches(data_dir() / "watches.json", alert)
     app.state.watches = watches
     tools.update(build_watch_tools(watches))
@@ -507,6 +510,10 @@ def create_app(port: int = 8765) -> FastAPI:
         if run["regressions"]:
             alert("Self-test regression: " + ", ".join(run["regressions"]))
         return run
+
+    @app.get("/api/proposals")
+    async def proposals_list() -> list[dict[str, str]]:
+        return await asyncio.to_thread(improve)
 
     @app.get("/api/selftest")
     async def selftest_history() -> list[dict[str, Any]]:

@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import json
 import re
 import time
@@ -342,12 +344,79 @@ class Benchmark:
         return run
 
 
+# --------------------------------------------------------------------------- improvement proposals
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(w for w in re.findall(r"[a-z]{4,}", text.lower()))
+
+
+def proposals(record: ToolRecord, bench_history: list[dict[str, Any]], missions: list[dict[str, Any]],
+              health: list[dict[str, str]], workflows: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Ways Atlas could work better, each backed by evidence from its own records. Atlas proposes; it never changes
+    its own code or settings on its own."""
+    out: list[dict[str, str]] = []
+    for row in record.table():
+        if row["calls"] >= 4 and row["rate"] is not None and row["rate"] < 50:
+            t = row["tool"]
+            if "__" in t:
+                action = f"Open MCP servers and run Doctor on '{t.split('__')[0]}', or turn that server off."
+            elif t.startswith("web_") or t == "watch_add":
+                action = "Check the internet connection (Home → Diagnose) or allow the requests when Atlas asks."
+            else:
+                action = "Atlas already steers missions away from it; check the Activity log for the errors."
+            out.append({"kind": "tool", "title": f"The {t} tool fails often",
+                        "evidence": f"{row['ok']} of {row['calls']} calls worked.", "action": action})
+    if bench_history:
+        last = bench_history[-1]
+        for name, r in last["results"].items():
+            if not r["ok"]:
+                out.append({"kind": "self-test", "title": f"Self-test check '{name}' fails",
+                            "evidence": r.get("error") or "The check returned false.",
+                            "action": "Run the self-test again; if it still fails, reinstall Atlas or report it."})
+    failed = [m for m in missions if m.get("status") == "failed"]
+    reasons: dict[str, int] = {}
+    for m in failed:
+        for st in m.get("steps", []):
+            if st.get("status") == "failed" and st.get("result"):
+                for tool in re.findall(r"not allowed: ([\w, ]+)\)", st["result"]):
+                    for t in tool.split(", "):
+                        reasons[t] = reasons.get(t, 0) + 1
+    for tool, n in sorted(reasons.items(), key=lambda x: -x[1]):
+        if n >= 2:
+            out.append({"kind": "mission", "title": f"Missions keep stopping at {tool}",
+                        "evidence": f"{n} failed mission steps needed {tool} and it failed or was not allowed.",
+                        "action": f"Allow {tool} when a mission asks, or plan missions that avoid it."})
+    if len(failed) >= 3 and len(failed) * 2 > len([m for m in missions if m.get("status") in ("done", "failed")]):
+        out.append({"kind": "mission", "title": "Most missions fail",
+                    "evidence": f"{len(failed)} failed missions recently.",
+                    "action": "Give smaller objectives, or add a stronger AI brain in Settings."})
+    saved = [_words(w["objective"]) for w in workflows]
+    done = [m for m in missions if m.get("status") == "done"]
+    seen: set[str] = set()
+    for i, m in enumerate(done):
+        w = _words(m["objective"])
+        if not w or m["id"] in seen or any(len(w & x) * 2 > len(w) for x in saved):
+            continue
+        alike = [o for o in done[i + 1:] if len(w & _words(o["objective"])) * 2 > len(w)]
+        if alike:
+            seen.update(o["id"] for o in alike)
+            out.append({"kind": "workflow", "title": "Save a repeated mission as a workflow",
+                        "evidence": f"Done {len(alike) + 1} times: \"{m['objective'][:100]}\"",
+                        "action": f"Open the mission and choose Save as workflow (mission {m['id']})."})
+    for f in health:
+        if f.get("level") in ("warning", "problem"):
+            out.append({"kind": "health", "title": f["check"], "evidence": f["found"], "action": f.get("fix") or ""})
+    return out
+
+
 # --------------------------------------------------------------------------- tools
 
 
 def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts, workflows: Workflows,
                           record: ToolRecord, transcript: Callable[[], list[dict[str, Any]]],
-                          start_mission: Callable[[str], dict[str, Any]], bench: Benchmark) -> dict[str, Tool]:
+                          start_mission: Callable[[str], dict[str, Any]], bench: Benchmark,
+                          improve: Callable[[], list[dict[str, str]]] = lambda: []) -> dict[str, Tool]:
     s = {"type": "string"}
 
     async def vault(a):
@@ -403,6 +472,11 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
                                                                            for w in l["because"]) for l in found)
         return ToolResult(True, wrap_untrusted("knowledge links", text or "No links found.").render())
 
+    async def improve_tool(a):
+        found = await asyncio.to_thread(improve)
+        return ToolResult(True, "\n".join(f"- {p['title']}: {p['evidence']} Suggested: {p['action']}" for p in found)
+                          or "No improvements to propose: tools, self-test, missions and health all look fine.")
+
     async def selftest(a):
         r = bench.run()
         lines = [f"{'✓' if v['ok'] else '✗'} {n} ({v['ms']} ms){' — ' + v['error'] if v['error'] else ''}"
@@ -434,6 +508,10 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
         "knowledge_links": Tool("knowledge_links", "Show what a person or project is connected to (other people and "
                                 "projects), and the notes, decisions and memories that link them.",
                                 _obj({"name": s}, ["name"]), lambda a: Risk.READ, links),
+        "improvement_proposals": Tool("improvement_proposals", "Ways Atlas could work better, from its own record of "
+                                      "failing tools, self-test results, missions and computer health. Proposals "
+                                      "only; Atlas never changes itself.", _obj({}, []), lambda a: Risk.READ,
+                                      improve_tool),
         "tools_record": Tool("tools_record", "How often each tool has worked, and which have been unreliable lately.",
                              _obj({}, []), lambda a: Risk.READ, tools_record),
         "self_test": Tool("self_test", "Run Atlas's self-benchmark and report regressions.", _obj({}, []),

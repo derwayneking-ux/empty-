@@ -522,6 +522,10 @@ async function loadSelftest(run) {
     $("tool-record").replaceChildren(...(rec.tools.length ? rec.tools.map((t) => el("tr", {},
       el("td", { text: t.tool }), el("td", { class: t.rate !== null && t.rate < 50 ? "fail" : "muted", text: `${t.ok} of ${t.calls} worked (${t.rate}%)` })))
       : [el("tr", {}, el("td", { class: "muted", text: "No tool has been used yet." }))]));
+    const props = await api("/api/proposals");
+    $("proposal-list").replaceChildren(...(props.length ? props.map((p) => el("li", {},
+      el("strong", { text: p.title }), ` — ${p.evidence} `, el("span", { class: "accent", text: p.action })))
+      : [el("li", { class: "muted", text: "Nothing to propose: everything looks fine." })]));
   } catch (e) { $("selftest-results").replaceChildren(el("li", { class: "fail", text: e.message })); }
 }
 $("selftest-run").addEventListener("click", () => loadSelftest(true));

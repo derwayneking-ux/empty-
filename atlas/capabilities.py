@@ -128,7 +128,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_knowledge.py::test_tool_record_learns_unreliable_tools"},
     {"group": "System", "name": "Self-benchmark with regression alerts", "status": "real", "note": "Capabilities page > Run self-test.",
      "test": "test_knowledge.py::test_real_self_benchmark_passes, e2e robot"},
-    {"group": "System", "name": "Self-improvement proposals (Atlas changing itself)", "status": "planned", "note": "", "test": ""},
+    {"group": "System", "name": "Self-improvement proposals", "status": "tested",
+     "note": "Proposes fixes from its own record (failing tools, self-test, missions, health), each with evidence. "
+             "Atlas never changes its own code or settings.",
+     "test": "test_improvement_proposals_come_with_evidence; robot: proposals"},
 ]
 
 

@@ -17,7 +17,7 @@ const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
-  "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -340,6 +340,13 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.click("#selftest-run");
       await page.locator("#selftest-results li.ok", { hasText: "8 of 8 checks passed" }).waitFor({ timeout: 30000 });
       await page.locator("#tool-record tr", { hasText: "memory_save" }).waitFor();
+    });
+    await step("proposals", async () => {
+      await page.locator("#proposal-list li").first().waitFor();
+      const props = await page.evaluate(async () => (await fetch("/api/proposals")).json());
+      const shown = await page.locator("#proposal-list li").count();
+      if (props.length ? shown !== props.length : shown !== 1) throw new Error(`proposals: ${props.length} from the API, ${shown} shown`);
+      if (props.some((p) => !p.title || !p.evidence)) throw new Error("a proposal without evidence");
     });
     await step("activity log", async () => {
       await tab("Activity");

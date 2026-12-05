@@ -182,3 +182,45 @@ def test_knowledge_graph_links_people_and_projects(tmp_path):
     # a name inside another word is not a mention
     mem.add("Samantha likes the Garden")
     assert len(knowledge_graph(mem, dec, con, wf)["links"]) == len(g["links"])
+
+
+def test_improvement_proposals_come_with_evidence(tmp_path):
+    from atlas.knowledge import ToolRecord, proposals
+
+    rec = ToolRecord(tmp_path / "r.json")
+    for ok in (False, False, False, True):
+        rec.note("docs__search", ok)
+        rec.note("web_read", ok)
+    rec.note("calculate", False)  # too few calls to judge
+    for _ in range(5):
+        rec.note("time_now", True)
+    bench = [{"results": {"files": {"ok": True, "error": ""}, "sheet": {"ok": False, "error": "PermissionError: x"}}}]
+
+    def mission(i, status, objective, failed_tool=None):
+        steps = [{"status": "failed", "result": f"Could not (tools that failed or were not allowed: {failed_tool})"}] \
+            if failed_tool else [{"status": "done", "result": "ok"}]
+        return {"id": f"m{i}", "status": status, "objective": objective, "steps": steps}
+
+    missions = [mission(1, "done", "Write the weekly sales report spreadsheet"),
+                mission(2, "done", "Write weekly sales report spreadsheet for March"),
+                mission(3, "failed", "Tidy downloads", "files_move"),
+                mission(4, "failed", "Tidy desktop", "files_move"),
+                mission(5, "done", "Plan a birthday party")]
+    health = [{"level": "ok", "check": "Disk", "found": "fine", "fix": ""},
+              {"level": "warning", "check": "Restart", "found": "Up 30 days", "fix": "Restart soon."}]
+    found = proposals(rec, bench, missions, health, [])
+    titles = [p["title"] for p in found]
+    assert "The docs__search tool fails often" in titles and "The web_read tool fails often" in titles
+    assert not any("calculate" in t or "time_now" in t for t in titles)
+    assert "Self-test check 'sheet' fails" in titles and "Self-test check 'files' fails" not in titles
+    assert "Missions keep stopping at files_move" in titles
+    assert sum(t == "Save a repeated mission as a workflow" for t in titles) == 1
+    assert "Restart" in titles and "Disk" not in titles
+    assert all(p["evidence"] and p["action"] for p in found)
+    mcp = next(p for p in found if "docs__search" in p["title"])
+    assert "Doctor on 'docs'" in mcp["action"]
+    # once that mission is saved as a workflow, it is no longer proposed
+    saved = [{"objective": "Write the weekly sales report spreadsheet"}]
+    assert "Save a repeated mission as a workflow" not in [p["title"] for p in proposals(rec, bench, missions, health, saved)]
+    # nothing to say when all is well
+    assert proposals(ToolRecord(tmp_path / "empty.json"), [], [], [], []) == []
