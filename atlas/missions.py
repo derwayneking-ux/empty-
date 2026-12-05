@@ -295,7 +295,26 @@ class Missions:
         except (ValueError, AttributeError):
             m["verdict"] = {"complete": False, "verdict": "The check could not be read, so completion is not confirmed.",
                             "missing": []}
+        facts = self._facts(m)
+        if facts and m["verdict"]["complete"]:  # Atlas's own check of the facts overrides what the AI concluded
+            m["verdict"] = {"complete": False, "missing": facts[:10],
+                            "verdict": "Atlas's own check found the work is not finished: " + "; ".join(facts[:3]) + "."}
         self._log(m, ("Verified complete: " if m["verdict"]["complete"] else "Not complete: ") + m["verdict"]["verdict"])
+
+    def _facts(self, m: dict[str, Any]) -> list[str]:
+        """What Atlas can check itself, without trusting any AI: files the objective names must exist in Atlas's
+        folder, and some tool must have done some of the work."""
+        problems = []
+        root = builtin.workspace()
+        for name in dict.fromkeys(re.findall(r"\b[\w-]+\.(?:txt|md|csv|json|docx|xlsx|pptx|pdf|ics|html)\b",
+                                             m["objective"], re.I)):
+            hits = [p for p in root.rglob(name) if p.is_file()] if root.is_dir() else []
+            if not hits:
+                problems.append(f"{name} does not exist in Atlas's folder")
+        final = [st for st in m["steps"] if st["status"] != "replaced"]
+        if final and not any(u.get("ok") for st in final for u in st["tools"]):
+            problems.append("no tool did any of the work; the steps only claimed it")
+        return problems
 
     def _file_evidence(self, m: dict[str, Any]) -> str:
         """The real contents of the files the mission's tools wrote, so the check rests on facts, not on claims."""

@@ -43,6 +43,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested",
      "note": "Two retries; a retry may use any tool.",
      "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},
+    {"group": "Missions", "name": "Completion is checked against facts, not just the AI's word", "status": "tested",
+     "note": "The check sees the real contents of the files the tools wrote; files the objective names must exist and "
+     "some tool must have done the work, or the mission is not complete whatever the AI concludes. Found by the "
+     "real-AI check, where a small model called a mission complete although the file was never made.",
+     "test": "test_missions.py::test_atlas_checks_the_facts_itself_whatever_the_ai_concludes, "
+     "test_the_check_sees_the_real_files_not_just_claims"},
     {"group": "Missions", "name": "Adaptive planning: a new plan for the rest when a step keeps failing", "status": "tested",
      "note": "Up to two new plans per mission; the failed step stays in the report, marked replaced.",
      "test": "test_missions.py::test_a_failed_step_leads_to_a_new_plan_that_avoids_it"},

@@ -107,7 +107,7 @@ def test_verification_can_say_not_complete(dirs):
 
 def test_unreadable_plan_runs_as_one_step(dirs):
     async def go():
-        d = director(dirs, [("RESULT: done", [])], plan="Sure! Here is my plan: do it.")
+        d = director(dirs, [("RESULT: done", [{"tool": "files_write", "ok": True}])], plan="Sure! Here is my plan: do it.")
         return await finish(d, d.start("Do the thing"))
 
     m = asyncio.run(go())
@@ -132,7 +132,7 @@ def test_interrupted_mission_resumes_from_its_next_step(dirs):
     mid = asyncio.run(first())
 
     async def second():
-        d = director(dirs, [("RESULT: b done", [])], prompts=prompts)  # a restart
+        d = director(dirs, [("RESULT: b done", [{"tool": "files_write", "ok": True}])], prompts=prompts)  # a restart
         assert d.get(mid)["status"] == "interrupted"
         d.resume(mid)
         return await finish(d, {"id": mid})
@@ -223,7 +223,11 @@ def test_a_retry_may_use_any_tool(dirs):
 
         async def work(prompt, role="generalist"):
             roles.append(role)
-            return answers.pop(0)
+            a = answers.pop(0)
+            if a[0].startswith("RESULT"):
+                builtin.workspace().mkdir(parents=True, exist_ok=True)
+                (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
+            return a
 
         d = Missions(dirs / "missions", ask_ai, work)
         return await finish(d, d.start("Make fruits.txt"))
@@ -278,7 +282,11 @@ def test_a_failed_step_leads_to_a_new_plan_that_avoids_it(dirs):
             return COMPLETE
 
         async def work(prompt, role="generalist"):
-            return answers.pop(0)
+            a = answers.pop(0)
+            if a[0].startswith("RESULT"):
+                builtin.workspace().mkdir(parents=True, exist_ok=True)
+                (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
+            return a
 
         d = Missions(dirs / "missions", ask_ai, work)
         return await finish(d, d.start("Create fruits.txt listing three fruits"))
@@ -364,3 +372,30 @@ def test_a_tool_call_written_as_text_is_not_a_result(dirs):
 
     m = asyncio.run(go())
     assert m["steps"][0]["status"] != "done"
+
+
+def test_atlas_checks_the_facts_itself_whatever_the_ai_concludes(dirs):
+    one = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"}]})
+
+    def run(answer, objective="Create fruits.txt with three fruits"):
+        async def go():
+            async def ask_ai(system, prompt):
+                return one if "plan missions" in system else COMPLETE  # the AI says: complete
+
+            async def work(prompt, role="generalist"):
+                return answer
+
+            d = Missions(dirs / "missions", ask_ai, work)
+            return await finish(d, d.start(objective))
+        return asyncio.run(go())
+
+    # the AI says complete, but the file the objective names was never made
+    m = run(("RESULT: fruits.txt saved", [{"tool": "web_search", "ok": True}]))
+    assert m["status"] == "failed" and "fruits.txt does not exist" in m["verdict"]["verdict"]
+    # now it exists (anywhere in Atlas's folder): complete
+    (builtin.workspace() / "Lists").mkdir(parents=True, exist_ok=True)
+    (builtin.workspace() / "Lists" / "fruits.txt").write_text("apple", encoding="utf-8")
+    assert run(("RESULT: fruits.txt saved", [{"tool": "files_write", "ok": True}]))["status"] == "done"
+    # no tool did anything: not complete, whatever the AI says
+    m = run(("RESULT: all done", [{"tool": "files_write", "ok": False}]), objective="Tidy my notes")
+    assert m["status"] == "failed"
