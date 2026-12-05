@@ -189,7 +189,10 @@ def test_empty_or_garbled_files_are_not_finished_work(dirs):
     assert m["status"] == "failed" and "fruits.txt is empty" in m["verdict"]["verdict"]
     m = run("เบส้หฬ ซรา, ซร่สหฬ สยหร, สาสหฬ")  # what a small model really wrote
     assert m["status"] == "failed" and "looks garbled" in m["verdict"]["verdict"]
+    for junk in ("¨ananas«strawberriesÇapricots", "¦ntara\nBanana\nGuava"):  # line breaks that came out as junk
+        assert "looks garbled" in run(junk)["verdict"]["verdict"], junk
     assert run("Äpfel\nBirnen\nPflaumen\n")["status"] == "done"  # accented Latin letters are fine
+    assert run("Mango – “sweet”\nKiwi (25°C)\n• Fig…\n")["status"] == "done"  # and so are common typographic marks
     assert run("แอปเปิ้ล\nกล้วย\nส้ม\n", objective="Write fruits.txt with three fruits in Thai")["status"] == "done"
     assert run("りんご\nバナナ\nみかん\n", objective="果物を三つ fruits.txt に書いて")["status"] == "done"
 

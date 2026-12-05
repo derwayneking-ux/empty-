@@ -69,6 +69,7 @@ OTHER_LANGUAGE = re.compile(
     r"translat|language|alphabet|unicode|emoji|\b(arabic|chinese|mandarin|cantonese|japanese|korean|thai|hindi|hebrew|"
     r"greek|russian|ukrainian|bulgarian|serbian|cyrillic|bengali|tamil|telugu|urdu|persian|farsi|amharic|georgian|"
     r"armenian|khmer|lao|burmese|sinhala|nepali|punjabi|gujarati|marathi|kannada|malayalam)\b", re.I)
+TYPOGRAPHY = set("–—‘’‚“”„•…°©®™€£¥¢×÷±·§¶†‡′″¿¡")  # marks English text uses; anything else stuck to letters is junk
 # The check's own words saying the objective was not reached, whatever its "complete" field says.
 SAYS_NOT_DONE = re.compile(r"\bnot\s+(?:been\s+)?(?:fully\s+|entirely\s+|completely\s+|yet\s+)?(?:achieved|complete|"
                            r"completed|met|done|fulfilled|accomplished|finished)\b|\bincomplete\b", re.I)
@@ -85,7 +86,16 @@ def _garbled(text: str, objective: str) -> bool:
     if len(letters) < 3:
         return False
     foreign = sum(1 for c in letters if not unicodedata.name(c, "").startswith("LATIN"))
-    return foreign / len(letters) > 0.3
+    if foreign / len(letters) > 0.3:
+        return True
+    # stray symbols stuck to letters, such as "¦ntara" or "¨ananas«strawberries", where a small model's line breaks
+    # came out as junk; common typographic marks are fine
+    for i, c in enumerate(text):
+        if ord(c) > 127 and not c.isalnum() and not c.isspace() and c not in TYPOGRAPHY:
+            near = text[max(i - 1, 0):i] + text[i + 1:i + 2]
+            if any(x.isalpha() for x in near):
+                return True
+    return False
 
 
 def _json(text: str) -> Any:
