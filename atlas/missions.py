@@ -39,7 +39,11 @@ PLAN_PROMPT = (
     "objective is about the app itself. Give each "
     "step the specialist best suited to it: researcher (web and reading), writer (documents and files), operator "
     "(apps, windows, keyboard, the computer) or analyst (files, numbers, comparisons). Reply with JSON only, no prose: "
-    "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}")
+    "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}. "
+    "Example: the objective 'Save a packing list for a beach day to packing.md' is one step: {\"steps\": [{\"title\": "
+    "\"Write packing.md with a short packing list for a beach day, one item per line, using the file tool\", "
+    "\"check\": \"packing.md exists and lists the items\", \"role\": \"writer\"}]}. Do not add steps that only open, "
+    "show or re-check what a step already did.")
 
 ROLES = {"researcher", "writer", "operator", "analyst"}
 

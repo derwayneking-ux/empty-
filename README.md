@@ -34,8 +34,12 @@ anything not built yet says so.
   Every build runs Atlas against a **real AI brain** (llama3.2 through Ollama): a real answer, real calculator use,
   memory, a write after permission, a refused write that leaves nothing, a mission, and two real-world requests.
 - **Missions.** Give Atlas one objective. It plans the steps, does the work with all its tools (asking before
-  anything sensitive), retries a failed step with a different approach, verifies the result and writes a report with
-  evidence (saved in `Documents\Atlas\Missions`). Missions survive restarts and can be resumed; several can run at once.
+  anything sensitive), retries a failed step with a different approach, makes a new plan when a step keeps failing,
+  verifies the result and writes a report with evidence (saved in `Documents\Atlas\Missions`). The verdict rests on
+  facts Atlas checks itself (the files the objective names exist, are not empty and are not garbled), not on the AI's
+  word; when the check finds something missing, Atlas plans that work and checks again. Missions survive restarts and
+  can be resumed; several can run at once. Small local models fail missions often: use Claude or OpenAI for missions
+  that matter.
 - **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
   keys and click; screenshots stay on your computer and can be compared to verify an action changed the screen, or
   shown to a vision-capable AI to read text and find buttons. **Buttons, menus, fields and checkboxes** are read and

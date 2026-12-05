@@ -309,6 +309,10 @@ def test_planner_is_asked_for_as_few_steps_as_needed():
     from atlas.missions import PLAN_PROMPT
 
     assert "a simple task is one step" in PLAN_PROMPT and "2 to 8" not in PLAN_PROMPT
+    # a worked example of a one-step plan, which is valid JSON in the reply format
+    example = PLAN_PROMPT.split("is one step: ")[1].split("}]}")[0] + "}]}"
+    assert len(json.loads(example)["steps"]) == 1
+    assert "Do not add steps that only open, show or re-check" in PLAN_PROMPT
 
 
 def test_a_retry_may_use_any_tool(dirs):
