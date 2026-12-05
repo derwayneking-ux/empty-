@@ -29,6 +29,13 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 try {
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  # Without the client-side providers, classic Windows controls (buttons, checkboxes, text fields in Win32 and
+  # WinForms apps) all look like plain panes. Apps with their own UI Automation support (Edge, Chrome) need nothing.
+  try {
+    Add-Type -AssemblyName UIAutomationClientsideProviders
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly(
+      [UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
+  } catch { }
   $A = [System.Windows.Automation.AutomationElement]
   $TS = [System.Windows.Automation.TreeScope]
   $ALL = [System.Windows.Automation.Condition]::TrueCondition
