@@ -47,6 +47,7 @@ def _blocks(text: str) -> list[tuple[str, str]]:
 def _target(path: str, ext: str) -> Path:
     p = builtin.inside(path if path.lower().endswith(ext) else path + ext)
     p.parent.mkdir(parents=True, exist_ok=True)
+    builtin.keep_version(p)  # replacing a document keeps the old one (files_restore)
     return p
 
 

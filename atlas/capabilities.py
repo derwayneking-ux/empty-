@@ -43,7 +43,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Computer control", "name": "List, focus and close windows", "status": "real", "note": "", "test": "windows_control_check.py"},
     {"group": "Computer control", "name": "Type, press key combinations, click", "status": "real", "note": "Clicking is unit-tested; typing and keys ran for real.",
      "test": "windows_control_check.py, test_computer.py"},
-    {"group": "Computer control", "name": "Change Windows settings, install software, manage browser tabs", "status": "planned", "note": "", "test": ""},
+    {"group": "Computer control", "name": "Open Windows Settings pages (display, sound, Wi-Fi, Bluetooth, update and more)",
+     "status": "partial", "note": "Opens the page; changing a setting is done with typing and clicking, which asks.",
+     "test": "test_extras.py::test_settings_pages"},
+    {"group": "Computer control", "name": "Install software; manage browser tabs", "status": "planned", "note": "", "test": ""},
     # 4. Vision
     {"group": "Vision", "name": "Screenshots (kept on this computer)", "status": "real", "note": "", "test": "windows_control_check.py"},
     {"group": "Vision", "name": "Compare screenshots to verify an action changed the screen", "status": "real", "note": "",
@@ -62,7 +65,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Memory", "name": "Remember facts you ask it to; see and delete them", "status": "tested", "note": "",
      "test": "test_builtin.py::test_memory*, e2e robot"},
     {"group": "Memory", "name": "Conversations kept across restarts", "status": "tested", "note": "", "test": "test_builtin.py"},
-    {"group": "Memory", "name": "Search previous conversations; knowledge graph", "status": "planned", "note": "", "test": ""},
+    {"group": "Memory", "name": "Search previous conversations", "status": "tested", "note": "New conversation archives the old one.",
+     "test": "test_extras.py::test_search_past_conversations"},
+    {"group": "Memory", "name": "Knowledge graph connecting documents, projects and decisions", "status": "planned", "note": "", "test": ""},
     # 7. Voice
     {"group": "Voice", "name": "Speak to Atlas (browser speech recognition)", "status": "needs",
      "note": "Needs a microphone; Edge sends audio to Microsoft's speech service, and Atlas asks first.", "test": "e2e robot (consent prompt)"},
@@ -83,7 +88,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_productivity.py::test_find_duplicates_and_move"},
     {"group": "Files", "name": "Read, list and save text files in Atlas's folder", "status": "real", "note": "",
      "test": "test_builtin.py, e2e robot"},
-    {"group": "Files", "name": "Compare document versions; restore old versions", "status": "planned", "note": "", "test": ""},
+    {"group": "Files", "name": "Undo: every file Atlas replaces keeps its old version, which can be restored", "status": "real",
+     "note": "The 20 newest versions of each file.", "test": "test_extras.py::test_every_overwrite_can_be_undone"},
+    {"group": "Files", "name": "Compare two documents and show what changed", "status": "real", "note": "",
+     "test": "test_extras.py::test_compare_documents"},
     # 10. System
     {"group": "System", "name": "System status and diagnosis with safe fixes", "status": "real", "note": "",
      "test": "windows_control_check.py, test_computer.py"},
@@ -93,7 +101,11 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_brains.py::test_local_ai_not_running_is_explained"},
     {"group": "System", "name": "Starts reliably; installs, upgrades, uninstalls cleanly", "status": "real", "note": "",
      "test": "build.yml installer job; Soak: 200 start/stop cycles"},
-    {"group": "System", "name": "Simulation mode, undo, workflow recording, self-improvement", "status": "planned", "note": "", "test": ""},
+    {"group": "System", "name": "Simulation mode: describe what would be done instead of doing it", "status": "tested",
+     "note": "Settings > Simulation mode.", "test": "test_extras.py::test_simulation_mode_does_nothing_that_needs_permission"},
+    {"group": "System", "name": "Guardian: background health watch with alerts", "status": "tested",
+     "note": "Every 5 minutes; each problem is raised once until it is fixed.", "test": "test_extras.py::test_guardian_alerts_once_per_problem"},
+    {"group": "System", "name": "Workflow recording and replay; self-improvement proposals", "status": "planned", "note": "", "test": ""},
 ]
 
 

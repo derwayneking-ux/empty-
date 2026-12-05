@@ -24,6 +24,7 @@ from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, when_text
 from .missions import Missions
+from .extras import Guardian, build_extra_tools
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
@@ -56,6 +57,7 @@ class SettingsBody(BaseModel):
     model: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
     voice_replies: bool | None = None
     verify_answers: bool | None = None
+    simulate: bool | None = None
 
 
 class KeyBody(BaseModel):
@@ -125,7 +127,16 @@ def quiet_disconnects(loop: asyncio.AbstractEventLoop, context: dict[str, Any]) 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     asyncio.get_running_loop().set_exception_handler(quiet_disconnects)
+    guardian = getattr(app.state, "guardian", None)
+    task = None
+    if guardian is not None:
+        async def later():
+            await asyncio.sleep(20)  # let Atlas start first
+            await guardian.loop()
+        task = asyncio.get_running_loop().create_task(later())
     yield
+    if task:
+        task.cancel()
 
 
 def create_app(port: int = 8765) -> FastAPI:
@@ -159,6 +170,14 @@ def create_app(port: int = 8765) -> FastAPI:
                           "sensitive), checks the result and writes a report. Follow it on the Missions page.", {"id": m["id"]})
 
     tools.update(build_productivity_tools(reminders, assistant.ask_ai, briefing_extra))
+    tools.update(build_extra_tools(lambda: assistant.transcript))
+    alerts: list[dict[str, Any]] = []
+
+    def alert(msg: str) -> None:
+        alerts.append({"at": time.time(), "text": msg})
+        audit("guardian.alert", {"text": msg})
+
+    app.state.guardian = Guardian(alert)
     tools["mission_start"] = Tool("mission_start", "Start a mission for a large, multi-step objective the user wants "
                                   "handled end to end (it runs in the background and reports back).",
                                   _obj({"objective": {"type": "string"}}, ["objective"]), lambda a: Risk.READ, start_mission)
@@ -335,6 +354,17 @@ def create_app(port: int = 8765) -> FastAPI:
         from .capabilities import CAPABILITIES, summary
 
         return {"items": CAPABILITIES, "summary": summary()}
+
+    @app.get("/api/alerts")
+    async def alerts_due() -> list[dict[str, Any]]:
+        out = list(alerts)
+        alerts.clear()
+        return out
+
+    @app.get("/api/guardian")
+    async def guardian_state() -> dict[str, Any]:
+        g = app.state.guardian
+        return {"last_at": g.last_at, "findings": g.last, "interval": g.interval}
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:

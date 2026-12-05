@@ -142,6 +142,43 @@ def inside(rel: str) -> Path:
 MAX_READ = 200_000
 
 
+# --------------------------------------------------------------------------- file versions (undo)
+# Before Atlas replaces a file in its folder, the old content is copied to <data dir>/versions, so any change Atlas made
+# can be undone. The 20 newest versions of each file are kept.
+
+def _versions_dir(p: Path) -> Path:
+    rel = p.relative_to(workspace()).as_posix().replace("/", "__")
+    return data_dir() / "versions" / rel
+
+
+def keep_version(p: Path) -> str | None:
+    if not p.is_file():
+        return None
+    d = _versions_dir(p)
+    d.mkdir(parents=True, exist_ok=True)
+    vid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
+    (d / vid).write_bytes(p.read_bytes())
+    for old in sorted(d.iterdir())[:-20]:
+        old.unlink(missing_ok=True)
+    return vid
+
+
+def versions(p: Path) -> list[dict[str, Any]]:
+    d = _versions_dir(p)
+    if not d.is_dir():
+        return []
+    return [{"id": v.name, "bytes": v.stat().st_size} for v in sorted(d.iterdir(), reverse=True)]
+
+
+def restore_version(p: Path, vid: str) -> str:
+    if not vid or any(c in vid for c in "/\\.") or not (_versions_dir(p) / vid).is_file():
+        raise ToolError("No such version of that file.")
+    keep_version(p)  # restoring is itself undoable
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes((_versions_dir(p) / vid).read_bytes())
+    return vid
+
+
 # --------------------------------------------------------------------------- web
 
 
@@ -357,8 +394,10 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         if len(content) > 2_000_000:
             raise ToolError("That is too much text for one file.")
         p.parent.mkdir(parents=True, exist_ok=True)
+        kept = keep_version(p)
         p.write_text(content, encoding="utf-8")
-        return ToolResult(True, f"Saved {p.relative_to(workspace())} ({len(content)} characters).")
+        return ToolResult(True, f"Saved {p.relative_to(workspace())} ({len(content)} characters)."
+                          + (f" The previous version was kept (id {kept}); files_restore can bring it back." if kept else ""))
 
     async def web(a):
         url, title, text = await read_page(str(a.get("url", "")))

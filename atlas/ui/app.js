@@ -309,6 +309,7 @@ async function pollReminders() {
       toast(`⏰ Reminder: ${r.text}`);
       if ($("speak").checked) speak(`Reminder: ${r.text}`);
     }
+    for (const a of await api("/api/alerts")) toast(`🛡 Guardian: ${a.text}`);
   } catch { /* offline */ }
 }
 
@@ -511,6 +512,7 @@ function loadSettings() {
   $("s-provider").value = settings.provider || "";
   $("s-model").value = settings.model || "";
   $("s-verify").checked = !!settings.verify_answers;
+  $("s-simulate").checked = !!settings.simulate;
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -522,6 +524,8 @@ $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name:
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
 $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-provider").value, model: $("s-model").value.trim() }));
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
+$("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
+  $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
 $("s-voice").addEventListener("change", () => store.set("atlas.voice", $("s-voice").value));
 $("s-rate").addEventListener("change", () => store.set("atlas.rate", $("s-rate").value));
 $("s-voice-test").addEventListener("click", () => speak(`Hello, I am ${settings ? settings.assistant_name : "Atlas"}.`));

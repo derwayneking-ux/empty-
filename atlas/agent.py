@@ -161,6 +161,10 @@ class Assistant:
             risk = tool.risk(args)
         except Exception as exc:  # noqa: BLE001 - a broken risk check must never let the call through
             return f"Could not check this tool call: {exc}", True
+        if needs_approval(risk) and self.settings().simulate:
+            self.audit("tool.simulated", {"tool": name, "arguments": args})
+            return (f"SIMULATION (nothing was done): this would {explain(name, args)[0].lower()}{explain(name, args)[1:]} "
+                    "Simulation mode is on in Settings."), False
         if needs_approval(risk):
             allowed = await self._ask(name, args, risk)
             if not allowed:
@@ -176,6 +180,9 @@ class Assistant:
 
     # ------------------------------------------------------------------ chat
     def reset(self) -> None:
+        from .extras import archive
+
+        archive(self.transcript)  # kept for conversations_search
         self.history, self.history_provider, self.transcript = [], None, []
         self._save()
 

@@ -17,7 +17,7 @@ const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
-  "reminder", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "reminder", "simulation mode", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -212,6 +212,19 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await row.waitFor();
       await row.getByRole("button", { name: "Done" }).click();
       await row.waitFor({ state: "detached" });
+      await tab("Chat");
+    });
+    await step("simulation mode", async () => {
+      await tab("Settings");
+      await page.check("#s-simulate");
+      await page.locator("#s-msg", { hasText: "Simulation mode on" }).waitFor();
+      await tab("Chat");
+      await say(`save file sim/round-${round}.txt should-not-exist`);
+      await lastAnswer().filter({ hasText: "SIMULATION (nothing was done)" }).waitFor();
+      if (await page.locator("#pending-inline .approval").count()) throw new Error("simulation asked for permission");
+      await tab("Settings");
+      await page.uncheck("#s-simulate");
+      await page.locator("#s-msg", { hasText: "Simulation mode off" }).waitFor();
       await tab("Chat");
     });
     await step("new conversation", async () => {

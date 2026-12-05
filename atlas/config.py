@@ -109,6 +109,7 @@ class Settings:
     keys: dict[str, str] = field(default_factory=dict)
     voice_replies: bool = False
     verify_answers: bool = False  # a second pass checks each answer for mistakes (costs one more AI call)
+    simulate: bool = False        # simulation mode: describe what would be done instead of doing anything that asks
 
     # ------------------------------------------------------------------ files
     @classmethod
@@ -159,7 +160,7 @@ class Settings:
         return {
             "assistant_name": self.assistant_name, "call_me": self.call_me, "talk_style": self.talk_style,
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
-            "verify_answers": self.verify_answers,
+            "verify_answers": self.verify_answers, "simulate": self.simulate,
             "active_provider": active, "active_model": self.active_model(),
             "providers": [{"id": k, "label": v["label"], "default_model": v["model"], "key_url": v["key_url"],
                            "has_key": bool(self.key_for(k))} for k, v in PROVIDERS.items()],
