@@ -1,8 +1,8 @@
 """Seeing and operating the parts of a window: buttons, menus, text fields, checkboxes, tabs, and browser tabs.
 
-This uses Windows UI Automation (the accessibility interface screen readers use) through PowerShell's built-in .NET
-support, so it needs nothing installed. What to look for is passed in environment variables, never pasted into the
-script, so a window title or a field value cannot change what runs.
+This uses Windows UI Automation, the accessibility interface that screen readers and Inspect.exe use, through
+comtypes. Classic Windows controls, WinForms, WPF, UWP and Chromium browsers (Edge, Chrome) all report their controls
+this way.
 
 - Listing what is in a window, and listing browser tabs: no prompt (like a screenshot, it only reads).
 - Pressing, filling in, switching or closing: Control, so Atlas asks first.
@@ -11,140 +11,272 @@ script, so a window title or a field value cannot change what runs.
 from __future__ import annotations
 
 import asyncio
-import base64
-import json
-import os
-import subprocess
 import sys
-from typing import Any
+import time
+from typing import Any, Protocol
 
 from .security import Risk
 from .tools import Tool, ToolError, ToolResult, _obj
 
 WINDOWS = sys.platform == "win32"
 
-SCRIPT = r"""
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-try {
-  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-  # Without the client-side providers, classic Windows controls (buttons, checkboxes, text fields in Win32 and
-  # WinForms apps) all look like plain panes. Apps with their own UI Automation support (Edge, Chrome) need nothing.
-  try {
-    Add-Type -AssemblyName UIAutomationClientsideProviders
-    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly(
-      [UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
-  } catch { }
-  $A = [System.Windows.Automation.AutomationElement]
-  $TS = [System.Windows.Automation.TreeScope]
-  $ALL = [System.Windows.Automation.Condition]::TrueCondition
-  $mode = $env:ATLAS_UIA_MODE; $win = $env:ATLAS_UIA_WINDOW; $target = $env:ATLAS_UIA_TARGET
-  $text = $env:ATLAS_UIA_TEXT; $kind = $env:ATLAS_UIA_KIND
-  function Has($s, $q) { return ($s -ne $null) -and ($q -ne $null) -and ($s.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0) }
-  function TypeOf($e) { return ($e.Current.ControlType.ProgrammaticName -replace '^ControlType\.', '') }
-  function Windows() { return @($A::RootElement.FindAll($TS::Children, $ALL) | Where-Object { Has $_.Current.Name $win }) }
-  function Items($ws, $want) {
-    $out = New-Object System.Collections.ArrayList
-    foreach ($w in $ws) {
-      foreach ($e in $w.FindAll($TS::Descendants, $ALL)) {
-        $c = $e.Current
-        if ($c.IsOffscreen -and (TypeOf $e) -ne 'TabItem') { continue }
-        if (-not $c.Name -and -not $c.AutomationId) { continue }
-        if ($want -and (TypeOf $e) -ne $want) { continue }
-        [void]$out.Add($e)
-        if ($out.Count -ge 400) { return $out }
-      }
-    }
-    return $out
-  }
-  function Describe($e) {
-    $c = $e.Current; $d = [ordered]@{ name = $c.Name; type = (TypeOf $e); id = $c.AutomationId; enabled = $c.IsEnabled }
-    $p = $null
-    if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { $d.value = $p.Current.Value }
-    if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $d.checked = ($p.Current.ToggleState.ToString() -eq 'On') }
-    if ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $d.selected = $p.Current.IsSelected }
-    return $d
-  }
-  function Find($ws, $q, $want) {
-    $els = Items $ws $want
-    foreach ($e in $els) { if ($e.Current.Name -eq $q) { return $e } }
-    foreach ($e in $els) { if ($e.Current.AutomationId -eq $q) { return $e } }
-    foreach ($e in $els) { if (Has $e.Current.Name $q) { return $e } }
-    throw "Nothing called '$q' in that window."
-  }
-  function TopOf($e) {
-    $tw = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $p = $e
-    while ($true) {
-      $q = $tw.GetParent($p)
-      if ($q -eq $null -or [System.Windows.Automation.Automation]::Compare($q, $A::RootElement)) { return $p }
-      $p = $q
-    }
-  }
-  $ws = Windows
-  if ($ws.Count -eq 0) { throw "No open window has '$win' in its title." }
-  $result = $null
-  switch ($mode) {
-    'list' { $result = @(Items $ws $kind | ForEach-Object { Describe $_ }) }
-    'press' {
-      $e = Find $ws $target $kind; $p = $null
-      if (-not $e.Current.IsEnabled) { throw "'$($e.Current.Name)' is greyed out." }
-      if ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); $did = 'pressed' }
-      elseif ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle(); $did = 'toggled' }
-      elseif ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select(); $did = 'selected' }
-      elseif ($e.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand(); $did = 'opened' }
-      else { throw "'$($e.Current.Name)' cannot be pressed." }
-      $result = [ordered]@{ did = $did; element = (Describe $e) }
-    }
-    'fill' {
-      $e = Find $ws $target $kind; $p = $null
-      if (-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { throw "'$($e.Current.Name)' is not a field that can be filled in." }
-      if ($p.Current.IsReadOnly) { throw "'$($e.Current.Name)' is read-only." }
-      $p.SetValue($text)
-      $result = [ordered]@{ did = 'filled'; element = (Describe $e) }
-    }
-    'closetab' {
-      $e = Find $ws $target 'TabItem'; $p = $null
-      if ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select() }
-      Start-Sleep -Milliseconds 300
-      Add-Type -AssemblyName System.Windows.Forms
-      try { (TopOf $e).SetFocus() } catch { }
-      Start-Sleep -Milliseconds 200
-      [System.Windows.Forms.SendKeys]::SendWait('^w')
-      $result = [ordered]@{ did = 'closed'; element = (Describe $e) }
-    }
-    default { throw "Unknown mode $mode" }
-  }
-  ConvertTo-Json -InputObject @{ ok = $true; result = $result } -Depth 4 -Compress
-} catch {
-  ConvertTo-Json -InputObject @{ ok = $false; error = $_.Exception.Message } -Compress
+CONTROL_TYPES = {
+    50000: "Button", 50001: "Calendar", 50002: "CheckBox", 50003: "ComboBox", 50004: "Edit", 50005: "Hyperlink",
+    50006: "Image", 50007: "ListItem", 50008: "List", 50009: "Menu", 50010: "MenuBar", 50011: "MenuItem",
+    50012: "ProgressBar", 50013: "RadioButton", 50014: "ScrollBar", 50015: "Slider", 50016: "Spinner",
+    50017: "StatusBar", 50018: "Tab", 50019: "TabItem", 50020: "Text", 50021: "ToolBar", 50022: "ToolTip",
+    50023: "Tree", 50024: "TreeItem", 50025: "Custom", 50026: "Group", 50027: "Thumb", 50028: "DataGrid",
+    50029: "DataItem", 50030: "Document", 50031: "SplitButton", 50032: "Window", 50033: "Pane", 50034: "Header",
+    50035: "HeaderItem", 50036: "Table", 50037: "TitleBar", 50038: "Separator",
 }
-"""
+TYPE_IDS = {v.lower(): k for k, v in CONTROL_TYPES.items()}
+MAX_ITEMS = 400
 
 
-def run(mode: str, window: str, target: str = "", text: str = "", kind: str = "") -> Any:
+class Element(Protocol):
+    name: str
+    type: str
+    id: str
+    enabled: bool
+    offscreen: bool
+
+    def value(self) -> str | None: ...
+    def read_only(self) -> bool: ...
+    def set_value(self, text: str) -> bool: ...
+    def checked(self) -> bool | None: ...
+    def selected(self) -> bool | None: ...
+    def invoke(self) -> bool: ...
+    def toggle(self) -> bool: ...
+    def select(self) -> bool: ...
+    def expand(self) -> bool: ...
+
+
+class Backend(Protocol):
+    def windows(self) -> list[Any]: ...
+    def window_name(self, w: Any) -> str: ...
+    def descendants(self, w: Any, kind: str) -> list[Element]: ...
+    def focus(self, w: Any) -> None: ...
+    def keys(self, combo: str) -> None: ...
+
+
+# --------------------------------------------------------------------------- the real thing (Windows)
+
+
+class _ComElement:
+    INVOKE, VALUE, EXPAND, SELECTION_ITEM, TOGGLE = 10000, 10002, 10005, 10010, 10015
+
+    def __init__(self, uia_mod: Any, e: Any):
+        self._m, self._e = uia_mod, e
+        self.name = e.CurrentName or ""
+        self.type = CONTROL_TYPES.get(e.CurrentControlType, "Custom")
+        self.id = e.CurrentAutomationId or ""
+        self.enabled = bool(e.CurrentIsEnabled)
+        self.offscreen = bool(e.CurrentIsOffscreen)
+
+    def _pattern(self, pid: int, iface: str) -> Any:
+        try:
+            p = self._e.GetCurrentPattern(pid)
+        except Exception:  # noqa: BLE001 - not supported
+            return None
+        return p.QueryInterface(getattr(self._m, iface)) if p else None
+
+    def value(self):
+        p = self._pattern(self.VALUE, "IUIAutomationValuePattern")
+        return p.CurrentValue if p else None
+
+    def read_only(self):
+        p = self._pattern(self.VALUE, "IUIAutomationValuePattern")
+        return bool(p.CurrentIsReadOnly) if p else True
+
+    def set_value(self, text):
+        p = self._pattern(self.VALUE, "IUIAutomationValuePattern")
+        if not p:
+            return False
+        p.SetValue(text)
+        return True
+
+    def checked(self):
+        p = self._pattern(self.TOGGLE, "IUIAutomationTogglePattern")
+        return (p.CurrentToggleState == 1) if p else None
+
+    def selected(self):
+        p = self._pattern(self.SELECTION_ITEM, "IUIAutomationSelectionItemPattern")
+        return bool(p.CurrentIsSelected) if p else None
+
+    def _do(self, pid, iface, method):
+        p = self._pattern(pid, iface)
+        if not p:
+            return False
+        getattr(p, method)()
+        return True
+
+    def invoke(self):
+        return self._do(self.INVOKE, "IUIAutomationInvokePattern", "Invoke")
+
+    def toggle(self):
+        return self._do(self.TOGGLE, "IUIAutomationTogglePattern", "Toggle")
+
+    def select(self):
+        return self._do(self.SELECTION_ITEM, "IUIAutomationSelectionItemPattern", "Select")
+
+    def expand(self):
+        return self._do(self.EXPAND, "IUIAutomationExpandCollapsePattern", "Expand")
+
+
+class _ComBackend:
+    CHILDREN, DESCENDANTS, CONTROL_TYPE_PROPERTY = 2, 4, 30003
+
+    def __init__(self):
+        import comtypes
+        import comtypes.client
+
+        comtypes.CoInitialize()
+        self._comtypes = comtypes
+        self.m = comtypes.client.GetModule("UIAutomationCore.dll")
+        self.uia = comtypes.client.CreateObject(self.m.CUIAutomation, interface=self.m.IUIAutomation)
+
+    def close(self) -> None:
+        self.uia = None
+        self._comtypes.CoUninitialize()
+
+    def _all(self, el: Any, scope: int, cond: Any) -> list[Any]:
+        arr = el.FindAll(scope, cond)
+        return [arr.GetElement(i) for i in range(arr.Length)]
+
+    def windows(self):
+        return self._all(self.uia.GetRootElement(), self.CHILDREN, self.uia.CreateTrueCondition())
+
+    def window_name(self, w):
+        return w.CurrentName or ""
+
+    def descendants(self, w, kind):
+        tid = TYPE_IDS.get(kind.lower()) if kind else None
+        cond = self.uia.CreatePropertyCondition(self.CONTROL_TYPE_PROPERTY, tid) if tid else self.uia.CreateTrueCondition()
+        out = []
+        for e in self._all(w, self.DESCENDANTS, cond):
+            out.append(_ComElement(self.m, e))
+            if len(out) >= MAX_ITEMS * 4:
+                break
+        return out
+
+    def focus(self, w):
+        try:
+            w.SetFocus()
+        except Exception:  # noqa: BLE001 - some windows refuse focus; the keys may still reach them
+            pass
+
+    def keys(self, combo):
+        from .computer import press_keys
+
+        press_keys(combo)
+
+
+def _backend() -> Backend:
     if not WINDOWS:
         raise ToolError("Operating the parts of a window works on Windows only.")
+    try:
+        return _ComBackend()
+    except Exception as exc:  # noqa: BLE001
+        raise ToolError(f"Windows UI Automation is not available here: {type(exc).__name__}: {exc}") from exc
+
+
+# --------------------------------------------------------------------------- finding and acting
+
+
+def _has(s: str | None, q: str) -> bool:
+    return bool(s) and q.casefold() in s.casefold()
+
+
+def describe(e: Element) -> dict[str, Any]:
+    d: dict[str, Any] = {"name": e.name, "type": e.type, "id": e.id, "enabled": e.enabled}
+    v = e.value()
+    if v is not None:
+        d["value"] = v
+    c = e.checked()
+    if c is not None:
+        d["checked"] = c
+    s = e.selected()
+    if s is not None:
+        d["selected"] = s
+    return d
+
+
+def _items(b: Backend, wins: list[Any], kind: str) -> list[Element]:
+    out: list[Element] = []
+    for w in wins:
+        for e in b.descendants(w, kind):
+            if e.offscreen and e.type != "TabItem":  # background browser tabs count as off screen but are real
+                continue
+            if not (e.name or e.id):
+                continue
+            if kind and e.type.lower() != kind.lower():
+                continue
+            out.append(e)
+            if len(out) >= MAX_ITEMS:
+                return out
+    return out
+
+
+def _find(items: list[Element], q: str) -> Element:
+    q = q.strip()
+    if not q:
+        raise ToolError("Which control? Give its name.")
+    for test in (lambda e: e.name == q, lambda e: e.id == q, lambda e: _has(e.name, q)):
+        hit = next((e for e in items if test(e)), None)
+        if hit is not None:
+            return hit
+    raise ToolError(f"Nothing called '{q}' in that window.")
+
+
+def run(mode: str, window: str, target: str = "", text: str = "", kind: str = "", backend: Backend | None = None) -> Any:
     window = window.strip()
     if not window:
         raise ToolError("Which window? Give a word from its title.")
-    env = {**os.environ, "ATLAS_UIA_MODE": mode, "ATLAS_UIA_WINDOW": window, "ATLAS_UIA_TARGET": target.strip(),
-           "ATLAS_UIA_TEXT": text, "ATLAS_UIA_KIND": kind.strip()}
-    encoded = base64.b64encode(SCRIPT.encode("utf-16-le")).decode()
+    b = backend or _backend()
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                            "-EncodedCommand", encoded], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", env=env, timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except subprocess.TimeoutExpired as exc:
-        raise ToolError("Reading that window took too long.") from exc
-    out = r.stdout.strip().splitlines()
-    try:
-        data = json.loads(out[-1]) if out else {}
-    except ValueError:
-        data = {}
-    if not data.get("ok"):
-        raise ToolError(data.get("error") or f"UI Automation failed: {(r.stderr or r.stdout).strip()[-300:]}")
-    return data["result"]
+        wins = [w for w in b.windows() if _has(b.window_name(w), window)]
+        if not wins:
+            raise ToolError(f"No open window has '{window}' in its title.")
+        if mode == "list":
+            return [describe(e) for e in _items(b, wins, kind)]
+        if mode == "closetab":
+            owner, e = None, None
+            for w in wins:  # the window that holds the tab gets the keystroke
+                try:
+                    e, owner = _find(_items(b, [w], "TabItem"), target), w
+                    break
+                except ToolError:
+                    continue
+            if e is None:
+                raise ToolError(f"No tab called '{target.strip()}' is open.")
+            e.select()
+            time.sleep(0.3)
+            b.focus(owner)
+            time.sleep(0.2)
+            b.keys("ctrl+w")
+            return {"did": "closed", "element": describe(e)}
+        e = _find(_items(b, wins, kind), target)
+        if mode == "press":
+            if not e.enabled:
+                raise ToolError(f"'{e.name}' is greyed out.")
+            for did, act in (("pressed", e.invoke), ("toggled", e.toggle), ("selected", e.select), ("opened", e.expand)):
+                if act():
+                    return {"did": did, "element": describe(e)}
+            raise ToolError(f"'{e.name}' cannot be pressed.")
+        if mode == "fill":
+            if e.value() is None:
+                raise ToolError(f"'{e.name or e.id}' is not a field that can be filled in.")
+            if e.read_only():
+                raise ToolError(f"'{e.name or e.id}' is read-only.")
+            if not e.enabled:
+                raise ToolError(f"'{e.name or e.id}' is greyed out.")
+            e.set_value(text)
+            return {"did": "filled", "element": describe(e)}
+        raise ToolError(f"Unknown mode {mode}.")
+    finally:
+        close = getattr(b, "close", None)
+        if backend is None and close:
+            close()
 
 
 BROWSERS = ("Edge", "Chrome", "Firefox", "Brave", "Opera")

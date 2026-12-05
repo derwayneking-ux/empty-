@@ -20,6 +20,7 @@ dependencies = [
   "python-pptx>=0.6",   # PowerPoint presentations
   "pypdf>=4",           # reading PDFs
   "fpdf2>=2.7",         # writing PDFs
+  "comtypes>=1.4; sys_platform == 'win32'",  # Windows UI Automation (buttons, fields, browser tabs)
 ]
 
 [project.optional-dependencies]
