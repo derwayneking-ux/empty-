@@ -30,6 +30,7 @@ from .extras import Guardian, build_extra_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
 from .software import build_software_tools
 from .uia import build_uia_tools
+from .local_models import build_local_model_tools, installed as local_installed
 from .watch import Watches, build_watch_tools
 from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, knowledge_graph,
                         proposals, vault_search)
@@ -276,6 +277,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_extra_tools(lambda: assistant.transcript))
     tools.update(build_software_tools())
     tools.update(build_uia_tools())
+    tools.update(build_local_model_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:
@@ -576,6 +578,13 @@ def create_app(port: int = 8765) -> FastAPI:
                                      "at": now})
         assistant._save()
         return {"answer": answer, "size": size}
+
+    @app.get("/api/local-models")
+    async def local_models() -> dict[str, Any]:
+        try:
+            return {"running": True, "models": await local_installed()}
+        except ToolError as exc:
+            return {"running": False, "models": [], "message": str(exc)}
 
     @app.get("/api/undo")
     async def undo_list() -> list[dict[str, Any]]:

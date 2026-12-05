@@ -125,6 +125,10 @@ try:
           f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
           f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")
 
+    lm = call("GET", "/api/local-models")
+    check("local model management sees the real model", lm["running"] and any(m["name"].startswith(MODEL)
+          for m in lm["models"]), f"{[(m['name'], m['size_gb']) for m in lm['models']]}")
+
     # Two of the real-world missions, through chat with the real model
     call("POST", "/api/chat/reset", {})
     r = call("POST", "/api/chat", {"text": "Find out what's wrong with my computer."})

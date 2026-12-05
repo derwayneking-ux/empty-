@@ -622,8 +622,19 @@ $("m-save").addEventListener("click", async () => {
   } catch (err) { $("m-msg").textContent = err.message; $("m-msg").className = "small fail"; }
 });
 
+async function loadLocalModels() {
+  try {
+    const r = await api("/api/local-models");
+    $("s-local").textContent = r.running
+      ? (r.models.length ? "Local AI models: " + r.models.map((m) => `${m.name} (${m.size_gb} GB)`).join(", ") +
+         ". Ask in chat to get or remove one." : "Ollama is running but has no models yet. Ask in chat: \"get the local model llama3.2\".")
+      : "Local AI (Ollama) is not running on this computer.";
+  } catch { /* offline */ }
+}
+
 function loadSettings() {
   if (!settings) return;
+  loadLocalModels();
   const m = settings.mail || {};
   $("m-host").value = m.host || ""; $("m-port").value = m.port || 587; $("m-security").value = m.security || "starttls";
   $("m-user").value = m.user || ""; $("m-from").value = m.from_addr || "";

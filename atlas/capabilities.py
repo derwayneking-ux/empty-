@@ -141,6 +141,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "Tested with stand-in servers; try yours with Probe.", "test": "test_mcp.py, test_mcp_modern.py, e2e robot"},
     {"group": "System", "name": "Offline AI (Ollama)", "status": "needs", "note": "Install Ollama and run 'ollama pull llama3.2'. "
      "Checked for real with llama3.2 on every build.", "test": "test_ollama.py; build.yml real-ai"},
+    {"group": "System", "name": "Local model management: list, download and remove Ollama models", "status": "tested",
+     "note": "Listing asks nothing; downloading and removing ask first. Settings shows the installed models.",
+     "test": "test_local_models.py; build.yml real-ai lists the real installed model"},
     {"group": "System", "name": "Starts reliably; installs, upgrades, uninstalls cleanly", "status": "real", "note": "",
      "test": "build.yml installer job; Soak: 200 start/stop cycles"},
     {"group": "System", "name": "Simulation mode: describe what would be done instead of doing it", "status": "tested",
