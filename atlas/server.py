@@ -32,6 +32,7 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 
 class ChatBody(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
+    council: bool = False
 
 
 class DecideBody(BaseModel):
@@ -45,6 +46,7 @@ class SettingsBody(BaseModel):
     provider: str | None = Field(default=None, max_length=20)
     model: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
     voice_replies: bool | None = None
+    verify_answers: bool | None = None
 
 
 class KeyBody(BaseModel):
@@ -210,7 +212,7 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.post("/api/chat")
     async def chat(body: ChatBody) -> dict[str, Any]:
         try:
-            return await assistant.chat(body.text)
+            return await assistant.chat(body.text, council=body.council)
         except LLMError as exc:
             raise HTTPException(502, assistant.redact(str(exc)))
         except Exception as exc:  # noqa: BLE001 - a bug must reach the user as words and the log as details

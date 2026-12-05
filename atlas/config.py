@@ -27,6 +27,9 @@ PROVIDERS: dict[str, dict[str, str]] = {
                "model": "gpt-4.1-mini", "env": "OPENAI_API_KEY", "key_url": "https://platform.openai.com/api-keys"},
     "openrouter": {"label": "OpenRouter (many models)", "kind": "openai", "base_url": "https://openrouter.ai/api/v1",
                    "model": "openrouter/auto", "env": "OPENROUTER_API_KEY", "key_url": "https://openrouter.ai/keys"},
+    # Offline: Ollama runs models on this computer. It needs no key; type "local" as the key to switch it on.
+    "ollama": {"label": "Local AI (Ollama, offline)", "kind": "openai", "base_url": "http://127.0.0.1:11434/v1",
+               "model": "llama3.2", "env": "OLLAMA_ENABLED", "key_url": "https://ollama.com/download"},
 }
 
 
@@ -105,6 +108,7 @@ class Settings:
     model: str = ""             # "" = the provider's default
     keys: dict[str, str] = field(default_factory=dict)
     voice_replies: bool = False
+    verify_answers: bool = False  # a second pass checks each answer for mistakes (costs one more AI call)
 
     # ------------------------------------------------------------------ files
     @classmethod
@@ -155,6 +159,7 @@ class Settings:
         return {
             "assistant_name": self.assistant_name, "call_me": self.call_me, "talk_style": self.talk_style,
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
+            "verify_answers": self.verify_answers,
             "active_provider": active, "active_model": self.active_model(),
             "providers": [{"id": k, "label": v["label"], "default_model": v["model"], "key_url": v["key_url"],
                            "has_key": bool(self.key_for(k))} for k, v in PROVIDERS.items()],

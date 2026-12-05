@@ -1,0 +1,116 @@
+"""Routing between brains, carrying context across brains, the Council and the self-check."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import brains, llm
+from atlas.config import Settings
+from atlas.server import create_app
+
+H = {"x-atlas-client": "1"}
+
+
+@pytest.fixture(autouse=True)
+def dirs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_ENABLED"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def settings(**keys):
+    return Settings(keys=keys)
+
+
+def test_routing_picks_fast_or_strong():
+    s = settings(groq="g", anthropic="a")
+    assert brains.route(s, "what time is it in Tokyo?") == "groq"
+    assert brains.route(s, "Analyze these two contracts and compare the risks") == "anthropic"
+    assert brains.route(s, "x" * 500) == "anthropic"
+    s.provider = "groq"
+    assert brains.route(s, "Analyze this") == "groq"  # a chosen brain is always used
+    assert brains.route(settings(), "hi") is None
+    assert brains.route(settings(ollama="local"), "hi") == "ollama"
+
+
+def answers(by_provider, seen=None):
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        if seen is not None:
+            seen.append((provider, system, [dict(m) for m in history]))
+        v = by_provider[provider]
+        if isinstance(v, Exception):
+            raise v
+        text = v(system, history) if callable(v) else v
+        return llm.Reply(text, [], {"role": "assistant", "content": text})
+    return complete
+
+
+def test_council_compares_members_and_judges(monkeypatch):
+    seen = []
+    monkeypatch.setattr(llm, "complete", answers({
+        "anthropic": lambda sys, h: ("Final: 42. Council: two agreed, one said 41 and was wrong."
+                                     if "lead a council" in sys else "42"),
+        "groq": "41", "openai": llm.LLMError("rate limited")}, seen))
+    r = asyncio.run(brains.council(settings(anthropic="a", groq="g", openai="o"), "sys", "6*7?"))
+    assert r["judge"] == "anthropic" and r["answer"].startswith("Final: 42")
+    assert {m["provider"]: m["ok"] for m in r["members"]} == {"anthropic": True, "openai": False, "groq": True}
+    judge_call = [h for p, sys, h in seen if "lead a council" in sys][0]
+    assert "Member 1" in judge_call[0]["content"] and "41" in judge_call[0]["content"]
+
+
+def test_council_needs_two_brains():
+    with pytest.raises(llm.LLMError, match="at least two"):
+        asyncio.run(brains.council(settings(groq="g"), "sys", "q"))
+
+
+def test_self_check(monkeypatch):
+    monkeypatch.setattr(llm, "complete", answers({"groq": "OK"}))
+    assert asyncio.run(brains.self_check(settings(groq="g"), "groq", "2+2?", "4")) == ("4", False)
+    monkeypatch.setattr(llm, "complete", answers({"groq": "2 + 2 = 4"}))
+    assert asyncio.run(brains.self_check(settings(groq="g"), "groq", "2+2?", "5")) == ("2 + 2 = 4", True)
+
+
+def test_context_follows_you_to_another_brain(monkeypatch):
+    seen = []
+    monkeypatch.setattr(llm, "complete", answers({"groq": "Hi Sam.", "anthropic": "Your name is Sam."}, seen))
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        c.post("/api/keys", headers=H, json={"provider": "anthropic", "key": "sk-ant-" + "a" * 20})
+        c.post("/api/settings", headers=H, json={"provider": ""})
+        r1 = c.post("/api/chat", headers=H, json={"text": "hi, I'm Sam"}).json()
+        r2 = c.post("/api/chat", headers=H, json={"text": "Analyze what my name is and explain why"}).json()
+    assert r1["brain"]["provider"] == "groq" and r2["brain"]["provider"] == "anthropic"
+    history = seen[-1][2]
+    assert [m["content"] for m in history] == ["hi, I'm Sam", "Hi Sam.", "Analyze what my name is and explain why"]
+
+
+def test_council_and_self_check_through_chat(monkeypatch):
+    monkeypatch.setattr(llm, "complete", answers({
+        "groq": lambda sys, h: "OK" if "careful reviewer" in sys else "Paris",
+        "anthropic": lambda sys, h: "Paris. Council: both agreed." if "lead a council" in sys else "Paris"}))
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        c.post("/api/keys", headers=H, json={"provider": "anthropic", "key": "sk-ant-" + "a" * 20})
+        c.post("/api/settings", headers=H, json={"provider": "groq", "verify_answers": True})
+        r = c.post("/api/chat", headers=H, json={"text": "capital of France?"}).json()
+        assert r["answer"] == "Paris" and r["brain"]["checked"] == "ok"
+        r = c.post("/api/chat", headers=H, json={"text": "capital of France?", "council": True}).json()
+        assert "Council: both agreed" in r["answer"] and len(r["brain"]["council"]) == 2
+        assert c.get("/api/chat").json()["messages"][-1]["brain"]["judge"] == "Claude (Anthropic)"
+
+
+def test_local_ai_not_running_is_explained(monkeypatch):
+    import httpx
+
+    real = httpx.AsyncClient
+
+    def refuse(request):
+        raise httpx.ConnectError("refused", request=request)
+
+    monkeypatch.setattr(llm.httpx, "AsyncClient", lambda *a, **kw: real(*a, **{**kw, "transport": httpx.MockTransport(refuse)}))
+    with pytest.raises(llm.LLMError, match="Ollama"):
+        asyncio.run(llm.complete("ollama", "local", "llama3.2", "s", [llm.user_message("hi")], []))

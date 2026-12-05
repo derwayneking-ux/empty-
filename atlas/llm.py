@@ -115,9 +115,15 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     if tools:
         body["tools"] = [{"type": "function", "function": t} for t in tools]
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        local = base_url.startswith(("http://127.0.0.1", "http://localhost"))
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=not local) as client:
             r = await client.post(f"{base_url}/chat/completions", json=body,
                                   headers={"Authorization": f"Bearer {key}"})
+    except httpx.ConnectError as exc:
+        if local:
+            raise LLMError("The local AI (Ollama) is not running. Install it from ollama.com, start it, and run "
+                           "'ollama pull llama3.2' once.") from exc
+        raise LLMError("Could not reach the AI service. Check the internet connection.") from exc
     except httpx.HTTPError as exc:
         raise LLMError(f"Could not reach the AI service ({type(exc).__name__}). Check the internet connection.") from exc
     if r.status_code in (401, 403):

@@ -1,0 +1,101 @@
+"""Choosing and combining AI brains: automatic routing, the Council, and the self-check pass.
+
+- Routing: with the provider set to Automatic, a quick question goes to the fastest brain you have a key for, and a
+  complex one (analysis, planning, code, research, long requests) to the strongest.
+- Council: up to three brains answer the same question independently; the strongest then compares the answers, names
+  disagreements, checks them and writes one reviewed answer.
+- Self-check: an optional second pass reads a draft answer for factual and arithmetic mistakes and corrects it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from typing import Any
+
+from . import llm
+from .config import PROVIDERS, Settings
+
+STRONGEST_FIRST = ["anthropic", "openai", "openrouter", "groq", "ollama"]
+FASTEST_FIRST = ["groq", "ollama", "openai", "openrouter", "anthropic"]
+_DEEP = re.compile(r"\b(analy[sz]|plan|research|compare|code|debug|program|essay|report|strategy|prove|derive|"
+                   r"explain why|step by step|review|design|architect|optimi[sz]|mission|evaluate)", re.I)
+
+
+def kind_of(text: str) -> str:
+    return "deep" if len(text) > 400 or _DEEP.search(text) else "fast"
+
+
+def available(s: Settings) -> list[str]:
+    return [p for p in PROVIDERS if s.key_for(p)]
+
+
+def model_for(s: Settings, provider: str) -> str:
+    return s.model if (s.model and provider == s.provider) else PROVIDERS[provider]["model"]
+
+
+def route(s: Settings, text: str) -> str | None:
+    """The brain for this message: the one you chose, or (Automatic) the best fit you have a key for."""
+    have = available(s)
+    if not have:
+        return None
+    if s.provider in have:
+        return s.provider
+    order = STRONGEST_FIRST if kind_of(text) == "deep" else FASTEST_FIRST
+    return next(p for p in order if p in have)
+
+
+def label(provider: str) -> str:
+    return PROVIDERS[provider]["label"]
+
+
+async def ask(s: Settings, provider: str, system: str, question: str) -> str:
+    r = await llm.complete(provider, s.key_for(provider), model_for(s, provider), system,
+                           [llm.user_message(question)], [])
+    return r.text.strip()
+
+
+CHECK_PROMPT = ("You are a careful reviewer. Read the question and the draft answer. Look for factual mistakes, wrong "
+                "arithmetic, contradictions and missing parts that matter. If the draft is correct and complete, reply "
+                "with exactly: OK\nOtherwise reply with the corrected full answer only, written for the user, with no "
+                "commentary about the review.")
+
+
+async def self_check(s: Settings, provider: str, question: str, draft: str) -> tuple[str, bool]:
+    """(answer, corrected?)"""
+    verdict = await ask(s, provider, CHECK_PROMPT, f"Question:\n{question}\n\nDraft answer:\n{draft}")
+    if not verdict or verdict.strip().upper().rstrip(".") == "OK":
+        return draft, False
+    return verdict, True
+
+
+JUDGE_PROMPT = ("You lead a council of AI assistants. Several members answered the same question independently. "
+                "Compare their answers: where they agree, where they disagree, and which claims are wrong or "
+                "unsupported (check arithmetic yourself). Then write the single best answer for the user. End with "
+                "one short line starting 'Council:' saying whether the members agreed and what you corrected.")
+
+
+async def council(s: Settings, system: str, question: str) -> dict[str, Any]:
+    have = available(s)
+    if len(have) < 2:
+        raise llm.LLMError("The Council needs keys for at least two AI brains (add another in Settings).")
+    members = [p for p in STRONGEST_FIRST if p in have][:3]
+
+    async def one(p: str) -> tuple[str, str | None, str | None]:
+        try:
+            return p, await ask(s, p, system, question), None
+        except llm.LLMError as exc:
+            return p, None, str(exc)
+
+    results = await asyncio.gather(*(one(p) for p in members))
+    answers = [(p, a) for p, a, _ in results if a]
+    if not answers:
+        raise llm.LLMError("No council member could answer: " + "; ".join(f"{label(p)}: {e}" for p, _, e in results))
+    judge = members[0] if any(p == members[0] for p, _ in answers) else answers[0][0]
+    if len(answers) == 1:
+        final = answers[0][1] + f"\n\nCouncil: only {label(answers[0][0])} answered, so nothing could be compared."
+    else:
+        listing = "\n\n".join(f"Member {i} ({label(p)}):\n{a}" for i, (p, a) in enumerate(answers, 1))
+        final = await ask(s, judge, JUDGE_PROMPT, f"Question:\n{question}\n\n{listing}")
+    return {"answer": final, "judge": judge, "members": [
+        {"provider": p, "label": label(p), "ok": a is not None, "error": e} for p, a, e in results]}

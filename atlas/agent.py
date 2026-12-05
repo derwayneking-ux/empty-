@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import llm, talkstyle
+from . import brains, llm, talkstyle
 from .config import PROVIDERS, Settings
 from .security import Risk, needs_approval, redact
 from .tools import Tool, ToolError
@@ -161,21 +161,32 @@ class Assistant:
         self.history, self.history_provider, self.transcript = [], None, []
         self._save()
 
-    async def chat(self, text: str) -> dict[str, Any]:
+    def _rebuild(self, provider: str) -> None:
+        """Switching brains: carry the conversation over as plain text (tool details stay with the old brain)."""
+        turns = [m for m in self.transcript if m.get("role") in ("user", "assistant")][-20:]
+        while turns and turns[0]["role"] != "user":
+            turns.pop(0)
+        self.history = [{"role": m["role"], "content": m["text"]} for m in turns]
+        self.history_provider = provider
+
+    async def chat(self, text: str, council: bool = False) -> dict[str, Any]:
         async with self.lock:
             s = self.settings()
-            provider = s.active_provider()
+            provider = brains.route(s, text)
             if not provider:
-                raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier).")
+                raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier; Local AI needs no key).")
+            if council:
+                return await self._council(s, text)
             if provider != self.history_provider:
-                self.history, self.history_provider = [], provider
+                self._rebuild(provider)
             kind = PROVIDERS[provider]["kind"]
-            key, model = s.key_for(provider), s.active_model()
+            key, model = s.key_for(provider), brains.model_for(s, provider)
             specs = [t.spec() for t in self.tools.values()]
             start = len(self.history)
             self.history.append(llm.user_message(text))
             self.transcript.append({"role": "user", "text": text, "at": time.time()})
             used: list[dict[str, Any]] = []
+            checked = None
             try:
                 for _ in range(MAX_STEPS):
                     reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), self.history, specs)
@@ -190,21 +201,42 @@ class Assistant:
                     self.history.extend(llm.tool_results_messages(kind, results))
                 else:
                     reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
+                answer = reply.text or "(no answer)"
+                if s.verify_answers and reply.text and not reply.stopped:
+                    answer, corrected = await brains.self_check(s, provider, text, answer)
+                    checked = "corrected" if corrected else "ok"
+                    if corrected:
+                        self.history.append({"role": "user", "content": "(Atlas self-check corrected your answer to:)"})
+                        self.history.append({"role": "assistant", "content": answer})
             except Exception:
                 del self.history[start:]  # leave the conversation as it was, so the next message works
                 self.transcript.pop()
                 raise
-            answer = reply.text or "(no answer)"
             if reply.stopped == "max_tokens":
                 answer += "\n\n(The answer was cut off at the length limit.)"
-            self.transcript.append({"role": "assistant", "text": answer, "tools": used, "at": time.time()})
+            brain = {"provider": provider, "label": brains.label(provider), "model": model, "checked": checked}
+            self.transcript.append({"role": "assistant", "text": answer, "tools": used, "brain": brain, "at": time.time()})
             self.history = self.history[-60:] if len(self.history) > 80 else self.history
             while self.history and self.history[0].get("role") != "user" or (
                     self.history and isinstance(self.history[0].get("content"), list)
                     and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
                 self.history.pop(0)  # history must start with a plain user message
             self._save()
-            return {"answer": answer, "tools": used, "provider": provider, "model": model}
+            return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
+
+    async def _council(self, s: Settings, text: str) -> dict[str, Any]:
+        self.transcript.append({"role": "user", "text": text, "at": time.time()})
+        try:
+            r = await brains.council(s, system_prompt(s, self.memory_note()), text)
+        except Exception:
+            self.transcript.pop()
+            raise
+        brain = {"council": r["members"], "judge": brains.label(r["judge"])}
+        self.transcript.append({"role": "assistant", "text": r["answer"], "tools": [], "brain": brain, "at": time.time()})
+        self.history_provider = None  # the next normal message rebuilds the context, council included
+        self._save()
+        self.audit("council", {"members": [m["provider"] for m in r["members"]], "judge": r["judge"]})
+        return {"answer": r["answer"], "tools": [], "brain": brain}
 
     def redact(self, text: str) -> str:
         return redact(text, self.settings().secrets())
