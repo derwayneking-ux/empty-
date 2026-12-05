@@ -15,6 +15,13 @@ CAPABILITIES: list[dict[str, str]] = [
     # 1. Intelligence
     {"group": "Intelligence", "name": "Several AI brains: Claude, OpenAI, Groq, OpenRouter, local (Ollama)", "status": "needs",
      "note": "Needs a key for each cloud brain; Ollama needs no key.", "test": "test_app.py, test_brains.py"},
+    {"group": "Intelligence", "name": "Works with a real AI brain end to end: answers, tool use, memory, permissions",
+     "status": "real", "note": "Checked with the local model llama3.2 (Ollama) on every build: it answered, used the "
+     "calculator for real, saved a memory, wrote a file only after permission and wrote nothing when refused. Cloud "
+     "brains were not checked from the build machine (no keys there).", "test": "build.yml real-ai: real_ai_check.py"},
+    {"group": "Intelligence", "name": "Small local brains get the tools that fit the request (and a big enough window)",
+     "status": "tested", "note": "Found by the real-AI check: all 60+ tools did not fit a local model's window.",
+     "test": "test_ollama.py"},
     {"group": "Intelligence", "name": "Automatic brain choice: fast for quick questions, strongest for complex ones", "status": "tested",
      "note": "", "test": "test_brains.py::test_routing_picks_fast_or_strong"},
     {"group": "Intelligence", "name": "Council: several brains answer independently, the strongest compares and merges", "status": "tested",
@@ -51,14 +58,23 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Computer control", "name": "Install software (winget)", "status": "real",
      "note": "Searches freely; every install asks first and takes only an exact package id.",
      "test": "test_software.py; Windows CI: windows_software_check.py searched, installed and ran jq for real"},
-    {"group": "Computer control", "name": "Manage browser tabs", "status": "planned", "note": "", "test": ""},
+    {"group": "Computer control", "name": "See and operate buttons, menus, fields and checkboxes; fill in forms",
+     "status": "real", "note": "Windows UI Automation. Reading never asks; pressing and filling in ask first. Greyed-out "
+     "and missing controls are reported, never guessed.", "test": "test_uia.py; Windows CI: windows_uia_check.py filled, "
+     "ticked and submitted a real form"},
+    {"group": "Computer control", "name": "Manage browser tabs (list, switch, close)", "status": "real",
+     "note": "Edge, Chrome and other browsers that support UI Automation.",
+     "test": "test_uia.py; Windows CI: windows_uia_check.py listed, switched and closed real Edge tabs"},
     # 4. Vision
     {"group": "Vision", "name": "Screenshots (kept on this computer)", "status": "real", "note": "", "test": "windows_control_check.py"},
     {"group": "Vision", "name": "Compare screenshots to verify an action changed the screen", "status": "real", "note": "",
      "test": "windows_control_check.py, test_computer.py"},
     {"group": "Vision", "name": "Understand the screen: read text, find buttons, spot errors", "status": "needs",
      "note": "Needs a vision-capable brain (Claude, OpenAI, Groq Llama 4 or Ollama llava).", "test": "test_computer.py::test_looking_*"},
-    {"group": "Vision", "name": "Camera input", "status": "planned", "note": "", "test": ""},
+    {"group": "Vision", "name": "Camera input, only when you press the camera button", "status": "tested",
+     "note": "Asks every time, takes one picture, turns the camera off at once; metadata such as location is removed; "
+     "pictures can be erased. Needs a camera and a vision-capable brain.",
+     "test": "test_camera.py; robot: camera (fake camera device)"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. Live search could not be run from the build machine.",
@@ -96,8 +112,15 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_productivity.py::test_briefing_and_risks"},
     {"group": "Daily", "name": "Contacts (private contact book) and message or email drafts", "status": "tested",
      "note": "Drafts are files for you to send; Atlas never sends.", "test": "test_knowledge.py"},
-    {"group": "Daily", "name": "Phone calls, calendar sync, sending email", "status": "planned",
-     "note": "Needs a phone or mail service account; not built in this version.", "test": ""},
+    {"group": "Daily", "name": "Calendar, with .ics import and export (Outlook, Google, Apple)", "status": "tested",
+     "note": "Atlas's own calendar; it does not sync live with an online calendar.",
+     "test": "test_daily.py (a Google Calendar export imported); robot: calendar"},
+    {"group": "Daily", "name": "Send email through your own account", "status": "needs",
+     "note": "Needs your provider's SMTP server and an app password (Settings → Email). Every message asks first.",
+     "test": "test_daily.py sends real mail to a real SMTP server and refuses an unverified certificate; robot: email settings"},
+    {"group": "Daily", "name": "Start phone calls to a number or a contact", "status": "needs",
+     "note": "Needs Phone Link with your phone (or Teams or Skype). Every call asks first; Atlas cannot speak on the call.",
+     "test": "test_daily.py"},
     # 9. Files and productivity
     {"group": "Files", "name": "Create Word, Excel, PowerPoint and PDF files, and read them back", "status": "real",
      "note": "Real files are created and re-opened in the tests.", "test": "test_productivity.py::test_word_pdf_sheet_slides_*"},
@@ -107,6 +130,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_builtin.py, e2e robot"},
     {"group": "Files", "name": "Undo: every file Atlas replaces keeps its old version, which can be restored", "status": "real",
      "note": "The 20 newest versions of each file.", "test": "test_extras.py::test_every_overwrite_can_be_undone"},
+    {"group": "Files", "name": "Undo the newest change: put back, remove a created file, or move back", "status": "tested",
+     "note": "Activity page. Never overwrites; what it replaces is kept.", "test": "test_undo.py; robot: undo (checks the disk)"},
     {"group": "Files", "name": "Compare two documents and show what changed", "status": "real", "note": "",
      "test": "test_extras.py::test_compare_documents"},
     # 10. System
@@ -114,8 +139,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "windows_control_check.py, test_computer.py"},
     {"group": "System", "name": "Tools from other apps through MCP servers (OpenClaw-style settings)", "status": "tested",
      "note": "Tested with stand-in servers; try yours with Probe.", "test": "test_mcp.py, test_mcp_modern.py, e2e robot"},
-    {"group": "System", "name": "Offline AI (Ollama)", "status": "needs", "note": "Install Ollama and run 'ollama pull llama3.2'.",
-     "test": "test_brains.py::test_local_ai_not_running_is_explained"},
+    {"group": "System", "name": "Offline AI (Ollama)", "status": "needs", "note": "Install Ollama and run 'ollama pull llama3.2'. "
+     "Checked for real with llama3.2 on every build.", "test": "test_ollama.py; build.yml real-ai"},
     {"group": "System", "name": "Starts reliably; installs, upgrades, uninstalls cleanly", "status": "real", "note": "",
      "test": "build.yml installer job; Soak: 200 start/stop cycles"},
     {"group": "System", "name": "Simulation mode: describe what would be done instead of doing it", "status": "tested",
