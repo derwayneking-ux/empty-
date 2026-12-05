@@ -103,3 +103,33 @@ def test_vision_sends_the_image_the_way_ollama_expects(fake):
     msg = fake.requests[0][1]["messages"][1]
     assert answer == "A red square." and fake.requests[0][1]["model"] == "llava"
     assert msg["content"] == "What is this?" and msg["images"] == [__import__("base64").b64encode(b"\x89PNG fake").decode()]
+
+
+def test_a_tool_call_written_as_text_is_still_run(fake):
+    tools = [{"name": "system_diagnose", "description": "Check this computer.", "parameters": {"type": "object"}}]
+    for content in ['{"name": "system_diagnose", "parameters": {}}',
+                    '```json\n{"name":"system_diagnose","arguments":{"deep":true}}\n```']:
+        fake.replies.append((200, {"message": {"role": "assistant", "content": content}, "done_reason": "stop"}))
+        r = asyncio.run(llm.complete("ollama", "", "llama3.2", "s", [llm.user_message("what is wrong?")], tools))
+        assert [c.name for c in r.tool_calls] == ["system_diagnose"] and r.text == ""
+    # a tool that was not offered, or JSON inside prose, is just text
+    for content in ['{"name": "files_delete", "parameters": {"path": "x"}}', 'Here: {"name": "system_diagnose"}']:
+        fake.replies.append((200, {"message": {"role": "assistant", "content": content}, "done_reason": "stop"}))
+        r = asyncio.run(llm.complete("ollama", "", "llama3.2", "s", [llm.user_message("hi")], tools))
+        assert not r.tool_calls and r.text == content
+
+
+def test_requests_bring_in_the_tools_for_the_job():
+    import atlas.brains as b
+    from atlas.server import create_app
+
+    specs = [t.spec() for t in create_app().state.assistant.tools.values()]
+
+    def names(text):
+        return [t["name"] for t in b.pick_tools(specs, text)]
+
+    assert {"system_diagnose", "system_status"} <= set(names("Find out what's wrong with my computer."))
+    assert {"daily_briefing", "calendar_list"} <= set(names("Prepare my day: what's on today?"))
+    assert {"browser_tabs", "browser_tab_close"} <= set(names("close the YouTube tab in Edge"))
+    assert "email_send" in names("email Sam the report")
+    assert len(names("Find out what's wrong with my computer.")) <= 20

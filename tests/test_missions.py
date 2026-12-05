@@ -232,3 +232,26 @@ def test_planner_prefers_direct_tools():
     from atlas.missions import PLAN_PROMPT
 
     assert "not an app with typing" in PLAN_PROMPT
+
+
+def test_a_brain_that_does_not_answer_is_one_failed_attempt(dirs):
+    one = json.dumps({"steps": [{"title": "Save it", "check": "saved"}]})
+    answers = [llm.LLMError("The local AI did not answer (ReadTimeout)."),
+               ("RESULT: saved", [{"tool": "files_write", "ok": True}])]
+
+    async def go():
+        async def ask_ai(system, prompt):
+            return one if "plan missions" in system else COMPLETE
+
+        async def work(prompt, role="generalist"):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Save it"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["steps"][0]["attempts"] == 2
+    assert any("did not answer" in x["text"] for x in m["log"])

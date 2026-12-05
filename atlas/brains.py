@@ -28,16 +28,41 @@ CORE_TOOLS = ["time_now", "calculate", "memory_save", "memory_list", "files_list
               "web_search", "web_read", "reminder_add"]
 
 
+_STOP = {"the", "and", "for", "with", "what", "whats", "that", "this", "from", "about", "into", "find", "out", "make",
+         "can", "you", "your", "please", "tell", "give", "get", "use", "how", "why", "are", "was", "has", "have", "need",
+         "want", "all", "any", "some", "its", "one", "now", "know", "should", "would", "could", "there", "them", "they",
+         "then", "than", "also", "just", "like", "let", "show", "see", "look", "list", "new", "atlas"}
+# Words that point at a kind of job, and the tools for it (so a small brain is offered the right ones)
+INTENTS = [
+    ({"wrong", "slow", "broke", "probl", "error", "crash", "fix", "diagn", "healt", "freez", "lag", "disk", "memor",
+      "cpu", "batte", "inter", "wifi", "netwo"}, ["system_diagnose", "system_status"]),
+    ({"today", "day", "calen", "sched", "agend", "meeti", "appoi", "event", "brief", "morni", "tomor"},
+     ["daily_briefing", "calendar_list", "calendar_add", "reminder_list"]),
+    ({"windo", "app", "click", "press", "butto", "type", "keybo", "menu", "field", "form", "check"},
+     ["windows_list", "app_open", "ui_elements", "ui_press", "ui_fill", "keyboard_type"]),
+    ({"tab", "tabs", "brows", "edge", "chrom"}, ["browser_tabs", "browser_tab_switch", "browser_tab_close"]),
+    ({"email", "mail", "send"}, ["email_send", "contact_find", "message_draft"]),
+    ({"call", "phone", "ring", "dial"}, ["call_start", "contact_find"]),
+    ({"word", "docum", "pdf", "sheet", "excel", "sprea", "slide", "power", "prese"},
+     ["doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read"]),
+    ({"insta", "progr", "softw", "downl"}, ["software_search", "software_install"]),
+    ({"undo", "rever", "resto", "back"}, ["undo_list", "undo_last", "files_restore"]),
+    ({"resea", "sourc", "cite", "repor"}, ["research_report", "web_search"]),
+    ({"missi", "proje", "objec", "plan"}, ["mission_start"]),
+]
+
+
 def _stems(text: str) -> set[str]:
-    return {w[:5] for w in re.findall(r"[a-z]{3,}", text.lower())}
+    return {w[:5] for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in _STOP}
 
 
 def pick_tools(specs: list[dict[str, Any]], text: str, limit: int = 16, keep: list[str] = ()) -> list[dict[str, Any]]:
     """The tools to offer a small brain for this request: the core ones, the ones used just before (so "yes, go on"
     works), then the best keyword matches."""
     by_name = {t["name"]: t for t in specs}
-    chosen = [by_name[n] for n in dict.fromkeys([*CORE_TOOLS, *keep]) if n in by_name]
     want = _stems(text)
+    intended = [n for words, names in INTENTS if want & words for n in names]
+    chosen = [by_name[n] for n in dict.fromkeys([*CORE_TOOLS, *keep, *intended]) if n in by_name][:limit + 4]
     scored = []
     for t in specs:
         if any(t is c for c in chosen):

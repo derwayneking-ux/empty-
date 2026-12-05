@@ -207,7 +207,10 @@ class Missions:
                 prompt += f"\n\nThe last attempt failed: {problem}\nTry a different approach."
             # The specialist tries first; a retry may use any tool, since a different approach often needs one.
             role = st.get("role", "generalist") if st["attempts"] == 1 else "generalist"
-            answer, used = await self.work(prompt, role)
+            try:
+                answer, used = await self.work(prompt, role)
+            except Exception as exc:  # noqa: BLE001 - a brain that did not answer is one failed attempt, not the end
+                answer, used = f"FAILED: the AI did not answer ({str(exc)[:200]})", []
             st["tools"] += used
             failed_tools = [u["tool"] for u in used if not u.get("ok")]
             res = re.search(r"RESULT:\s*(.+)", answer, re.S)

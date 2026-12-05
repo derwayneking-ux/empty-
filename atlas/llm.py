@@ -10,6 +10,7 @@ thinking blocks, for example, must be sent back unchanged). Switching provider s
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,8 +57,9 @@ async def complete(provider: str, key: str, model: str, system: str, history: li
     kind = PROVIDERS[provider]["kind"]
     if kind == "anthropic":
         return await _anthropic(key, model, system, history, tools, timeout)
-    if provider == "ollama":
-        return await _ollama(PROVIDERS[provider]["base_url"].removesuffix("/v1"), model, system, history, tools, timeout)
+    if provider == "ollama":  # a computer without a graphics card can take minutes per answer
+        return await _ollama(PROVIDERS[provider]["base_url"].removesuffix("/v1"), model, system, history, tools,
+                             max(timeout, 900.0))
     return await _openai(PROVIDERS[provider]["base_url"], key, model, system, history, tools, timeout)
 
 
@@ -193,6 +195,24 @@ def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
     return m
 
 
+def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None:
+    """{"name": "system_diagnose", "parameters": {...}} written as the whole answer (optionally in a code fence),
+    naming a tool that was offered: that is a tool call. Anything else is just text."""
+    body = text.strip()
+    if body.startswith("```"):
+        body = re.sub(r"^```(?:json)?\s*|\s*```$", "", body)
+    if not (body.startswith("{") and body.endswith("}")):
+        return None
+    try:
+        obj = json.loads(body)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or obj.get("name") not in offered:
+        return None
+    args = obj.get("parameters", obj.get("arguments", {}))
+    return {"name": obj["name"], "arguments": args if isinstance(args, dict) else {}}
+
+
 async def _ollama(base_url: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
                   timeout: float) -> Reply:
     body: dict[str, Any] = {"model": model, "stream": False, "options": {"num_ctx": OLLAMA_CONTEXT},
@@ -219,6 +239,10 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
     msg = data["message"]
     calls: list[ToolCall] = []
     wire: list[dict[str, Any]] = []
+    if not msg.get("tool_calls") and tools:
+        written = _call_written_as_text(msg.get("content") or "", {t["name"] for t in tools})
+        if written:  # small models sometimes write the call as JSON text instead of making it
+            msg = {**msg, "content": "", "tool_calls": [{"function": written}]}
     for i, c in enumerate(msg.get("tool_calls") or []):
         fn = c.get("function") or {}
         args = fn.get("arguments") or {}
