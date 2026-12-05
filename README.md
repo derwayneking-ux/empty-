@@ -22,6 +22,10 @@ app mode; without Edge or Chrome it opens in your default browser.
 
 - **Chat and voice.** Type, or press 🎤 to speak; tick *Read answers aloud* to hear replies. Voice uses the speech
   support built into Edge, so it needs no extra key.
+- **Built-in tools.** Atlas can remember facts you ask it to keep (see and delete them in Settings → *What Atlas
+  remembers*), read and list files in its own folder (`Documents\Atlas`) and save files there (it asks first),
+  search the web and read web pages (it asks first each time), work out arithmetic exactly, and knows the date and
+  time. Conversations are kept when Atlas restarts; **New conversation** clears them.
 - **AI providers.** Groq (free tier), Claude (Anthropic; default model `claude-opus-5-5`, with server-side refusal
   fallbacks), OpenAI, OpenRouter. Keys are saved in a file only you can read and are never shown again or logged.
 - **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"). Warnings, anything that cannot be undone, and
@@ -32,7 +36,7 @@ app mode; without Edge or Chrome it opens in your default browser.
   (`toolFilter.include` / `exclude`, e.g. `search`, `read_*`). **Doctor** checks the settings; **Probe** connects and
   lists the tools. A one-click **OpenClaw** preset asks an OpenClaw agent to do a job (it runs
   `npx -y openclaw-mcp@2.0.0`, so it needs Node.js and downloads that package from npm the first time).
-- **Permissions.** Every MCP tool call, and starting a local MCP server, waits for **Allow once** or **Don't allow**
+- **Permissions.** Every MCP tool call, starting a local MCP server, saving a file, a web search and reading a web page wait for **Allow once** or **Don't allow**
   (unanswered after 5 minutes counts as no). A tool the filter excludes is refused without asking. The **Activity**
   page lists what Atlas did.
 
@@ -61,7 +65,8 @@ atlas-cli mcp import servers.json (or - to read what you paste)
   Windows data protection API (DPAPI), so a copied settings file or a backup holds no usable key. Keys are removed
   from errors and from the activity log, which is capped at 2 MB.
 - **Where your data goes:** your messages go to the AI provider you chose, and tool calls go to the MCP servers
-  you added. If you use 🎤 speech input, Edge (or Chrome) sends your voice to Microsoft's (or Google's) online
+  you added. A web search sends the search words to DuckDuckGo, and reading a page fetches it from its website;
+  both ask you first. Pages on your own computer or local network are refused. If you use 🎤 speech input, Edge (or Chrome) sends your voice to Microsoft's (or Google's) online
   speech service to turn it into text; Atlas asks before the first use. Read-aloud uses Windows' voices. Atlas
   itself has no telemetry, no account and no analytics.
 
@@ -76,6 +81,11 @@ pip install -e ".[dev]"
 python -m pytest -q
 python -m atlas            (opens the window; ATLAS_NO_WINDOW=1 to run without it)
 ```
+
+End-to-end check (drives the real window like a person, every feature, then **Turn off**):
+`node tests/e2e/e2e.mjs ROUNDS [msedge]` (needs Node.js and `npm install playwright`).
+
+Builds use the exact package versions in `packaging/constraints.txt`, the versions the tests passed with.
 
 Windows package: `pip install pyinstaller`, `pyinstaller --noconfirm packaging/atlas.spec`, then
 `ISCC packaging\atlas.iss`. CI does this on every push and tests that the installed app starts, survives an upgrade

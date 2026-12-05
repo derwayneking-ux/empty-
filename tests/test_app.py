@@ -25,6 +25,7 @@ H = {"x-atlas-client": "1"}
 @pytest.fixture(autouse=True)
 def data(tmp_path, monkeypatch):
     monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "workspace"))
     for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     return tmp_path / "data"
@@ -364,3 +365,15 @@ def test_dropped_connections_are_not_logged_as_errors():
     assert seen == []
     quiet_disconnects(Loop(), {"message": "real", "exception": ValueError("bug")})
     assert [c["message"] for c in seen] == ["real"]
+
+
+def test_an_unexpected_error_is_explained_not_a_bare_500(client, monkeypatch):
+    client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "g" * 40})
+
+    async def bug(*a, **k):
+        raise KeyError("oops")
+
+    monkeypatch.setattr(llm, "complete", bug)
+    r = client.post("/api/chat", headers=H, json={"text": "hi"})
+    assert r.status_code == 500 and "Something went wrong inside Atlas" in r.json()["detail"]
+    assert client.get("/api/chat").json()["messages"] == []  # the conversation is left as it was

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__, talkstyle
 from .agent import Assistant
+from .builtin import Memory, build_builtin_tools, workspace
 from .config import PROVIDERS, Settings, data_dir, write_private
 from .llm import LLMError
 from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
@@ -122,7 +123,9 @@ def create_app(port: int = 8765) -> FastAPI:
     state: dict[str, Any] = {"settings": Settings.load()}
     registry = McpRegistry(data_dir() / "mcp_servers.json")
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
-    assistant = Assistant(lambda: state["settings"], build_mcp_tools(registry), audit)
+    memory = Memory(data_dir() / "memory.json")
+    tools = {**build_builtin_tools(memory), **build_mcp_tools(registry)}
+    assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
     app.state.assistant, app.state.registry = assistant, registry
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -210,6 +213,14 @@ def create_app(port: int = 8765) -> FastAPI:
             return await assistant.chat(body.text)
         except LLMError as exc:
             raise HTTPException(502, assistant.redact(str(exc)))
+        except Exception as exc:  # noqa: BLE001 - a bug must reach the user as words and the log as details
+            import traceback
+
+            print(assistant.redact(traceback.format_exc()), flush=True)
+            audit("chat.error", {"error": f"{type(exc).__name__}: {exc}"})
+            raise HTTPException(500, assistant.redact(
+                f"Something went wrong inside Atlas ({type(exc).__name__}: {exc}). The details are in atlas.log "
+                f"in {data_dir()}; your conversation is unchanged, so you can try again."))
 
     @app.get("/api/chat")
     async def transcript() -> dict[str, Any]:
@@ -229,6 +240,17 @@ def create_app(port: int = 8765) -> FastAPI:
         if not assistant.decide(approval_id, body.allow):
             raise HTTPException(404, "That request is no longer waiting.")
         return {"ok": True}
+
+    @app.get("/api/memory")
+    async def memory_list() -> dict[str, Any]:
+        return {"items": memory.all(), "workspace": str(workspace())}
+
+    @app.delete("/api/memory/{item_id}")
+    async def memory_forget(item_id: str) -> dict[str, Any]:
+        if not memory.forget(item_id):
+            raise HTTPException(404, "No such note.")
+        audit("memory.forgotten", {"id": item_id})
+        return {"items": memory.all(), "workspace": str(workspace())}
 
     @app.get("/api/activity")
     async def activity() -> list[dict[str, Any]]:

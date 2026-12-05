@@ -337,6 +337,18 @@ function loadSettings() {
   $("s-model").value = settings.model || "";
   $("s-folder").textContent = `Settings, MCP servers and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
+  loadMemory();
+}
+async function loadMemory() {
+  try {
+    const m = await api("/api/memory");
+    $("s-memory").replaceChildren(...(m.items.length ? m.items.map((i) => el("tr", {},
+      el("td", { text: i.fact }),
+      el("td", {}, el("button", { class: "danger", text: "Forget", onclick: async () => {
+        await api(`/api/memory/${encodeURIComponent(i.id)}`, { method: "DELETE" }); loadMemory();
+      } })))) : [el("tr", {}, el("td", { class: "muted", text: "Nothing yet. Say \"remember that…\" in a chat." }))]));
+    $("s-workspace").textContent = `Atlas's folder for files: ${m.workspace}. It reads files there freely and asks before writing.`;
+  } catch { /* offline */ }
 }
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));

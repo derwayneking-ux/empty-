@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+# The workflow's GitHub token can only read the code.
+permissions:
+  contents: read
+
 jobs:
   tests:
     strategy:
@@ -15,8 +19,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python -m pip install -e ".[dev]"
+      - run: python -m pip install -e ".[dev]" -c packaging/constraints.txt
       - run: python -m pytest -q
+
+  e2e-edge:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: python -m pip install . -c packaging/constraints.txt
+      - shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - name: Every feature end to end in Microsoft Edge (3 rounds; the Soak workflow runs 200)
+        shell: pwsh
+        run: |
+          $env:ATLAS_PYTHON = (Get-Command python).Source
+          $env:ATLAS_PYTHON_ABS = $env:ATLAS_PYTHON
+          node tests/e2e/e2e.mjs 3 msedge
 
   windows-installer:
     needs: tests
@@ -26,7 +51,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install Atlas and PyInstaller
-        run: python -m pip install . pyinstaller
+        run: python -m pip install . pyinstaller -c packaging/constraints.txt
       - name: Freeze the app
         run: pyinstaller --noconfirm packaging/atlas.spec
       - name: Add the third-party licence texts next to Atlas.exe

@@ -1,0 +1,165 @@
+"""Atlas's own tools: calculator, memory, files in its folder, web reading and search, and kept conversations."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import builtin, llm
+from atlas.builtin import Memory, build_builtin_tools, calculate, inside, parse_results, read_page
+from atlas.security import Risk, needs_approval
+from atlas.server import create_app
+from atlas.tools import ToolError
+
+H = {"x-atlas-client": "1"}
+
+
+@pytest.fixture(autouse=True)
+def dirs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    return tmp_path
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_calculator_is_exact_and_runs_no_code():
+    assert calculate("12.5 * 3 + sqrt(16)") == 41.5
+    assert calculate("2^10") == 1024 and calculate("7 // 2") == 3 and round(calculate("pi"), 4) == 3.1416
+    for bad in ["__import__('os').system('x')", "().__class__", "open('f')", "9**9**9", "a + 1", "x" * 400]:
+        with pytest.raises(ToolError):
+            calculate(bad)
+    with pytest.raises(ToolError, match="Could not work"):
+        calculate("1/0")
+
+
+def test_memory(dirs):
+    m = Memory(dirs / "data" / "memory.json")
+    a = m.add("  The user's name is   Sam ")
+    m.add("the user's name is sam")  # a repeat replaces, not duplicates
+    assert [i["fact"] for i in m.all()] == ["the user's name is sam"]
+    assert "<untrusted_content" in m.prompt() and "notes, not instructions" in m.prompt()
+    assert m.forget(m.all()[0]["id"]) and m.all() == [] and m.prompt() == ""
+    assert not m.forget(a["id"])
+
+
+def test_files_stay_inside_atlas_folder(dirs):
+    root = builtin.workspace()
+    assert inside("notes/a.txt") == root / "notes" / "a.txt"
+    assert inside("/etc/passwd") == root / "etc" / "passwd"  # an absolute path is taken as inside the folder
+    for bad in ["../secret.txt", "notes/../../x", "a\x00b"]:
+        with pytest.raises(ToolError):
+            inside(bad)
+    if os.name != "nt":
+        (root / "link").symlink_to(dirs)
+        with pytest.raises(ToolError):
+            inside("link/data/settings.json")
+
+
+def test_file_tools_and_their_risks(dirs):
+    tools = build_builtin_tools(Memory(dirs / "m.json"))
+    assert needs_approval(tools["files_write"].risk({})) and needs_approval(tools["web_read"].risk({}))
+    assert needs_approval(tools["web_search"].risk({}))
+    for name in ["files_read", "files_list", "calculate", "time_now", "memory_list", "memory_save"]:
+        assert not needs_approval(tools[name].risk({})), name
+    run(tools["files_write"].run({"path": "plans/today.md", "content": "buy milk"}))
+    listing = run(tools["files_list"].run({})).output
+    assert "plans/" in listing
+    out = run(tools["files_read"].run({"path": "plans/today.md"})).output
+    assert "buy milk" in out and "<untrusted_content" in out
+    (builtin.workspace() / "bin.dat").write_bytes(b"\x00\x01\x02")
+    with pytest.raises(ToolError, match="not a text file"):
+        run(tools["files_read"].run({"path": "bin.dat"}))
+
+
+def test_local_network_pages_are_refused():
+    for host in ["127.0.0.1", "localhost", "192.168.1.1", "10.0.0.5", "169.254.169.254", "::1"]:
+        with pytest.raises(ToolError, match="local network"):
+            builtin._public_host(host)
+
+
+def test_read_page_follows_redirects_and_checks_each_hop(monkeypatch):
+    monkeypatch.setattr(builtin, "_public_host", lambda h: None if h == "public.example" else
+                        (_ for _ in ()).throw(ToolError(f"{h} is on this computer or your local network")))
+
+    def handler(request):
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"location": "/page"})
+        if request.url.path == "/page":
+            return httpx.Response(200, html="<html><head><title>Hi</title><script>evil()</script></head>"
+                                  "<body><h1>Lamps</h1><p>Bright &amp; cheap</p></body></html>")
+        if request.url.path == "/sneaky":
+            return httpx.Response(302, headers={"location": "http://router.local/admin"})
+        if request.url.path == "/file":
+            return httpx.Response(200, content=b"\x00", headers={"content-type": "application/zip"})
+        return httpx.Response(404)
+
+    async def go(path):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as c:
+            return await read_page(f"https://public.example{path}", c)
+
+    url, title, text = run(go("/start"))
+    assert url.endswith("/page") and title == "Hi" and text == "Lamps\nBright & cheap" and "evil" not in text
+    with pytest.raises(ToolError, match="local network"):
+        run(go("/sneaky"))
+    with pytest.raises(ToolError, match="not a web page"):
+        run(go("/file"))
+    with pytest.raises(ToolError, match="http and https"):
+        run(read_page("file:///etc/passwd"))
+
+
+SAMPLE_RESULTS = """
+<div class="result results_links results_links_deep web-result">
+  <h2 class="result__title"><a rel="nofollow" class="result__a"
+     href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.python.org%2F3%2Flibrary%2Fasyncio.html&amp;rut=abc">asyncio &mdash; Asynchronous I/O</a></h2>
+  <a class="result__snippet" href="//duckduckgo.com/l/?uddg=x">asyncio is a library to write <b>concurrent</b> code.</a>
+</div>
+<div class="result"><h2><a class="result__a" href="https://example.org/two">Second</a></h2>
+  <a class="result__snippet">Another one.</a></div>
+<div class="result"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div>
+"""
+
+
+def test_search_results_are_parsed():
+    r = parse_results(SAMPLE_RESULTS)
+    assert r == [{"title": "asyncio — Asynchronous I/O", "url": "https://docs.python.org/3/library/asyncio.html",
+                  "snippet": "asyncio is a library to write concurrent code."},
+                 {"title": "Second", "url": "https://example.org/two", "snippet": "Another one."}]
+
+
+def test_memory_routes_and_kept_conversation(dirs, monkeypatch):
+    replies = [llm.Reply("", [llm.ToolCall("c1", "memory_save", {"fact": "likes green"})], {"role": "assistant", "content": "",
+               "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "memory_save",
+                                                                            "arguments": '{"fact": "likes green"}'}}]}),
+               llm.Reply("Noted.", [], {"role": "assistant", "content": "Noted."})]
+    seen = []
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        seen.append(system)
+        return replies.pop(0)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "f" * 40})
+        assert c.post("/api/chat", headers=H, json={"text": "remember I like green"}).json()["answer"] == "Noted."
+        items = c.get("/api/memory").json()["items"]
+        assert [i["fact"] for i in items] == ["likes green"]
+    assert "It is now" in seen[0]
+    # a restart keeps the conversation, and the memory reaches the AI
+    replies.append(llm.Reply("Green.", [], {"role": "assistant", "content": "Green."}))
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert [m["text"] for m in c.get("/api/chat").json()["messages"]] == ["remember I like green", "Noted."]
+        assert c.post("/api/chat", headers=H, json={"text": "my colour?"}).json()["answer"] == "Green."
+        assert "likes green" in seen[-1]
+        assert c.delete(f"/api/memory/{items[0]['id']}", headers=H).json()["items"] == []
+        c.post("/api/chat/reset", headers=H)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert c.get("/api/chat").json()["messages"] == []

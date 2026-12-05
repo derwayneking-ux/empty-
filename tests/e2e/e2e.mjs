@@ -1,0 +1,234 @@
+// The end-to-end robot: drives the real Atlas window like a person, N rounds. Each round starts a fresh Atlas, uses
+// every feature, and ends with the "Turn off Atlas" button, checking that Atlas really exits.
+//   node tests/e2e/e2e.mjs ROUNDS [msedge]
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const ROUNDS = Number(process.argv[2] || 1);
+const CHANNEL = process.argv[3] || undefined;
+const PORT = 8765;
+const URL = `http://127.0.0.1:${PORT}`;
+const PY = process.env.ATLAS_PYTHON || "python";
+const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
+const FEATURES = ["start", "welcome/key", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
+  "names", "voice consent", "read aloud saved", "activity log", "turn off"];
+const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function health() {
+  try { const r = await fetch(`${URL}/api/health`); return r.ok && (await r.json()).app === "atlas"; } catch { return false; }
+}
+
+function startAtlas() {
+  const p = spawn(PY, [resolve("tests/e2e/serve.py"), String(PORT)], {
+    env: { ...process.env, ATLAS_DATA_DIR: data, ATLAS_WORKSPACE: join(data, "workspace"), ATLAS_NO_WINDOW: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  p.log = "";
+  p.stdout.on("data", (d) => (p.log += d)); p.stderr.on("data", (d) => (p.log += d));
+  p.exited = new Promise((r) => p.on("exit", (code) => r(code)));
+  return p;
+}
+
+const browser = await chromium.launch(CHANNEL ? { channel: CHANNEL } : {});
+const config = JSON.stringify({ mcp: { servers: {
+  local: { command: process.env.ATLAS_PYTHON_ABS || PY, args: ["-I", join(data, "mcp_fake_server.py")], toolFilter: { exclude: ["env"] } },
+  docs: { url: "https://mcp.example.com/mcp", transport: "streamable-http", enabled: true, connectionTimeoutMs: 5000,
+          requestTimeoutMs: 20000, toolFilter: { include: ["search", "read_*"] } } } } }, null, 2);
+
+let failure = null;
+for (let round = 1; round <= ROUNDS && !failure; round++) {
+  const atlas = startAtlas();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  let dialogs = [];
+  let answer = true;
+  page.on("dialog", async (d) => { dialogs.push(d.message()); answer ? await d.accept() : await d.dismiss(); });
+  const step = async (name, fn) => {
+    try { await fn(); passed[name]++; }
+    catch (e) { throw new Error(`round ${round}, ${name}: ${e.message.split("\n")[0]}`); }
+  };
+  const tab = (t) => page.locator(".tab", { hasText: t }).click();
+  const say = async (text) => { await page.fill("#input", text); await page.press("#input", "Enter"); };
+  const lastAnswer = () => page.locator(".msg.assistant:not(.thinking)").last();
+  try {
+    await step("start", async () => {
+      for (let i = 0; i < 120 && !(await health()); i++) await sleep(250);
+      if (!(await health())) throw new Error("Atlas did not start: " + atlas.log.slice(-500));
+      await page.goto(URL);
+      await page.locator("#brand-status").filter({ hasText: /Online|Needs an AI key/ }).waitFor();
+    });
+    await step("welcome/key", async () => {
+      if (round === 1) {
+        await page.locator("#setup").waitFor();
+        await page.selectOption("#setup-provider", "groq");
+        await page.fill("#setup-key", "gsk_" + "e".repeat(40));
+        await page.click("#setup-save");
+      }
+      await page.locator("#setup").waitFor({ state: "hidden" });
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+    });
+    await step("mcp import", async () => {
+      await tab("MCP servers");
+      await page.fill("#mcp-paste", config);
+      await page.click("#mcp-import");
+      await page.locator("#mcp-msg", { hasText: /Added: (local, docs|docs, local)/ }).waitFor();
+      await page.locator(".server", { hasText: "Only: search, read_*" }).waitFor();
+    });
+    await step("mcp doctor", async () => {
+      const docs = page.locator(".server").filter({ has: page.locator("strong", { hasText: /^docs$/ }) });
+      await docs.getByRole("button", { name: "Doctor" }).click();
+      await docs.locator(".checks", { hasText: "tool filter: only search, read_*" }).waitFor();
+    });
+    await step("mcp probe", async () => {
+      dialogs = []; answer = true;
+      const local = page.locator(".server").filter({ has: page.locator("strong", { hasText: /^local$/ }) });
+      await local.getByRole("button", { name: "Probe" }).click();
+      await local.locator(".checks", { hasText: "tools: 2 of 2 offered to Atlas" }).waitFor({ timeout: 30000 });
+      if (!dialogs.some((d) => d.includes("starts its program"))) throw new Error("no warning before starting the program");
+    });
+    await step("mcp on/off", async () => {
+      const docs = () => page.locator(".server").filter({ has: page.locator("strong", { hasText: /^docs$/ }) });
+      await docs().getByRole("button", { name: "Turn off" }).click();
+      await docs().locator(".warn", { hasText: "off" }).waitFor();
+      await docs().getByRole("button", { name: "Turn on" }).click();
+      await docs().locator(".ok", { hasText: "on" }).waitFor();
+    });
+    await step("openclaw preset form", async () => {
+      await page.getByRole("button", { name: "+ OpenClaw" }).click();
+      const token = page.locator("#preset-form input[type=password]");
+      await token.waitFor();
+      await page.locator("#preset-form").getByRole("button", { name: "Cancel" }).click();
+      await page.locator("#preset-form").waitFor({ state: "hidden" });
+    });
+    await step("chat", async () => {
+      await tab("Chat");
+      await say(`hello ${round}`);
+      await lastAnswer().filter({ hasText: `You said: hello ${round}` }).waitFor();
+    });
+    await step("permission allow", async () => {
+      await say(`use echo allow-${round}`);
+      const card = page.locator("#pending-inline .approval");
+      await card.waitFor();
+      if (!(await card.textContent()).includes('"echo" on the MCP server "local"')) throw new Error("card does not say what will run");
+      await page.locator("#badge", { hasText: "1" }).waitFor();
+      await card.getByRole("button", { name: "Allow once" }).click();
+      await lastAnswer().filter({ hasText: `The tool said: echo allow-${round}` }).waitFor({ timeout: 30000 });
+    });
+    await step("permission deny", async () => {
+      await say(`use echo deny-${round}`);
+      const card = page.locator("#pending-inline .approval");
+      await card.waitFor();
+      await card.getByRole("button", { name: "Don't allow" }).click();
+      await lastAnswer().filter({ hasText: "did not allow" }).waitFor({ timeout: 30000 });
+      if ((await page.locator(".msg.assistant").last().textContent()).includes("echo deny")) throw new Error("denied tool ran");
+    });
+    await step("calculator", async () => {
+      await say(`calc ${round} * 3 + 0.5`);
+      await lastAnswer().filter({ hasText: `= ${round * 3 + 0.5}` }).waitFor();
+      if (await page.locator("#pending-inline .approval").count()) throw new Error("the calculator asked for permission");
+    });
+    await step("memory", async () => {
+      await say(`remember favourite number is ${round}`);
+      await lastAnswer().filter({ hasText: "Remembered" }).waitFor();
+      await tab("Settings");
+      const row = page.locator("#s-memory tr", { hasText: `favourite number is ${round}` });
+      await row.waitFor();
+      await row.getByRole("button", { name: "Forget" }).click();
+      await row.waitFor({ state: "detached" });
+      await tab("Chat");
+    });
+    await step("file write (asks)", async () => {
+      await say(`save file notes/round-${round}.txt hello-from-round-${round}`);
+      const card = page.locator("#pending-inline .approval");
+      await card.waitFor();
+      if (!(await card.textContent()).includes(`notes/round-${round}.txt`)) throw new Error("card does not name the file");
+      await card.getByRole("button", { name: "Allow once" }).click();
+      await lastAnswer().filter({ hasText: `Saved notes` }).waitFor();
+    });
+    await step("file read", async () => {
+      await say(`read file notes/round-${round}.txt`);
+      await lastAnswer().filter({ hasText: `hello-from-round-${round}` }).waitFor();
+      if (await page.locator("#pending-inline .approval").count()) throw new Error("reading asked for permission");
+    });
+    await step("new conversation", async () => {
+      await page.click("#new-chat");
+      await page.waitForFunction(() => document.querySelectorAll("#messages .msg").length === 0);
+    });
+    await step("talk style", async () => {
+      await tab("Settings");
+      await page.locator("#s-styles button", { hasText: "Ultra terse" }).click();
+      await page.locator("#s-styles button.on", { hasText: "Ultra terse" }).waitFor();
+      await tab("Chat"); await say("style check");
+      await lastAnswer().filter({ hasText: "(ultra)" }).waitFor();
+      await tab("Settings");
+      await page.locator("#s-styles button", { hasText: "Normal" }).click();
+      await page.locator("#s-styles button.on", { hasText: "Normal" }).waitFor();
+    });
+    await step("jarvis preset", async () => {
+      await page.click("#s-jarvis");
+      await page.locator("#brand-name", { hasText: "JARVIS" }).waitFor();
+      await tab("Chat"); await say("who are you");
+      await lastAnswer().filter({ hasText: "I am JARVIS" }).waitFor();
+    });
+    await step("names", async () => {
+      await tab("Settings");
+      await page.fill("#s-name", "Atlas"); await page.fill("#s-callme", "");
+      await page.click("#s-names-save");
+      await page.locator("#brand-name", { hasText: /^Atlas$/ }).waitFor();
+    });
+    await step("voice consent", async () => {
+      await tab("Chat");
+      dialogs = []; answer = false;  // read the warning, then say no: nothing is recorded
+      await page.click("#mic");
+      for (let i = 0; i < 40 && !dialogs.length; i++) await sleep(50);
+      answer = true;
+      if (!dialogs.some((d) => d.includes("online speech service"))) throw new Error("no privacy notice before speech input");
+      if (await page.locator("#mic.listening").count()) throw new Error("listening although the user said no");
+    });
+    await step("read aloud saved", async () => {
+      await page.check("#speak");
+      await sleep(300);
+      await page.reload();
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+      await page.waitForFunction(() => document.getElementById("speak").checked);
+      await page.uncheck("#speak");
+      await sleep(300);
+    });
+    await step("activity log", async () => {
+      await tab("Activity");
+      await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
+      await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+    });
+    await step("turn off", async () => {
+      answer = true;
+      await page.click("#turn-off");
+      await page.locator("h2", { hasText: "Atlas is off" }).waitFor();
+      const code = await Promise.race([atlas.exited, sleep(15000).then(() => "still running")]);
+      if (code === "still running") throw new Error("Atlas did not exit after Turn off");
+      if (await health()) throw new Error("Atlas still answers after Turn off");
+    });
+    if (errors.length) throw new Error(`round ${round}: errors in the window: ${errors.join(" | ")}`);
+    if (/Traceback/.test(atlas.log)) throw new Error(`round ${round}: Atlas printed an error: ${atlas.log.slice(-800)}`);
+  } catch (e) {
+    failure = e.message;
+    await page.screenshot({ path: join(data, "failure.png") }).catch(() => {});
+    atlas.kill();
+  }
+  await page.close();
+  if (round % 20 === 0 || failure) console.log(`round ${round}: ${failure ? "FAILED" : "ok"}`);
+}
+await browser.close();
+const rounds = failure ? Object.values(passed)[0] : ROUNDS;
+const line = FEATURES.map((f) => `${f} ${passed[f]}/${ROUNDS}`).join(", ");
+const summary = `End to end, ${CHANNEL || "chromium"}: ${failure ? "FAILED" : `${ROUNDS} of ${ROUNDS} rounds passed`}. ${line}`;
+console.log(summary);
+if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n", { flag: "a" });
+if (failure) { console.log("FAILURE: " + failure + "\n(screenshot: " + join(data, "failure.png") + ")"); process.exit(1); }
