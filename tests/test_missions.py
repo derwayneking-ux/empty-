@@ -187,3 +187,20 @@ def test_missions_through_the_app(dirs, monkeypatch):
         assert c.get("/api/missions").json()[0]["done"] == 1
         assert c.post(f"/api/missions/{m['id']}/resume", headers=H).status_code == 400
         assert c.get("/api/missions/nothere00000").status_code == 404
+
+
+def test_work_done_with_tools_counts_even_without_a_result_line(dirs):
+    async def go():
+        one = json.dumps({"steps": [{"title": "Save fruits.txt", "check": "file saved"}]})
+        d = director(dirs, [("I saved fruits.txt with apple, pear and plum.", [{"tool": "files_write", "ok": True}])],
+                     plan=one)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["steps"][0]["result"].startswith("I saved fruits.txt")
+
+
+def test_planner_is_asked_for_as_few_steps_as_needed():
+    from atlas.missions import PLAN_PROMPT
+
+    assert "a simple task is one step" in PLAN_PROMPT and "2 to 8" not in PLAN_PROMPT

@@ -28,7 +28,8 @@ from .config import write_private
 PLAN_PROMPT = (
     "You plan missions for a personal assistant that can use tools: web search and reading pages, files and documents "
     "in its own folder (Word, Excel, PowerPoint, PDF), reminders, memory, a calculator, system diagnosis, and "
-    "operating Windows apps. Break the objective into 2 to 8 concrete steps that build on each other, and give each "
+    "operating Windows apps. Break the objective into concrete steps that build on each other: as few as it really "
+    "needs (a simple task is one step, a big objective up to 8), and give each "
     "step the specialist best suited to it: researcher (web and reading), writer (documents and files), operator "
     "(apps, windows, keyboard, the computer) or analyst (files, numbers, comparisons). Reply with JSON only, no prose: "
     "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}")
@@ -207,8 +208,12 @@ class Missions:
             failed_tools = [u["tool"] for u in used if not u.get("ok")]
             res = re.search(r"RESULT:\s*(.+)", answer, re.S)
             fail = re.search(r"FAILED:\s*(.+)", answer, re.S)
-            if res and not fail:
-                st["status"], st["result"] = "done", res.group(1).strip()[:2000]
+            # Some models do the work with tools but leave out the RESULT line: then their answer is the result (the
+            # final check still judges it against what really ran). A bare claim with no tool doing anything does not
+            # count.
+            unmarked = not res and not fail and answer.strip() and used and not failed_tools
+            if (res and not fail) or unmarked:
+                st["status"], st["result"] = "done", (res.group(1) if res else answer).strip()[:2000]
                 self._log(m, f"Step {st['n']} done.")
                 self.save(m)
                 return True

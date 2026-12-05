@@ -22,10 +22,11 @@ ROLE_TOOLS = {
                    "files_read", "files_list", "doc_read", "files_find", "conversations_search", "files_write", "doc_word"},
     "writer": {"files_write", "files_read", "files_list", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read",
                "files_find", "files_move", "files_versions", "files_restore", "files_compare", "memory_list", "time_now",
-               "calculate"},
+               "calculate", "undo_list", "undo_last", "message_draft", "calendar_export"},
     "operator": {"app_open", "windows_list", "window_focus", "window_close", "keyboard_type", "keyboard_keys", "mouse_click",
                  "screen_capture", "screen_compare", "screen_look", "settings_open", "system_status", "system_diagnose",
-                 "time_now"},
+                 "time_now", "ui_elements", "ui_press", "ui_fill", "browser_tabs", "browser_tab_switch",
+                 "browser_tab_close", "software_search", "software_install"},
     "analyst": {"calculate", "files_read", "files_list", "doc_read", "files_find", "files_duplicates", "files_compare",
                 "doc_sheet", "files_write", "system_status", "system_diagnose", "memory_list", "time_now"},
 }

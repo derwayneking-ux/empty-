@@ -113,6 +113,12 @@ try:
         if m["status"] in ("done", "failed", "stopped"):
             break
         time.sleep(2)
+    if m["status"] != "done":
+        for st in m["steps"]:
+            print(f"  step {st['n']} [{st['role']}] {st['status']} x{st['attempts']}: {st['title'][:100]!r}\n"
+                  f"    tools {[(u['tool'], u['ok']) for u in st['tools']]}\n    result {str(st['result'])[:300]!r}")
+        for line in m["log"][-12:]:
+            print("  log:", line["text"][:200])
     fruits = work / "fruits.txt"
     lines = [x for x in fruits.read_text().splitlines() if x.strip()] if fruits.exists() else []
     check("mission (plan, work, verify, report)", m["status"] == "done" and len(lines) >= 3 and bool(m.get("report_file")),
