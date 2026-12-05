@@ -22,6 +22,7 @@ from . import __version__, talkstyle
 from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
+from .productivity import Reminders, build_productivity_tools, when_text
 from .config import PROVIDERS, Settings, data_dir, write_private
 from .llm import LLMError
 from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
@@ -130,6 +131,13 @@ def create_app(port: int = 8765) -> FastAPI:
     tools = {**build_builtin_tools(memory), **build_mcp_tools(registry)}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
     tools.update(build_computer_tools(assistant.look))
+    reminders = Reminders(data_dir() / "reminders.json")
+
+    def briefing_extra() -> str:
+        bad = [f"{f['check']}: {f['found']}" for f in diagnose() if f["level"] != "ok"]
+        return "Computer health: " + ("; ".join(bad) if bad else "all checks fine.")
+
+    tools.update(build_productivity_tools(reminders, assistant.ask_ai, briefing_extra))
     app.state.assistant, app.state.registry = assistant, registry
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -252,6 +260,20 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.get("/api/system/diagnose")
     async def system_diag() -> list[dict[str, str]]:
         return diagnose()
+
+    @app.get("/api/reminders")
+    async def reminders_list() -> list[dict[str, Any]]:
+        return [r | {"when": when_text(r["due"])} for r in reminders.upcoming()]
+
+    @app.get("/api/reminders/due")
+    async def reminders_due() -> list[dict[str, Any]]:
+        return [r | {"when": when_text(r["due"])} for r in reminders.due()]
+
+    @app.post("/api/reminders/{rid}/done")
+    async def reminder_done(rid: str) -> dict[str, Any]:
+        if not reminders.done(rid):
+            raise HTTPException(404, "No such reminder.")
+        return {"ok": True}
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:

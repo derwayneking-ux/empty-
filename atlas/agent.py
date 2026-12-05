@@ -47,6 +47,12 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Click at {args.get('x', '?')},{args.get('y', '?')} on the screen."
     if tool == "screen_look":
         return "Send a screenshot of your screen to the AI so it can look at it."
+    if tool in ("doc_word", "doc_pdf", "doc_sheet", "doc_slides"):
+        return f"Create the file \"{args.get('path', '?')}\" in Atlas's folder."
+    if tool == "files_move":
+        return f"Move \"{args.get('from', '?')}\" to \"{args.get('to', '?')}\" inside Atlas's folder."
+    if tool == "research_report":
+        return f"Research \"{args.get('question', '?')}\" on the web: several searches and page reads, then a report."
     if tool == "web_read":
         return f"Read the web page {args.get('url', '?')}."
     if tool == "web_search":
@@ -249,6 +255,15 @@ class Assistant:
         self._save()
         self.audit("council", {"members": [m["provider"] for m in r["members"]], "judge": r["judge"]})
         return {"answer": r["answer"], "tools": [], "brain": brain}
+
+    async def ask_ai(self, system: str, prompt: str) -> str:
+        """One answer from the strongest brain you have (used for research reports and mission planning)."""
+        s = self.settings()
+        have = brains.available(s)
+        if not have:
+            raise llm.LLMError("No AI key yet. Add one in Settings.")
+        provider = next(p for p in brains.STRONGEST_FIRST if p in have)
+        return await brains.ask(s, provider, system, prompt)
 
     async def look(self, png: bytes, question: str) -> str:
         """Ask the best vision-capable brain you have about an image."""

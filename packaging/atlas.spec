@@ -11,7 +11,7 @@ datas = [(os.path.join(root, "atlas", "ui"), os.path.join("atlas", "ui"))]
 datas += collect_data_files("anthropic") + collect_data_files("certifi")
 hidden = collect_submodules("uvicorn") + collect_submodules("atlas") + collect_submodules("anthropic") \
     + collect_submodules("httpx2") + ["PIL.PngImagePlugin", "PIL.JpegImagePlugin"]
-datas += collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("openpyxl")
+datas += collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("openpyxl") + collect_data_files("fpdf")
 
 a = Analysis([os.path.join(SPECPATH, "entry.py")], pathex=[root], datas=datas, hiddenimports=hidden,
              excludes=["tkinter", "pytest"])
