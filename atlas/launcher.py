@@ -44,6 +44,10 @@ def atlas_on(port: int, timeout: float = 1.5) -> bool:
 
 def port_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if sys.platform != "win32":
+            # The server binds with SO_REUSEADDR, so connections from the last run still in TIME_WAIT do not make the
+            # port busy. (Not on Windows, where that option would let a second program share the port.)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", port))
             return True

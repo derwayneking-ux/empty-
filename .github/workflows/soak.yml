@@ -88,7 +88,7 @@ jobs:
             if (-not $p.WaitForExit(30000)) { throw "run ${i}: --stop did not stop Atlas" }
             $ok++
           }
-          if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Quiet) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log" -Tail 60; throw "Atlas logged an error" }
+          if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Quiet) { Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Context 3,40 | Out-String -Width 400 | Write-Output; throw "Atlas logged an error" }
           $avg = ($times | Measure-Object -Average).Average; $max = ($times | Measure-Object -Maximum).Maximum
           "installed app: $ok of 200 start/use/stop cycles passed; start time avg $([math]::Round($avg,2)) s, max $([math]::Round($max,2)) s" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           if ($ok -ne 200) { throw "only $ok of 200" }

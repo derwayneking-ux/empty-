@@ -296,6 +296,8 @@ def test_claude_format_with_fallbacks(monkeypatch):
 
 def test_busy_port_means_another_port():
     with socket.socket() as s:
+        if sys.platform != "win32":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # bind even if old connections are in TIME_WAIT
         try:
             s.bind(("127.0.0.1", launcher.DEFAULT_PORT))
             s.listen()
@@ -386,3 +388,24 @@ def test_saving_a_key_keeps_the_brain_choice(client):
     client.post("/api/settings", headers=H, json={"provider": "groq"})
     client.post("/api/keys", headers=H, json={"provider": "openai", "key": "sk-" + "h" * 40})
     assert client.get("/api/settings").json()["provider"] == "groq"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="TIME_WAIT blocks binding only without SO_REUSEADDR on POSIX")
+def test_port_is_free_again_right_after_atlas_stops():
+    """Connections from the last run linger in TIME_WAIT; Atlas must still get its usual port back."""
+    import socket
+
+    from atlas import launcher
+
+    srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0)); srv.listen(); port = srv.getsockname()[1]
+    cli = socket.create_connection(("127.0.0.1", port)); conn, _ = srv.accept()
+    conn.close(); srv.close()  # the server side closes first, so its end stays in TIME_WAIT
+    cli.close()
+    assert launcher.port_free(port)
+    held = socket.socket(); held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    held.bind(("127.0.0.1", port)); held.listen()
+    try:
+        assert not launcher.port_free(port)  # a real listener still counts as busy
+    finally:
+        held.close()

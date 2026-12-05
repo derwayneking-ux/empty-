@@ -25,6 +25,7 @@ from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
+from .software import build_software_tools
 from .watch import Watches, build_watch_tools
 from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, knowledge_graph,
                         vault_search)
@@ -210,6 +211,7 @@ def create_app(port: int = 8765) -> FastAPI:
 
     tools.update(build_productivity_tools(reminders, assistant.ask_ai, briefing_extra))
     tools.update(build_extra_tools(lambda: assistant.transcript))
+    tools.update(build_software_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:
