@@ -127,3 +127,15 @@ def test_atlas_says_plainly_what_did_not_happen():
     # a failure the AI then fixed with the same tool is not reported
     assert atlas_note([{"tool": "files_read", "ok": False, "denied": False, "why": "no such file"},
                        {"tool": "files_read", "ok": True, "denied": False, "why": "hello"}]) == ""
+
+
+def test_every_tool_that_asks_has_a_plain_explanation():
+    from atlas.agent import explain
+    from atlas.security import needs_approval
+    from atlas.server import create_app
+
+    tools = create_app().state.assistant.tools
+    generic = [n for n, t in tools.items()
+               if any(needs_approval(t.risk(a)) for a in ({}, {"target": "https://x.org"}, {"server": "s"}))
+               and explain(n, {}).startswith("Run ")]
+    assert generic == []

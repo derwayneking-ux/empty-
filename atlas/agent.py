@@ -100,7 +100,25 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Use the tool \"{args.get('tool', '?')}\" on the MCP server \"{server}\"."
     if tool == "mcp_tools":
         return f"Start or connect to the MCP server \"{server}\" to see its tools."
-    return f"Run {tool}."
+    plain = {
+        "email_send": lambda: f"Send an email to {args.get('to', '?')} with the subject \"{args.get('subject', '')}\" "
+                              "(the full message is below).",
+        "call_start": lambda: f"Start a phone call to {args.get('number') or args.get('contact') or '?'} in your calling app.",
+        "ui_press": lambda: f"Press \"{args.get('name', '?')}\" in the window \"{args.get('window', '?')}\".",
+        "ui_fill": lambda: f"Fill in \"{args.get('field', '?')}\" in the window \"{args.get('window', '?')}\" with "
+                           f"{len(str(args.get('text', '')))} characters.",
+        "browser_tab_switch": lambda: f"Switch to the browser tab \"{args.get('tab', '?')}\".",
+        "browser_tab_close": lambda: f"Close the browser tab \"{args.get('tab', '?')}\".",
+        "software_install": lambda: f"Install the program \"{args.get('id', '?')}\" with Windows Package Manager.",
+        "local_model_get": lambda: f"Download the local AI model \"{args.get('name', '?')}\" (often several GB).",
+        "local_model_remove": lambda: f"Remove the local AI model \"{args.get('name', '?')}\".",
+        "undo_last": lambda: "Undo the newest change Atlas made to your files.",
+        "files_restore": lambda: f"Put back an earlier version of \"{args.get('path', '?')}\".",
+        "calendar_export": lambda: f"Save your calendar as \"{args.get('path') or 'Calendar/atlas.ics'}\".",
+        "message_draft": lambda: f"Save a message draft to {args.get('to') or 'someone'} in Atlas's Drafts folder.",
+        "settings_open": lambda: f"Open the Windows Settings page \"{args.get('page', '?')}\".",
+    }.get(tool)
+    return plain() if plain else f"Run {tool}."
 
 
 def system_prompt(s: Settings, memory_note: str = "") -> str:
