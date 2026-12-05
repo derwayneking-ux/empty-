@@ -464,7 +464,7 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         data = p.read_bytes()[:MAX_READ]
         if b"\x00" in data[:4096]:
             raise ToolError("That is not a text file.")
-        text = data.decode("utf-8", "replace")
+        text = data.decode("utf-8", "replace").replace("\r\n", "\n")
         note = "\n[cut: the file is longer]" if p.stat().st_size > MAX_READ else ""
         return ToolResult(True, wrap_untrusted(f"file:{p.name}", text).render() + note)
 
