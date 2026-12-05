@@ -28,8 +28,12 @@ from .config import write_private
 PLAN_PROMPT = (
     "You plan missions for a personal assistant that can use tools: web search and reading pages, files and documents "
     "in its own folder (Word, Excel, PowerPoint, PDF), reminders, memory, a calculator, system diagnosis, and "
-    "operating Windows apps. Break the objective into 2 to 8 concrete steps that build on each other. Reply with JSON "
-    "only, no prose: {\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\"}]}")
+    "operating Windows apps. Break the objective into 2 to 8 concrete steps that build on each other, and give each "
+    "step the specialist best suited to it: researcher (web and reading), writer (documents and files), operator "
+    "(apps, windows, keyboard, the computer) or analyst (files, numbers, comparisons). Reply with JSON only, no prose: "
+    "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}")
+
+ROLES = {"researcher", "writer", "operator", "analyst"}
 
 STEP_PROMPT = (
     "You are carrying out one step of a mission. Use your tools to do the work for real; never claim something was "
@@ -54,7 +58,7 @@ def _json(text: str) -> Any:
 
 class Missions:
     def __init__(self, folder: Path, ask_ai: Callable[[str, str], Awaitable[str]],
-                 work: Callable[[str], Awaitable[tuple[str, list[dict[str, Any]]]]],
+                 work: Callable[..., Awaitable[tuple[str, list[dict[str, Any]]]]],
                  audit: Callable[[str, dict], None] = lambda a, d: None):
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
@@ -178,6 +182,7 @@ class Missions:
             steps = [{"title": m["objective"], "check": "The objective is achieved."}]
             self._log(m, "The plan could not be read, so the mission runs as one step.")
         m["steps"] = [{"n": i, "title": str(s["title"])[:300], "check": str(s.get("check", ""))[:300],
+                       "role": s.get("role") if s.get("role") in ROLES else "generalist",
                        "status": "pending", "attempts": 0, "result": None, "tools": []}
                       for i, s in enumerate(steps, 1)]
         self._log(m, f"Plan: {len(m['steps'])} steps.")
@@ -195,7 +200,7 @@ class Missions:
                       f"\n\nThis step ({st['n']} of {len(m['steps'])}): {st['title']}\nDone when: {st['check']}")
             if problem:
                 prompt += f"\n\nThe last attempt failed: {problem}\nTry a different approach."
-            answer, used = await self.work(prompt)
+            answer, used = await self.work(prompt, st.get("role", "generalist"))
             st["tools"] += used
             failed_tools = [u["tool"] for u in used if not u.get("ok")]
             res = re.search(r"RESULT:\s*(.+)", answer, re.S)

@@ -25,7 +25,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "", "test": "test_brains.py::test_context_follows_you_to_another_brain, test_builtin.py"},
     {"group": "Intelligence", "name": "Exact arithmetic (calculator tool, no code runs)", "status": "tested", "note": "",
      "test": "test_builtin.py::test_calculator_is_exact_and_runs_no_code"},
-    {"group": "Intelligence", "name": "Debate mode (brains argue in rounds)", "status": "planned", "note": "The Council compares once.", "test": ""},
+    {"group": "Intelligence", "name": "Debate: brains read and challenge each other's answers, then a judge decides", "status": "tested",
+     "note": "Tick Debate in Chat; needs two or more brains.", "test": "test_more.py::test_debate_*"},
     # 2. Missions
     {"group": "Missions", "name": "Mission Director: plan, work step by step, verify, report with evidence", "status": "tested",
      "note": "", "test": "test_missions.py"},
@@ -36,7 +37,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},
     {"group": "Missions", "name": "Permission before sensitive actions, inside missions too", "status": "tested", "note": "",
      "test": "test_app.py::test_tool_calls_wait_for_permission, e2e robot"},
-    {"group": "Missions", "name": "Specialised agents with their own roles", "status": "planned", "note": "Steps share one toolset.", "test": ""},
+    {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
+     "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control
     {"group": "Computer control", "name": "Open apps (known names and any Start-menu app)", "status": "real", "note": "",
      "test": "windows_control_check.py on Windows (CI)"},
@@ -60,7 +62,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_builtin.py"},
     {"group": "Research", "name": "Deep research report with numbered citations, saved as a file", "status": "tested", "note": "",
      "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
-    {"group": "Research", "name": "Monitor topics or pages for changes", "status": "planned", "note": "", "test": ""},
+    {"group": "Research", "name": "Watch web pages and files for changes, with alerts", "status": "tested",
+     "note": "Web watches are approved once.", "test": "test_more.py::test_watch_*, e2e robot"},
     # 6. Memory
     {"group": "Memory", "name": "Remember facts you ask it to; see and delete them", "status": "tested", "note": "",
      "test": "test_builtin.py::test_memory*, e2e robot"},

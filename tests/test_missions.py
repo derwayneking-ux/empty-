@@ -29,7 +29,7 @@ def director(tmp_path, work_answers, plan=PLAN, verdict=COMPLETE, prompts=None):
     async def ask_ai(system, prompt):
         return plan if "plan missions" in system else verdict
 
-    async def work(prompt):
+    async def work(prompt, role="generalist"):
         if prompts is not None:
             prompts.append(prompt)
         await asyncio.sleep(0)
@@ -140,7 +140,7 @@ def test_interrupted_mission_resumes_from_its_next_step(dirs):
 
 def test_stop(dirs):
     async def go():
-        async def slow(prompt):
+        async def slow(prompt, role="generalist"):
             await asyncio.sleep(10)
             return "RESULT: x", []
 

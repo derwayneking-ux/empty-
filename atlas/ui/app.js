@@ -182,7 +182,7 @@ $("home-mic").addEventListener("click", () => { show("chat"); listen(); });
 // ------------------------------------------------------------------ chat
 function brainLine(b) {
   if (!b) return "";
-  if (b.council) return `Council: ${b.council.map((m) => m.label + (m.ok ? "" : " (no answer)")).join(", ")} · judged by ${b.judge}`;
+  if (b.council) return `${b.debate ? "Debate" : "Council"}: ${b.council.map((m) => m.label + (m.ok ? "" : " (no answer)")).join(", ")} · judged by ${b.judge}`;
   return `${b.label} · ${b.model}${b.checked === "ok" ? " · double-checked ✓" : b.checked === "corrected" ? " · corrected by the double-check" : ""}`;
 }
 function addMessage(role, text, tools, brain) {
@@ -209,9 +209,10 @@ async function send(text) {
   $("send").disabled = true;
   stopSpeaking();
   addMessage("user", text);
-  const wait = addMessage("assistant thinking", $("council").checked ? "The council is thinking…" : "Thinking…");
+  const many = $("council").checked || $("debate").checked;
+  const wait = addMessage("assistant thinking", $("debate").checked ? "The brains are debating…" : many ? "The council is thinking…" : "Thinking…");
   try {
-    const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked } });
+    const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked, debate: $("debate").checked } });
     wait.remove();
     addMessage("assistant", r.answer, r.tools, r.brain);
     if ($("speak").checked) speak(r.answer, () => { if ($("handsfree").checked) listen(); });
@@ -338,6 +339,7 @@ async function showMission(id) {
         try { await api(`/api/missions/${id}/resume`, { method: "POST" }); } catch (e) { toast(e.message); } loadMissions(); } }) : null),
     el("ul", { class: "steps" }, ...m.steps.map((s) => el("li", {},
       el("strong", { text: `${icon[s.status] || "?"} ${s.n}. ${s.title}` }),
+      s.role ? el("span", { class: "tag tested", text: s.role }) : null,
       el("div", { class: "muted small", text: `${s.status}${s.attempts ? `, attempt ${s.attempts}` : ""}${s.result ? " — " + s.result : ""}` }),
       s.tools.length ? el("div", { class: "muted small", text: "Tools: " + s.tools.map((t) => t.tool + (t.ok ? "" : " (failed)")).join(", ") }) : null))),
     m.verdict ? el("p", { class: m.verdict.complete ? "ok" : "warn", text: (m.verdict.complete ? "Verified complete: " : "Not complete: ") + m.verdict.verdict }) : null,
@@ -456,6 +458,13 @@ async function loadMemory() {
       el("td", { class: "muted", text: r.when }), el("td", { text: r.text }),
       el("td", {}, el("button", { text: "Done", onclick: async () => { await api(`/api/reminders/${r.id}/done`, { method: "POST" }); loadMemory(); } }))))
       : [el("tr", {}, el("td", { class: "muted", text: "No reminders." }))]));
+  } catch { /* offline */ }
+  try {
+    const ws = await api("/api/watches");
+    $("watch-list").replaceChildren(...(ws.length ? ws.map((w) => el("tr", {},
+      el("td", { text: w.target }), el("td", { class: "muted", text: `every ${w.every_minutes} min · ${w.changes} change(s)${w.error ? " · " + w.error : ""}` }),
+      el("td", {}, el("button", { text: "Stop", onclick: async () => { await api(`/api/watches/${w.id}`, { method: "DELETE" }); loadMemory(); } }))))
+      : [el("tr", {}, el("td", { class: "muted", text: "Nothing is being watched." }))]));
   } catch { /* offline */ }
 }
 

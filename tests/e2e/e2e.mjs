@@ -17,7 +17,7 @@ const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
-  "reminder", "simulation mode", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "reminder", "debate", "watch", "simulation mode", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -211,6 +211,24 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       const row = page.locator("#reminder-list tr", { hasText: `stretch-${round}` });
       await row.waitFor();
       await row.getByRole("button", { name: "Done" }).click();
+      await row.waitFor({ state: "detached" });
+      await tab("Chat");
+    });
+    await step("debate", async () => {
+      await page.check("#debate");
+      await say(`debate question ${round}`);
+      const a = lastAnswer().filter({ hasText: "Council: all members agreed" });
+      await a.waitFor();
+      if (!(await a.textContent()).includes("Debate:")) throw new Error("the answer does not show the debate");
+      await page.uncheck("#debate");
+    });
+    await step("watch", async () => {
+      await say(`watch file notes/round-${round}.txt`);
+      await lastAnswer().filter({ hasText: "Watching notes/round-" }).waitFor();
+      await tab("Memory");
+      const row = page.locator("#watch-list tr", { hasText: `notes/round-${round}.txt` });
+      await row.waitFor();
+      await row.getByRole("button", { name: "Stop" }).click();
       await row.waitFor({ state: "detached" });
       await tab("Chat");
     });

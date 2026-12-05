@@ -47,6 +47,8 @@ async def stand_in(provider, key, model, system, history, tools, timeout=300.0):
         ok = "(failed)" not in said and "memory_save" in said
         return _text(json.dumps({"complete": ok, "verdict": "The fact was saved by memory_save." if ok else "Not saved.",
                                  "missing": [] if ok else ["the fact"]}))
+    if "in a debate" in system:
+        return _text("Revised answer: 42, after reading the others.")
     if "lead a council" in system:
         return _text("The answer is 42. Council: all members agreed.")
     if "careful reviewer" in system:
@@ -70,6 +72,8 @@ async def stand_in(provider, key, model, system, history, tools, timeout=300.0):
         plan = ("files_write", {"path": m.group(1), "content": m.group(2)})
     elif m := re.match(r"read file (\S+)", said):
         plan = ("files_read", {"path": m.group(1)})
+    elif m := re.match(r"watch file (\S+)", said):
+        plan = ("watch_add", {"target": m.group(1), "every_minutes": 5})
     elif m := re.match(r"calc (.+)", said):
         plan = ("calculate", {"expression": m.group(1)})
     elif m := re.match(r"use echo (\S+)", said):

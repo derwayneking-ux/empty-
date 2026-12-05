@@ -25,6 +25,7 @@ from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
+from .watch import Watches, build_watch_tools
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
@@ -39,6 +40,7 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 class ChatBody(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
     council: bool = False
+    debate: bool = False
 
 
 class MissionBody(BaseModel):
@@ -134,9 +136,17 @@ async def _lifespan(app: FastAPI):
             await asyncio.sleep(20)  # let Atlas start first
             await guardian.loop()
         task = asyncio.get_running_loop().create_task(later())
+    watches = getattr(app.state, "watches", None)
+    wtask = None
+    if watches is not None:
+        async def watch_later():
+            await asyncio.sleep(30)
+            await watches.loop()
+        wtask = asyncio.get_running_loop().create_task(watch_later())
     yield
-    if task:
-        task.cancel()
+    for t in (task, wtask):
+        if t:
+            t.cancel()
 
 
 def create_app(port: int = 8765) -> FastAPI:
@@ -178,6 +188,9 @@ def create_app(port: int = 8765) -> FastAPI:
         audit("guardian.alert", {"text": msg})
 
     app.state.guardian = Guardian(alert)
+    watches = Watches(data_dir() / "watches.json", alert)
+    app.state.watches = watches
+    tools.update(build_watch_tools(watches))
     tools["mission_start"] = Tool("mission_start", "Start a mission for a large, multi-step objective the user wants "
                                   "handled end to end (it runs in the background and reports back).",
                                   _obj({"objective": {"type": "string"}}, ["objective"]), lambda a: Risk.READ, start_mission)
@@ -264,7 +277,7 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.post("/api/chat")
     async def chat(body: ChatBody) -> dict[str, Any]:
         try:
-            return await assistant.chat(body.text, council=body.council)
+            return await assistant.chat(body.text, council=body.council, debate=body.debate)
         except LLMError as exc:
             raise HTTPException(502, assistant.redact(str(exc)))
         except Exception as exc:  # noqa: BLE001 - a bug must reach the user as words and the log as details
@@ -360,6 +373,17 @@ def create_app(port: int = 8765) -> FastAPI:
         out = list(alerts)
         alerts.clear()
         return out
+
+    @app.get("/api/watches")
+    async def watches_list() -> list[dict[str, Any]]:
+        return [{k: w[k] for k in ("id", "target", "every_minutes", "changes", "last_change", "error", "checked")}
+                for w in app.state.watches.all()]
+
+    @app.delete("/api/watches/{wid}")
+    async def watch_remove(wid: str) -> dict[str, Any]:
+        if not app.state.watches.remove(wid):
+            raise HTTPException(404, "No such watch.")
+        return {"ok": True}
 
     @app.get("/api/guardian")
     async def guardian_state() -> dict[str, Any]:

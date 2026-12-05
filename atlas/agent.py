@@ -14,7 +14,25 @@ from .config import PROVIDERS, Settings
 from .security import Risk, needs_approval, redact
 from .tools import Tool, ToolError
 
-MAX_STEPS = 12         # tool rounds per message, so a confused model cannot loop forever
+MAX_STEPS = 12
+
+# Specialists for mission steps: each sees only the tools its job needs (a researcher cannot type into your apps).
+ROLE_TOOLS = {
+    "researcher": {"web_search", "web_read", "research_report", "memory_list", "memory_save", "calculate", "time_now",
+                   "files_read", "files_list", "doc_read", "files_find", "conversations_search", "files_write", "doc_word"},
+    "writer": {"files_write", "files_read", "files_list", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read",
+               "files_find", "files_move", "files_versions", "files_restore", "files_compare", "memory_list", "time_now",
+               "calculate"},
+    "operator": {"app_open", "windows_list", "window_focus", "window_close", "keyboard_type", "keyboard_keys", "mouse_click",
+                 "screen_capture", "screen_compare", "screen_look", "settings_open", "system_status", "system_diagnose",
+                 "time_now"},
+    "analyst": {"calculate", "files_read", "files_list", "doc_read", "files_find", "files_duplicates", "files_compare",
+                "doc_sheet", "files_write", "system_status", "system_diagnose", "memory_list", "time_now"},
+}
+ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and compare sources, and cite them.",
+              "writer": "You are the writing specialist: produce clear, well-structured documents and files.",
+              "operator": "You are the computer operator: work the apps carefully, check the screen after each action.",
+              "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 APPROVAL_WAIT = 300.0  # seconds a permission prompt waits before it counts as "no"
 
 
@@ -53,6 +71,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Move \"{args.get('from', '?')}\" to \"{args.get('to', '?')}\" inside Atlas's folder."
     if tool == "research_report":
         return f"Research \"{args.get('question', '?')}\" on the web: several searches and page reads, then a report."
+    if tool == "watch_add":
+        return f"Watch {args.get('target', '?')} for changes (it is fetched again every {args.get('every_minutes', 60)} minutes)."
     if tool == "web_read":
         return f"Read the web page {args.get('url', '?')}."
     if tool == "web_search":
@@ -194,14 +214,14 @@ class Assistant:
         self.history = [{"role": m["role"], "content": m["text"]} for m in turns]
         self.history_provider = provider
 
-    async def chat(self, text: str, council: bool = False) -> dict[str, Any]:
+    async def chat(self, text: str, council: bool = False, debate: bool = False) -> dict[str, Any]:
         async with self.lock:
             s = self.settings()
             provider = brains.route(s, text)
             if not provider:
                 raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier; Local AI needs no key).")
-            if council:
-                return await self._council(s, text)
+            if council or debate:
+                return await self._council(s, text, debate)
             if provider != self.history_provider:
                 self._rebuild(provider)
             kind = PROVIDERS[provider]["kind"]
@@ -249,29 +269,33 @@ class Assistant:
             self._save()
             return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
 
-    async def _council(self, s: Settings, text: str) -> dict[str, Any]:
+    async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
         try:
-            r = await brains.council(s, system_prompt(s, self.memory_note()), text)
+            r = await (brains.debate if debate else brains.council)(s, system_prompt(s, self.memory_note()), text)
         except Exception:
             self.transcript.pop()
             raise
-        brain = {"council": r["members"], "judge": brains.label(r["judge"])}
+        brain = {"council": r["members"], "judge": brains.label(r["judge"]), "debate": debate}
         self.transcript.append({"role": "assistant", "text": r["answer"], "tools": [], "brain": brain, "at": time.time()})
         self.history_provider = None  # the next normal message rebuilds the context, council included
         self._save()
         self.audit("council", {"members": [m["provider"] for m in r["members"]], "judge": r["judge"]})
         return {"answer": r["answer"], "tools": [], "brain": brain}
 
-    async def work(self, instruction: str) -> tuple[str, list[dict[str, Any]]]:
+    async def work(self, instruction: str, role: str = "generalist") -> tuple[str, list[dict[str, Any]]]:
         """Do one task with all the tools, in its own conversation (mission steps). Sensitive tools still ask."""
         s = self.settings()
         provider = brains.route(s, "plan " + instruction)  # missions are complex: the strongest brain
         if not provider:
             raise llm.LLMError("No AI key yet. Add one in Settings.")
         kind, key, model = PROVIDERS[provider]["kind"], s.key_for(provider), brains.model_for(s, provider)
+        if role in ROLE_BRIEF:
+            instruction = ROLE_BRIEF[role] + "\n\n" + instruction
         history: list[dict[str, Any]] = [llm.user_message(instruction)]
-        specs = [t.spec() for n, t in self.tools.items() if n != "mission_start"]  # no missions inside missions
+        allowed = ROLE_TOOLS.get(role)
+        specs = [t.spec() for n, t in self.tools.items()
+                 if n != "mission_start" and (allowed is None or n in allowed or n.startswith("mcp_"))]
         used: list[dict[str, Any]] = []
         for _ in range(MAX_STEPS):
             reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), history, specs)

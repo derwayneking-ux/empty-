@@ -99,3 +99,41 @@ async def council(s: Settings, system: str, question: str) -> dict[str, Any]:
         final = await ask(s, judge, JUDGE_PROMPT, f"Question:\n{question}\n\n{listing}")
     return {"answer": final, "judge": judge, "members": [
         {"provider": p, "label": label(p), "ok": a is not None, "error": e} for p, a, e in results]}
+
+
+DEBATE_PROMPT = ("You are in a debate with other AI assistants about the question below. Read their answers critically: "
+                 "point out anything wrong, unsupported or missing, concede where they are right, and then give your own "
+                 "revised answer. Start the revised answer with 'Revised answer:'.")
+
+
+async def debate(s: Settings, system: str, question: str) -> dict[str, Any]:
+    """Round 1: members answer independently. Round 2: each sees the others' answers, critiques them and revises.
+    The strongest member judges the revised answers."""
+    have = available(s)
+    if len(have) < 2:
+        raise llm.LLMError("Debate needs keys for at least two AI brains (add another in Settings).")
+    members = [p for p in STRONGEST_FIRST if p in have][:3]
+
+    async def one(p: str, sys: str, q: str) -> tuple[str, str | None]:
+        try:
+            return p, await ask(s, p, sys, q)
+        except llm.LLMError:
+            return p, None
+
+    first = [(p, a) for p, a in await asyncio.gather(*(one(p, system, question) for p in members)) if a]
+    if len(first) < 2:
+        raise llm.LLMError("Fewer than two brains answered, so there was nothing to debate.")
+
+    def others(p: str) -> str:
+        return "\n\n".join(f"{label(q)} said:\n{a}" for q, a in first if q != p)
+
+    second = [(p, a) for p, a in await asyncio.gather(*(
+        one(p, DEBATE_PROMPT, f"Question:\n{question}\n\nYour first answer:\n{mine}\n\nThe others:\n{others(p)}")
+        for p, mine in first)) if a]
+    judge = members[0]
+    listing = "\n\n".join(f"{label(p)} after the debate:\n{a}" for p, a in second)
+    final = await ask(s, judge, JUDGE_PROMPT + " The members have already debated once; say what changed in the debate.",
+                      f"Question:\n{question}\n\n{listing}")
+    return {"answer": final, "judge": judge, "rounds": 2,
+            "members": [{"provider": p, "label": label(p), "ok": any(q == p for q, _ in second), "error": None}
+                        for p in members]}
