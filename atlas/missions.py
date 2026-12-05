@@ -29,7 +29,9 @@ PLAN_PROMPT = (
     "You plan missions for a personal assistant that can use tools: web search and reading pages, files and documents "
     "in its own folder (Word, Excel, PowerPoint, PDF), reminders, memory, a calculator, system diagnosis, and "
     "operating Windows apps. Break the objective into concrete steps that build on each other: as few as it really "
-    "needs (a simple task is one step, a big objective up to 8), and give each "
+    "needs (a simple task is one step, a big objective up to 8). Prefer the most direct tool: to create or change files, "
+    "documents or spreadsheets use the file and document tools, not an app with typing; operate apps only when the "
+    "objective is about the app itself. Give each "
     "step the specialist best suited to it: researcher (web and reading), writer (documents and files), operator "
     "(apps, windows, keyboard, the computer) or analyst (files, numbers, comparisons). Reply with JSON only, no prose: "
     "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}")
@@ -203,7 +205,9 @@ class Missions:
                       f"\n\nThis step ({st['n']} of {len(m['steps'])}): {st['title']}\nDone when: {st['check']}")
             if problem:
                 prompt += f"\n\nThe last attempt failed: {problem}\nTry a different approach."
-            answer, used = await self.work(prompt, st.get("role", "generalist"))
+            # The specialist tries first; a retry may use any tool, since a different approach often needs one.
+            role = st.get("role", "generalist") if st["attempts"] == 1 else "generalist"
+            answer, used = await self.work(prompt, role)
             st["tools"] += used
             failed_tools = [u["tool"] for u in used if not u.get("ok")]
             res = re.search(r"RESULT:\s*(.+)", answer, re.S)

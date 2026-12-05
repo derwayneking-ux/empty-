@@ -204,3 +204,31 @@ def test_planner_is_asked_for_as_few_steps_as_needed():
     from atlas.missions import PLAN_PROMPT
 
     assert "a simple task is one step" in PLAN_PROMPT and "2 to 8" not in PLAN_PROMPT
+
+
+def test_a_retry_may_use_any_tool(dirs):
+    roles = []
+    one = json.dumps({"steps": [{"title": "Make fruits.txt", "check": "saved", "role": "operator"}]})
+
+    async def go():
+        answers = [("FAILED: Notepad would not open.", [{"tool": "app_open", "ok": False}]),
+                   ("RESULT: fruits.txt saved", [{"tool": "files_write", "ok": True}])]
+
+        async def ask_ai(system, prompt):
+            return one if "plan missions" in system else COMPLETE
+
+        async def work(prompt, role="generalist"):
+            roles.append(role)
+            return answers.pop(0)
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Make fruits.txt"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and roles == ["operator", "generalist"]
+
+
+def test_planner_prefers_direct_tools():
+    from atlas.missions import PLAN_PROMPT
+
+    assert "not an app with typing" in PLAN_PROMPT
