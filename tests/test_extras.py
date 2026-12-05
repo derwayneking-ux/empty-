@@ -129,3 +129,33 @@ def test_simulation_mode_does_nothing_that_needs_permission(monkeypatch):
         assert any(e["action"] == "tool.simulated" for e in c.get("/api/activity").json())
     tool_msg = [m for m in seen[-1] if m["role"] == "tool"][0]["content"]
     assert tool_msg.startswith("SIMULATION (nothing was done): this would save the file")
+
+
+def test_erase_my_data_removes_every_copy(monkeypatch):
+    from atlas.config import data_dir
+
+    replies = iter(["hi"])
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        t = next(replies)
+        return llm.Reply(t, [], {"role": "assistant", "content": t})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        c.post("/api/chat", headers=H, json={"text": "secret plans"})
+        builtin.Memory(data_dir() / "memory.json").add("my secret")
+        tools = builtin.build_builtin_tools(builtin.Memory(data_dir() / "memory.json"))
+        run(tools["files_write"].run({"path": "a.txt", "content": "1"}))
+        run(tools["files_write"].run({"path": "a.txt", "content": "2"}))
+        (data_dir() / "screenshots").mkdir(exist_ok=True)
+        (data_dir() / "screenshots" / "x.png").write_bytes(b"png")
+        assert c.post("/api/privacy/erase", headers=H, json={"what": ["nonsense"]}).status_code == 400
+        r = c.post("/api/privacy/erase", headers=H, json={"what": ["memory", "conversations", "file_versions",
+                                                                     "screenshots", "activity"]}).json()
+        assert set(r["erased"]) == {"memory", "conversations", "file_versions", "screenshots", "activity"}
+        assert c.get("/api/chat").json()["messages"] == [] and c.get("/api/memory").json()["items"] == []
+        assert not (data_dir() / "versions").exists() and not (data_dir() / "screenshots").exists()
+        assert not (data_dir() / "conversation.json").exists() and not (data_dir() / "activity.log").exists()
+        assert (builtin.workspace() / "a.txt").read_text() == "2"  # the user's own files stay
+        assert c.get("/api/settings").json()["providers"][0]["has_key"]  # keys stay

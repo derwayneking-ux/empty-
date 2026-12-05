@@ -43,6 +43,17 @@ class ChatBody(BaseModel):
     debate: bool = False
 
 
+class EraseBody(BaseModel):
+    what: list[str] = Field(min_length=1, max_length=20)
+
+
+ERASABLE = {
+    "memory": ["memory.json"], "conversations": ["conversation.json", "conversations"],
+    "file_versions": ["versions"], "screenshots": ["screenshots"], "reminders": ["reminders.json"],
+    "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
+}
+
+
 class MissionBody(BaseModel):
     objective: str = Field(min_length=1, max_length=2000)
 
@@ -367,6 +378,33 @@ def create_app(port: int = 8765) -> FastAPI:
         from .capabilities import CAPABILITIES, summary
 
         return {"items": CAPABILITIES, "summary": summary()}
+
+    @app.post("/api/privacy/erase")
+    async def erase(body: EraseBody) -> dict[str, Any]:
+        """Delete stored information and every copy Atlas keeps of it. Settings and keys are not touched here."""
+        import shutil
+
+        unknown = [w for w in body.what if w not in ERASABLE]
+        if unknown:
+            raise HTTPException(400, f"Unknown: {', '.join(unknown)}. Choose from {', '.join(ERASABLE)}.")
+        done = []
+        for w in body.what:
+            for name in ERASABLE[w]:
+                p = data_dir() / name
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                elif p.exists():
+                    p.unlink()
+            done.append(w)
+        if "conversations" in done:
+            assistant.history, assistant.history_provider, assistant.transcript = [], None, []
+        if "missions" in done:
+            for t in list(missions_box.get("m").tasks.values()) if "m" in missions_box else []:
+                t.cancel()
+            missions_box.pop("m", None)
+        if "activity" not in done:
+            audit("privacy.erased", {"what": done})
+        return {"erased": done}
 
     @app.get("/api/alerts")
     async def alerts_due() -> list[dict[str, Any]]:

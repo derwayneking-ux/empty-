@@ -68,6 +68,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Memory", "name": "Remember facts you ask it to; see and delete them", "status": "tested", "note": "",
      "test": "test_builtin.py::test_memory*, e2e robot"},
     {"group": "Memory", "name": "Conversations kept across restarts", "status": "tested", "note": "", "test": "test_builtin.py"},
+    {"group": "Memory", "name": "Erase my data: memory, conversations, old file versions, screenshots, reminders, missions, "
+     "watches, activity, with every stored copy", "status": "tested", "note": "Settings > Erase my data.",
+     "test": "test_extras.py::test_erase_my_data_removes_every_copy, e2e robot"},
     {"group": "Memory", "name": "Search previous conversations", "status": "tested", "note": "New conversation archives the old one.",
      "test": "test_extras.py::test_search_past_conversations"},
     {"group": "Memory", "name": "Knowledge graph connecting documents, projects and decisions", "status": "planned", "note": "", "test": ""},

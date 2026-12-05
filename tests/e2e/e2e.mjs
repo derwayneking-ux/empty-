@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "voice consent", "read aloud saved", "activity log", "turn off"];
+  "names", "voice consent", "read aloud saved", "activity log", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -311,6 +311,13 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Activity");
       await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
       await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+    });
+    await step("erase my data", async () => {
+      await tab("Settings");
+      await page.check('#erase-what input[value="file_versions"]');
+      await page.check('#erase-what input[value="screenshots"]');
+      await page.click("#erase-go");
+      await page.locator("#s-msg", { hasText: "Erased: file_versions, screenshots" }).waitFor();
     });
     await step("turn off", async () => {
       answer = true;

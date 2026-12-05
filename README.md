@@ -83,6 +83,9 @@ atlas-cli mcp import servers.json (or - to read what you paste)
   both ask you first. Pages on your own computer or local network are refused. If you use 🎤 speech input, Edge (or Chrome) sends your voice to Microsoft's (or Google's) online
   speech service to turn it into text; Atlas asks before the first use. Read-aloud uses Windows' voices. Atlas
   itself has no telemetry, no account and no analytics.
+- **Erase my data** (Settings) deletes memory, conversations, old file versions, screenshots, reminders, missions,
+  watches or the activity log, with every copy Atlas keeps. Screenshots stay on your computer (the newest 50 are
+  kept) unless you ask Atlas to look at one, which asks first.
 
 Remaining risks: a local MCP server is a program running as you (only add ones you trust; Probe asks first). The
 OpenClaw preset pins openclaw-mcp 2.0.0, but npx picks its dependencies within their version ranges.

@@ -242,6 +242,22 @@
         <label class="check small"><input type="checkbox" id="s-simulate"> Simulation mode (Atlas describes what it
           would do instead of doing anything that needs your permission)</label>
       </div>
+      <div class="card">
+        <h3>Erase my data</h3>
+        <p class="muted small">Deletes the chosen information and every copy Atlas keeps of it. Your settings and keys
+          stay (remove keys in AI brains). Files you made in Atlas's folder are yours and are not touched.</p>
+        <div class="chips" id="erase-what">
+          <label class="check"><input type="checkbox" value="memory"> Memory</label>
+          <label class="check"><input type="checkbox" value="conversations"> Conversations</label>
+          <label class="check"><input type="checkbox" value="file_versions"> Old file versions</label>
+          <label class="check"><input type="checkbox" value="screenshots"> Screenshots</label>
+          <label class="check"><input type="checkbox" value="reminders"> Reminders</label>
+          <label class="check"><input type="checkbox" value="missions"> Missions</label>
+          <label class="check"><input type="checkbox" value="watches"> Watches</label>
+          <label class="check"><input type="checkbox" value="activity"> Activity log</label>
+        </div>
+        <div class="row"><button class="danger" id="erase-go">Erase selected</button></div>
+      </div>
       <p class="muted small" id="s-folder"></p>
       <p class="small" id="s-msg"></p>
     </section>

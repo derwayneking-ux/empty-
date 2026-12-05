@@ -548,6 +548,18 @@ $("s-key-save").addEventListener("click", async () => {
   } catch (e) { settingsMsg(e.message, true); }
 });
 
+$("erase-go").addEventListener("click", async () => {
+  const what = [...document.querySelectorAll("#erase-what input:checked")].map((i) => i.value);
+  if (!what.length) { settingsMsg("Choose what to erase first.", true); return; }
+  if (!confirm(`Erase ${what.join(", ")}? This cannot be undone.`)) return;
+  try {
+    const r = await api("/api/privacy/erase", { method: "POST", body: { what } });
+    document.querySelectorAll("#erase-what input").forEach((i) => { i.checked = false; });
+    if (r.erased.includes("conversations")) $("messages").replaceChildren();
+    settingsMsg(`Erased: ${r.erased.join(", ")}.`);
+  } catch (e) { settingsMsg(e.message, true); }
+});
+
 // ------------------------------------------------------------------ activity
 async function loadActivity() {
   try {
