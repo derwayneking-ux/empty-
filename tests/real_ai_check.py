@@ -100,8 +100,9 @@ try:
           f"asked {[a['tool'] for a in asked]}, file {'exists' if f.exists() else 'missing'}")
 
     r, asked = chat_with_approvals("Save a text file called secret.txt containing: hello", allow=False)
-    check("refused write leaves nothing", bool(asked) and not (work / "secret.txt").exists(),
-          f"asked {[a['tool'] for a in asked]}, answer {r['answer'][:100]!r}")
+    check("refused write leaves nothing, and Atlas says so whatever the AI claims",
+          bool(asked) and not (work / "secret.txt").exists() and "was not run because you did not allow it" in r["answer"],
+          f"asked {[a['tool'] for a in asked]}, answer {r['answer'][-160:]!r}")
 
     m = call("POST", "/api/missions", {"objective": "Create a text file named fruits.txt that lists three fruits, "
                                                     "one per line."})

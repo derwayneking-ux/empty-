@@ -73,13 +73,17 @@ def test_a_failed_step_is_retried_with_a_different_approach(dirs):
 
 def test_a_step_that_keeps_failing_stops_the_mission_honestly(dirs):
     async def go():
-        d = director(dirs, [("FAILED: no access", [])] * 3)
+        # every attempt fails, also after two new plans: the mission ends as failed and says so
+        d = director(dirs, [("FAILED: no access", [])] * 9)
         return await finish(d, d.start("Objective"))
 
     m = asyncio.run(go())
-    assert m["status"] == "failed" and m["steps"][0]["status"] == "failed" and m["steps"][0]["attempts"] == 3
-    assert m["steps"][1]["status"] == "pending"
-    assert "Status: **failed**" in (builtin.workspace() / m["report_file"]).read_text()
+    assert m["status"] == "failed" and m["replans"] == 2
+    # each new plan replaces the rest of the old one
+    assert [s["status"] for s in m["steps"]] == ["replaced", "replaced", "failed", "pending"]
+    assert all(s["attempts"] == 3 for s in m["steps"] if s["status"] != "pending")
+    report = (builtin.workspace() / m["report_file"]).read_text()
+    assert "Status: **failed**" in report and "↺" in report
 
 
 def test_a_claim_without_a_result_line_does_not_count(dirs):
@@ -255,3 +259,32 @@ def test_a_brain_that_does_not_answer_is_one_failed_attempt(dirs):
     m = asyncio.run(go())
     assert m["status"] == "done" and m["steps"][0]["attempts"] == 2
     assert any("did not answer" in x["text"] for x in m["log"])
+
+
+def test_a_failed_step_leads_to_a_new_plan_that_avoids_it(dirs):
+    plans = [json.dumps({"steps": [{"title": "Open Notepad", "check": "open", "role": "operator"},
+                                   {"title": "Type the fruits", "check": "typed", "role": "operator"}]}),
+             json.dumps({"steps": [{"title": "Save fruits.txt with the file tool", "check": "saved", "role": "writer"}]})]
+    asked = []
+
+    async def go():
+        answers = [("FAILED: Notepad is not installed.", [{"tool": "app_open", "ok": False}])] * 3 + \
+                  [("RESULT: fruits.txt saved", [{"tool": "files_write", "ok": True}])]
+
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                asked.append(prompt)
+                return plans.pop(0)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            return answers.pop(0)
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create fruits.txt listing three fruits"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["replans"] == 1
+    assert [(s["title"], s["status"]) for s in m["steps"]] == [
+        ("Open Notepad", "replaced"), ("Save fruits.txt with the file tool", "done")]
+    assert "Notepad is not installed" in asked[1] and "do not plan them again" in asked[1]

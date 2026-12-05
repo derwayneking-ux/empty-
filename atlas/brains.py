@@ -56,12 +56,17 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in _STOP}
 
 
+def intended_tools(text: str) -> list[str]:
+    want = _stems(text)
+    return list(dict.fromkeys(n for words, names in INTENTS if want & words for n in names))
+
+
 def pick_tools(specs: list[dict[str, Any]], text: str, limit: int = 16, keep: list[str] = ()) -> list[dict[str, Any]]:
     """The tools to offer a small brain for this request: the core ones, the ones used just before (so "yes, go on"
     works), then the best keyword matches."""
     by_name = {t["name"]: t for t in specs}
     want = _stems(text)
-    intended = [n for words, names in INTENTS if want & words for n in names]
+    intended = intended_tools(text)
     chosen = [by_name[n] for n in dict.fromkeys([*CORE_TOOLS, *keep, *intended]) if n in by_name][:limit + 4]
     scored = []
     for t in specs:

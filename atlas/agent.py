@@ -34,6 +34,23 @@ ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and com
               "writer": "You are the writing specialist: produce clear, well-structured documents and files.",
               "operator": "You are the computer operator: work the apps carefully, check the screen after each action.",
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
+DENIED = "The user did not allow this."
+
+
+def atlas_note(used: list[dict[str, Any]]) -> str:
+    """Atlas's own line under an answer, saying plainly what did not happen, whatever the AI wrote. Only tools whose
+    last call in this answer did not work are listed (a failure the AI then fixed is not a problem)."""
+    last: dict[str, dict[str, Any]] = {}
+    for u in used:
+        last[u["tool"]] = u
+    bad = [u for u in last.values() if not u["ok"]]
+    if not bad:
+        return ""
+    parts = [f"{u['tool']} was not run because you did not allow it" if u.get("denied")
+             else f"{u['tool']} did not work ({u.get('why', 'it failed')})" for u in bad]
+    return "\n\n— Atlas: " + "; ".join(parts) + "."
+
+
 APPROVAL_WAIT = 300.0  # seconds a permission prompt waits before it counts as "no"
 
 
@@ -190,7 +207,7 @@ class Assistant:
         if needs_approval(risk):
             allowed = await self._ask(name, args, risk)
             if not allowed:
-                return "The user did not allow this. Do not try it again unless they ask.", True
+                return DENIED + " Do not try it again unless they ask.", True
         self.audit("tool.run", {"tool": name, "arguments": args})
         try:
             res = await tool.run(args)
@@ -232,17 +249,22 @@ class Assistant:
             kind = PROVIDERS[provider]["kind"]
             key, model = s.key_for(provider), brains.model_for(s, provider)
             specs = [t.spec() for t in self.tools.values()]
+            system = system_prompt(s, self.memory_note())
             if provider in brains.SMALL_CONTEXT:
                 last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
                 specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
+                fit = [n for n in brains.intended_tools(text) if any(t["name"] == n for t in specs)]
+                if fit:  # small brains pick better with a pointer
+                    system += f"\n\nTools that fit this request: {', '.join(fit)}."
             start = len(self.history)
             self.history.append(llm.user_message(text))
             self.transcript.append({"role": "user", "text": text, "at": time.time()})
             used: list[dict[str, Any]] = []
+            outcomes: list[dict[str, Any]] = []  # with why a tool did not work, for Atlas's own note
             checked = None
             try:
                 for _ in range(MAX_STEPS):
-                    reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), self.history, specs)
+                    reply = await llm.complete(provider, key, model, system, self.history, specs)
                     self.history.append(reply.assistant_message)
                     if not reply.tool_calls:
                         break
@@ -250,11 +272,12 @@ class Assistant:
                     for call in reply.tool_calls:
                         out, err = await self.run_tool(call.name, call.arguments)
                         used.append({"tool": call.name, "ok": not err})
+                        outcomes.append({"tool": call.name, "ok": not err, "denied": out.startswith(DENIED), "why": out[:160]})
                         results.append((call, out, err))
                     self.history.extend(llm.tool_results_messages(kind, results))
                 else:
                     reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
-                answer = reply.text or "(no answer)"
+                answer = (reply.text or "(no answer)") + atlas_note(outcomes)
                 if s.verify_answers and reply.text and not reply.stopped:
                     answer, corrected = await brains.self_check(s, provider, text, answer)
                     checked = "corrected" if corrected else "ok"

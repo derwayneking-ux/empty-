@@ -168,7 +168,9 @@ def test_tool_calls_wait_for_permission(tmp_path, client, monkeypatch, allow):
 
     decided, r = asyncio.run(go())
     assert decided == 1 and r.status_code == 200, r.text
-    assert r.json()["answer"] == "done" and r.json()["tools"] == [{"tool": "mcp_call", "ok": allow}]
+    # whatever the AI says, when the call was refused Atlas adds its own plain line saying so
+    expected = "done" if allow else "done\n\n— Atlas: mcp_call was not run because you did not allow it."
+    assert r.json()["answer"] == expected and r.json()["tools"] == [{"tool": "mcp_call", "ok": allow}]
     tool_msg = next(m for m in seen[1]["history"] if m["role"] == "tool")
     if allow:
         assert "echo: hello" in tool_msg["content"] and "<untrusted_content" in tool_msg["content"]

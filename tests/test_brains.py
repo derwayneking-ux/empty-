@@ -114,3 +114,16 @@ def test_local_ai_not_running_is_explained(monkeypatch):
     monkeypatch.setattr(llm.httpx, "AsyncClient", lambda *a, **kw: real(*a, **{**kw, "transport": httpx.MockTransport(refuse)}))
     with pytest.raises(llm.LLMError, match="Ollama"):
         asyncio.run(llm.complete("ollama", "local", "llama3.2", "s", [llm.user_message("hi")], []))
+
+
+def test_atlas_says_plainly_what_did_not_happen():
+    from atlas.agent import atlas_note
+
+    assert atlas_note([{"tool": "calculate", "ok": True, "denied": False, "why": "4"}]) == ""
+    note = atlas_note([{"tool": "files_write", "ok": False, "denied": True, "why": "The user did not allow this."},
+                       {"tool": "web_read", "ok": False, "denied": False, "why": "That page could not be reached."}])
+    assert note == ("\n\n— Atlas: files_write was not run because you did not allow it; web_read did not work "
+                    "(That page could not be reached.).")
+    # a failure the AI then fixed with the same tool is not reported
+    assert atlas_note([{"tool": "files_read", "ok": False, "denied": False, "why": "no such file"},
+                       {"tool": "files_read", "ok": True, "denied": False, "why": "hello"}]) == ""

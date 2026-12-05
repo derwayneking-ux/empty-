@@ -19,6 +19,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "real", "note": "Checked with the local model llama3.2 (Ollama) on every build: it answered, used the "
      "calculator for real, saved a memory, wrote a file only after permission and wrote nothing when refused. Cloud "
      "brains were not checked from the build machine (no keys there).", "test": "build.yml real-ai: real_ai_check.py"},
+    {"group": "Intelligence", "name": "Never passes on a false claim: Atlas adds its own line when a tool was refused or failed",
+     "status": "real", "note": "Found by the real-AI check, where the model said it had saved a file the user had refused.",
+     "test": "test_brains.py::test_atlas_says_plainly_what_did_not_happen; build.yml real-ai"},
     {"group": "Intelligence", "name": "Small local brains get the tools that fit the request (and a big enough window)",
      "status": "tested", "note": "Found by the real-AI check: all 60+ tools did not fit a local model's window.",
      "test": "test_ollama.py"},
@@ -37,8 +40,12 @@ CAPABILITIES: list[dict[str, str]] = [
     # 2. Missions
     {"group": "Missions", "name": "Mission Director: plan, work step by step, verify, report with evidence", "status": "tested",
      "note": "", "test": "test_missions.py"},
-    {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested", "note": "Two retries.",
-     "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach"},
+    {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested",
+     "note": "Two retries; a retry may use any tool.",
+     "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},
+    {"group": "Missions", "name": "Adaptive planning: a new plan for the rest when a step keeps failing", "status": "tested",
+     "note": "Up to two new plans per mission; the failed step stays in the report, marked replaced.",
+     "test": "test_missions.py::test_a_failed_step_leads_to_a_new_plan_that_avoids_it"},
     {"group": "Missions", "name": "Resume an interrupted mission after a restart", "status": "tested", "note": "",
      "test": "test_missions.py::test_interrupted_mission_resumes_from_its_next_step"},
     {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},

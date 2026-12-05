@@ -50,6 +50,7 @@ VERIFY_PROMPT = (
     "not count.")
 
 MAX_RETRIES = 2
+MAX_REPLANS = 2  # new plans after a step fails every attempt
 
 
 def _json(text: str) -> Any:
@@ -151,15 +152,21 @@ class Missions:
                 await self._plan(m)
             m["status"] = "running"
             self.save(m)
-            for st in m["steps"]:
-                if st["status"] == "done":
+            i = 0
+            while i < len(m["steps"]):
+                st = m["steps"][i]
+                i += 1
+                if st["status"] in ("done", "replaced"):
                     continue
-                if not await self._do_step(m, st):
-                    m["status"] = "failed"
-                    self._log(m, f"Step {st['n']} failed after {st['attempts']} attempts; the mission stops here.")
-                    self._report(m)
-                    self.save(m)
-                    return
+                if await self._do_step(m, st):
+                    continue
+                if m.get("replans", 0) < MAX_REPLANS and await self._replan(m, st):
+                    continue  # the new steps come right after the failed one
+                m["status"] = "failed"
+                self._log(m, f"Step {st['n']} failed after {st['attempts']} attempts; the mission stops here.")
+                self._report(m)
+                self.save(m)
+                return
             m["status"] = "verifying"
             self.save(m)
             await self._verify(m)
@@ -179,19 +186,46 @@ class Missions:
         self._log(m, "Planning.")
         hint = self.hints()
         raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else ""))
-        try:
-            steps = [s for s in _json(raw).get("steps", []) if isinstance(s, dict) and s.get("title")][:8]
-        except (ValueError, AttributeError):
-            steps = []
+        steps = self._parse_steps(raw)
         if not steps:
             steps = [{"title": m["objective"], "check": "The objective is achieved."}]
             self._log(m, "The plan could not be read, so the mission runs as one step.")
-        m["steps"] = [{"n": i, "title": str(s["title"])[:300], "check": str(s.get("check", ""))[:300],
-                       "role": s.get("role") if s.get("role") in ROLES else "generalist",
-                       "status": "pending", "attempts": 0, "result": None, "tools": []}
-                      for i, s in enumerate(steps, 1)]
+        m["steps"] = self._new_steps(steps, 1)
         self._log(m, f"Plan: {len(m['steps'])} steps.")
         self.save(m)
+
+    def _parse_steps(self, raw: str) -> list[dict[str, Any]]:
+        try:
+            return [s for s in _json(raw).get("steps", []) if isinstance(s, dict) and s.get("title")][:8]
+        except (ValueError, AttributeError):
+            return []
+
+    def _new_steps(self, steps: list[dict[str, Any]], first: int) -> list[dict[str, Any]]:
+        return [{"n": i, "title": str(s["title"])[:300], "check": str(s.get("check", ""))[:300],
+                 "role": s.get("role") if s.get("role") in ROLES else "generalist",
+                 "status": "pending", "attempts": 0, "result": None, "tools": []}
+                for i, s in enumerate(steps, first)]
+
+    async def _replan(self, m: dict[str, Any], failed: dict[str, Any]) -> bool:
+        """Adaptive planning: when a step fails every attempt, make a new plan for the rest that avoids what failed."""
+        m["replans"] = m.get("replans", 0) + 1
+        self._log(m, f"Step {failed['n']} failed; making a new plan for the rest (new plan {m['replans']}).")
+        done = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] == "done") or "(nothing yet)"
+        tried = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] in ("failed", "replaced"))
+        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}\n\nAlready done:\n{done}\n\nThese steps failed, "
+                                f"so do not plan them again; reach the objective another way:\n{tried}")
+        steps = self._parse_steps(raw)
+        if not steps:
+            self._log(m, "The new plan could not be read.")
+            return False
+        failed["status"] = "replaced"
+        at = m["steps"].index(failed) + 1
+        rest = [x for x in m["steps"][at:] if x["status"] == "done"]
+        new = self._new_steps(steps, max(x["n"] for x in m["steps"]) + 1)
+        m["steps"] = m["steps"][:at] + new + rest
+        self._log(m, f"New plan: {len(new)} steps.")
+        self.save(m)
+        return True
 
     async def _do_step(self, m: dict[str, Any], st: dict[str, Any]) -> bool:
         problem = ""
@@ -249,7 +283,7 @@ class Missions:
         self._log(m, ("Verified complete: " if m["verdict"]["complete"] else "Not complete: ") + m["verdict"]["verdict"])
 
     def _report(self, m: dict[str, Any]) -> None:
-        mark = {"done": "✓", "failed": "✗", "pending": "·", "running": "…"}
+        mark = {"done": "✓", "failed": "✗", "pending": "·", "running": "…", "replaced": "↺"}
         lines = [f"# Mission: {m['objective']}", "", f"Status: **{m['status']}**  ",
                  f"Started {datetime.fromtimestamp(m['created']):%d %b %Y %H:%M}", ""]
         if m.get("verdict"):
