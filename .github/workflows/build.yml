@@ -84,6 +84,8 @@ jobs:
         run: python tests/windows_control_check.py
       - name: Real software install (winget search, install, run)
         run: python tests/windows_software_check.py
+      - name: Real UI Automation (fill a form, tick, press, refuse a greyed-out button; Edge tabs)
+        run: python tests/windows_uia_check.py
 
   windows-installer:
     needs: tests
