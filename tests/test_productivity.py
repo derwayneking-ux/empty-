@@ -144,7 +144,7 @@ def test_research_report_reads_sources_and_cites(monkeypatch):
     assert "It is so [1][2]" in out.output and "2 sources read" in out.output and "HTTP 404" in out.output
     assert "<untrusted_content" in seen["prompt"] and "Cite every claim" in seen["system"]
     saved = list((builtin.workspace() / "Research").glob("*.md"))
-    assert len(saved) == 1 and "It is so" in saved[0].read_text()
+    assert len(saved) == 1 and "It is so" in saved[0].read_text(encoding="utf-8")
 
 
 def test_reading_a_spreadsheet_does_not_keep_it_open(tmp_path, monkeypatch):

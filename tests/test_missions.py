@@ -52,7 +52,7 @@ def test_mission_plans_works_verifies_and_reports(dirs):
     m = asyncio.run(go())
     assert m["status"] == "done" and [s["status"] for s in m["steps"]] == ["done", "done"]
     assert m["steps"][1]["result"] == "summary.docx saved" and m["verdict"]["complete"]
-    report = (builtin.workspace() / m["report_file"]).read_text()
+    report = (builtin.workspace() / m["report_file"]).read_text(encoding="utf-8")
     assert "Status: **done**" in report and "Evidence (tools that ran): doc_word" in report
 
 
@@ -82,7 +82,7 @@ def test_a_step_that_keeps_failing_stops_the_mission_honestly(dirs):
     # each new plan replaces the rest of the old one
     assert [s["status"] for s in m["steps"]] == ["replaced", "replaced", "failed", "pending"]
     assert all(s["attempts"] == 3 for s in m["steps"] if s["status"] != "pending")
-    report = (builtin.workspace() / m["report_file"]).read_text()
+    report = (builtin.workspace() / m["report_file"]).read_text(encoding="utf-8")
     assert "Status: **failed**" in report and "↺" in report
 
 

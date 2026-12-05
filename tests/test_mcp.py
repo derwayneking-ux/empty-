@@ -131,7 +131,7 @@ def test_registry_round_trip(tmp_path):
     assert reg.servers() == {}
     reg.upsert("b", {"command": "python", "args": ["s.py"]})
     reg.upsert("a", {"type": "http", "url": "http://127.0.0.1:9/mcp"})
-    saved = json.loads(reg.path.read_text())
+    saved = json.loads(reg.path.read_text(encoding="utf-8"))
     assert list(saved["mcpServers"]) == ["a", "b"]  # the common mcpServers shape, so README snippets paste in
     assert set(reg.servers()) == {"a", "b"}
     assert reg.remove("a") and not reg.remove("a")

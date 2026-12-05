@@ -88,7 +88,7 @@ try:
     step("a greyed-out button is not pressed", lambda: expect(refused(), "pressed a disabled button"))
     step("press Submit", lambda: uia.run("press", "Atlas UIA Test", "Submit", kind="Button"))
     got = step("the form received what Atlas filled in", lambda: wait_for(
-        lambda: out_file.exists() and out_file.read_text(), "the form's result", 10))
+        lambda: out_file.exists() and out_file.read_text(encoding="utf-8"), "the form's result", 10))
     step("…exactly", lambda: expect(got == "Ada Lovelace|True", got))
 
     def missing():

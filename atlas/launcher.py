@@ -67,7 +67,7 @@ def running_port() -> int | None:
     """The port of an Atlas that is already running, if any."""
     candidates = [DEFAULT_PORT]
     try:
-        candidates.insert(0, int(_port_file().read_text().strip()))
+        candidates.insert(0, int(_port_file().read_text(encoding="utf-8").strip()))
     except (OSError, ValueError):
         pass
     return next((p for p in dict.fromkeys(candidates) if atlas_on(p)), None)

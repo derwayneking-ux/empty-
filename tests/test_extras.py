@@ -37,7 +37,7 @@ def test_every_overwrite_can_be_undone():
     vs = run(tools["files_versions"].run({"path": "notes.txt"})).data["versions"]
     assert len(vs) == 1
     run(tools["files_restore"].run({"path": "notes.txt", "version": vs[0]["id"]}))
-    assert (builtin.workspace() / "notes.txt").read_text() == "first"
+    assert (builtin.workspace() / "notes.txt").read_text(encoding="utf-8") == "first"
     assert len(builtin.versions(builtin.workspace() / "notes.txt")) == 2  # the restore itself can be undone
     for bad in ["../x", "nope", ""]:
         with pytest.raises(ToolError):
@@ -157,5 +157,5 @@ def test_erase_my_data_removes_every_copy(monkeypatch):
         assert c.get("/api/chat").json()["messages"] == [] and c.get("/api/memory").json()["items"] == []
         assert not (data_dir() / "versions").exists() and not (data_dir() / "screenshots").exists()
         assert not (data_dir() / "conversation.json").exists() and not (data_dir() / "activity.log").exists()
-        assert (builtin.workspace() / "a.txt").read_text() == "2"  # the user's own files stay
+        assert (builtin.workspace() / "a.txt").read_text(encoding="utf-8") == "2"  # the user's own files stay
         assert c.get("/api/settings").json()["providers"][0]["has_key"]  # keys stay

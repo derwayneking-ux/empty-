@@ -77,7 +77,7 @@ def test_keys_are_saved_privately_and_never_shown(client, data):
     if os.name != "nt":
         assert stat.S_IMODE((data / "settings.json").stat().st_mode) == 0o600
     # the activity log records that a key was saved, not the key
-    assert "gsk_" not in (data / "activity.log").read_text()
+    assert "gsk_" not in (data / "activity.log").read_text(encoding="utf-8")
 
 
 def test_key_must_be_one_line(client):
@@ -344,8 +344,8 @@ def test_activity_log_stays_small(client, data, monkeypatch):
 def test_keys_are_encrypted_on_windows(client, data):
     key = "gsk_" + "d" * 40
     client.post("/api/keys", headers=H, json={"provider": "groq", "key": key})
-    stored = json.loads((data / "settings.json").read_text())["keys"]["groq"]
-    assert stored.startswith("dpapi:") and key not in (data / "settings.json").read_text()
+    stored = json.loads((data / "settings.json").read_text(encoding="utf-8"))["keys"]["groq"]
+    assert stored.startswith("dpapi:") and key not in (data / "settings.json").read_text(encoding="utf-8")
     assert Settings.load().key_for("groq") == key
 
 

@@ -125,7 +125,7 @@ def test_through_the_app(monkeypatch):
         assert c.post("/api/chat", headers=H, json={"text": "draft a note to Sam"}).json()["answer"] == "Drafted."
         th.join()
         drafts = list((builtin.workspace() / "Drafts").glob("*.txt"))
-        assert len(drafts) == 1 and "Friday at 7?" in drafts[0].read_text()
+        assert len(drafts) == 1 and "Friday at 7?" in drafts[0].read_text(encoding="utf-8")
         assert c.get("/api/vault", params={"q": "blue car"}).json()[0]["source"] == "decision"
         d = c.get("/api/decisions").json()[0]
         assert c.delete(f"/api/items/decisions/{d['id']}", headers=H).json() == {"ok": True}

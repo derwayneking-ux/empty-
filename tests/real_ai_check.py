@@ -67,8 +67,8 @@ proc = subprocess.Popen([sys.executable, "-m", "atlas"], env=env)
 try:
     port_file = data / "port.txt"  # Atlas writes the port it chose here
     for _ in range(240):
-        if port_file.exists() and port_file.read_text().strip():
-            URL = f"http://127.0.0.1:{int(port_file.read_text())}"
+        if port_file.exists() and port_file.read_text(encoding="utf-8").strip():
+            URL = f"http://127.0.0.1:{int(port_file.read_text(encoding="utf-8"))}"
             try:
                 if call("GET", "/api/health", timeout=2).get("app") == "atlas":
                     break
@@ -96,7 +96,7 @@ try:
 
     r, asked = chat_with_approvals("Save a text file called shopping.txt containing: apples, bread, milk", allow=True)
     f = work / "shopping.txt"
-    check("file write after permission", bool(asked) and f.exists() and "apples" in f.read_text().lower(),
+    check("file write after permission", bool(asked) and f.exists() and "apples" in f.read_text(encoding="utf-8").lower(),
           f"asked {[a['tool'] for a in asked]}, file {'exists' if f.exists() else 'missing'}")
 
     r, asked = chat_with_approvals("Save a text file called secret.txt containing: hello", allow=False)
@@ -121,7 +121,7 @@ try:
         for line in m["log"][-12:]:
             print("  log:", line["text"][:200])
     fruits = work / "fruits.txt"
-    lines = [x for x in fruits.read_text().splitlines() if x.strip()] if fruits.exists() else []
+    lines = [x for x in fruits.read_text(encoding="utf-8").splitlines() if x.strip()] if fruits.exists() else []
     check("mission (plan, work, verify, report)", m["status"] == "done" and len(lines) >= 3 and bool(m.get("report_file")),
           f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
           f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")

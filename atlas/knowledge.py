@@ -304,7 +304,7 @@ def benchmark_checks() -> list[tuple[str, Callable[[], bool]]]:
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "x"
             write_private(p, "ok")
-            return p.read_text() == "ok"
+            return p.read_text(encoding="utf-8") == "ok"
 
     return [
         ("calculator", lambda: calculate("2 * (3 + 4)") == 14),

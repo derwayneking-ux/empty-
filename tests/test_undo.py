@@ -28,13 +28,13 @@ def test_undo_reverses_changes_newest_first(ws):
 
     assert "Removed budget.xlsx" in builtin.undo_last() and not (ws / "budget.xlsx").exists()
     assert "back to notes.txt" in builtin.undo_last()
-    assert (ws / "notes.txt").read_text() == "second" and not (ws / "Archive/notes.txt").exists()
-    assert "earlier version" in builtin.undo_last() and (ws / "notes.txt").read_text() == "first"
+    assert (ws / "notes.txt").read_text(encoding="utf-8") == "second" and not (ws / "Archive/notes.txt").exists()
+    assert "earlier version" in builtin.undo_last() and (ws / "notes.txt").read_text(encoding="utf-8") == "first"
     assert "Removed notes.txt" in builtin.undo_last() and not (ws / "notes.txt").exists()
     with pytest.raises(ToolError, match="nothing to undo"):
         builtin.undo_last()
     # nothing was lost: every content that undo replaced or removed is still a kept version
-    kept = {(builtin._versions_dir(ws / "notes.txt") / v["id"]).read_text() for v in builtin.versions(ws / "notes.txt")}
+    kept = {(builtin._versions_dir(ws / "notes.txt") / v["id"]).read_text(encoding="utf-8") for v in builtin.versions(ws / "notes.txt")}
     assert {"first", "second"} <= kept
 
 
@@ -44,11 +44,11 @@ def test_undo_never_overwrites(ws):
     (ws / "a.txt").write_text("someone made a new a.txt")
     with pytest.raises(ToolError, match="never overwrites"):
         builtin.undo_last()
-    assert (ws / "a.txt").read_text() == "someone made a new a.txt" and (ws / "b.txt").read_text() == "A"
+    assert (ws / "a.txt").read_text(encoding="utf-8") == "someone made a new a.txt" and (ws / "b.txt").read_text(encoding="utf-8") == "A"
     assert builtin.changes()[0]["what"] == "moved a.txt to b.txt"  # still there to retry once the way is clear
     (ws / "a.txt").unlink()
     builtin.undo_last()
-    assert (ws / "a.txt").read_text() == "A"
+    assert (ws / "a.txt").read_text(encoding="utf-8") == "A"
 
 
 def test_self_test_scratch_files_are_not_in_the_undo_list(ws):
