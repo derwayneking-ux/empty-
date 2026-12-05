@@ -254,7 +254,8 @@ class Missions:
             # Some models do the work with tools but leave out the RESULT line: then their answer is the result (the
             # final check still judges it against what really ran). A bare claim with no tool doing anything does not
             # count.
-            unmarked = not res and not fail and answer.strip() and used and not failed_tools
+            looks_like_a_call = bool(re.fullmatch(r'\s*(```\w*)?\s*\{\s*"name"\s*:.*\}\s*(```)?\s*', answer, re.S))
+            unmarked = not res and not fail and answer.strip() and used and not failed_tools and not looks_like_a_call
             if (res and not fail) or unmarked:
                 st["status"], st["result"] = "done", (res.group(1) if res else answer).strip()[:2000]
                 self._log(m, f"Step {st['n']} done.")

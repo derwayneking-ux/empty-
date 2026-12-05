@@ -163,6 +163,7 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
 # --------------------------------------------------------------------------- local AI (Ollama's own API)
 
 OLLAMA_CONTEXT = 8192  # tokens. Ollama's default window is small and it cuts prompts silently, dropping the tools.
+OLLAMA_MAX_ANSWER = 2048  # tokens. Ollama's default is no limit, and a small model can repeat itself for ever.
 
 
 def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
@@ -215,7 +216,8 @@ def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None
 
 async def _ollama(base_url: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
                   timeout: float) -> Reply:
-    body: dict[str, Any] = {"model": model, "stream": False, "options": {"num_ctx": OLLAMA_CONTEXT},
+    body: dict[str, Any] = {"model": model, "stream": False,
+                            "options": {"num_ctx": OLLAMA_CONTEXT, "num_predict": OLLAMA_MAX_ANSWER},
                             "messages": [{"role": "system", "content": system}, *map(_for_ollama, history)]}
     if tools:
         body["tools"] = [{"type": "function", "function": t} for t in tools]

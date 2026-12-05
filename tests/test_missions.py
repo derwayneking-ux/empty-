@@ -346,3 +346,21 @@ def test_replaced_steps_are_shown_apart_to_the_check(dirs):
     asyncio.run(go())
     work_part, earlier = seen[0].split("Earlier attempts that failed and were replaced")
     assert "Save it" in work_part and "Open Notepad" not in work_part and "Open Notepad" in earlier
+
+
+def test_a_tool_call_written_as_text_is_not_a_result(dirs):
+    one = json.dumps({"steps": [{"title": "Open it", "check": "open"}]})
+    answers = [('{"name": "web_read", "parameters": {"text": "notepad.exe"}}', [{"tool": "web_search", "ok": True}])] * 3
+
+    async def go():
+        async def ask_ai(system, prompt):
+            return one if "plan missions" in system else COMPLETE
+
+        async def work(prompt, role="generalist"):
+            return answers.pop(0) if answers else ("FAILED: no", [])
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Open it"))
+
+    m = asyncio.run(go())
+    assert m["steps"][0]["status"] != "done"

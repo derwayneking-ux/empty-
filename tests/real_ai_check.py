@@ -114,6 +114,8 @@ try:
         if m["status"] in ("done", "failed", "stopped"):
             break
         time.sleep(2)
+    else:  # out of time: stop it, so it does not run alongside the next checks
+        m = call("POST", f"/api/missions/{m['id']}/stop", {})
     if m["status"] != "done":
         for st in m["steps"]:
             print(f"  step {st['n']} [{st['role']}] {st['status']} x{st['attempts']}: {st['title'][:100]!r}\n"

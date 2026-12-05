@@ -52,6 +52,7 @@ def test_uses_ollamas_own_api_with_a_big_enough_window(fake):
     r = asyncio.run(llm.complete("ollama", "", "llama3.2", "sys", [llm.user_message("2*21?")], TOOLS))
     path, body = fake.requests[0]
     assert path == "/api/chat" and body["stream"] is False and body["options"]["num_ctx"] >= 8192
+    assert 0 < body["options"]["num_predict"] <= 4096  # a small model must not write for ever
     assert body["messages"][0] == {"role": "system", "content": "sys"}
     assert body["tools"][0]["function"]["name"] == "calculate"
     assert r.tool_calls[0].name == "calculate" and r.tool_calls[0].arguments == {"expression": "2*21"}
