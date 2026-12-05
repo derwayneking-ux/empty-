@@ -48,9 +48,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Computer control", "name": "Open Windows Settings pages (display, sound, Wi-Fi, Bluetooth, update and more)",
      "status": "partial", "note": "Opens the page; changing a setting is done with typing and clicking, which asks.",
      "test": "test_extras.py::test_settings_pages"},
-    {"group": "Computer control", "name": "Install software (winget)", "status": "tested",
+    {"group": "Computer control", "name": "Install software (winget)", "status": "real",
      "note": "Searches freely; every install asks first and takes only an exact package id.",
-     "test": "test_software.py; Windows CI: windows_software_check.py installs and runs jq"},
+     "test": "test_software.py; Windows CI: windows_software_check.py searched, installed and ran jq for real"},
     {"group": "Computer control", "name": "Manage browser tabs", "status": "planned", "note": "", "test": ""},
     # 4. Vision
     {"group": "Vision", "name": "Screenshots (kept on this computer)", "status": "real", "note": "", "test": "windows_control_check.py"},
