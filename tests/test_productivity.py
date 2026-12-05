@@ -164,3 +164,12 @@ def test_reading_a_spreadsheet_does_not_keep_it_open(tmp_path, monkeypatch):
     finally:
         gc.enable()
     assert str(p) not in open_files
+
+
+def test_text_reads_the_same_whatever_the_line_endings(tmp_path, monkeypatch):
+    from atlas import productivity
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path))
+    (tmp_path / "win.txt").write_bytes(b"one\r\ntwo\r\n")
+    (tmp_path / "unix.txt").write_bytes(b"one\ntwo\n")
+    assert productivity.read_document("win.txt") == productivity.read_document("unix.txt") == "one\ntwo\n"

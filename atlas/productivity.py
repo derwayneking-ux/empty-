@@ -199,7 +199,7 @@ def read_document(path: str, limit: int = 60000) -> str:
         data = p.read_bytes()[:2_000_000]
         if b"\x00" in data[:4096]:
             raise ToolError("That is not a document Atlas can read (Word, Excel, PowerPoint, PDF or text).")
-        text = data.decode("utf-8", "replace")
+        text = data.decode("utf-8", "replace").replace("\r\n", "\n")  # Windows line endings read the same
     return text[:limit] + ("\n[cut: the document is longer]" if len(text) > limit else "")
 
 
