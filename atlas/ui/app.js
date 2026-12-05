@@ -1,4 +1,4 @@
-// Atlas window. All text from the AI, MCP servers and settings is inserted with textContent, never as HTML.
+// Atlas window. All text from the AI, MCP servers, files and settings is inserted with textContent, never as HTML.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -29,22 +29,32 @@ function el(tag, attrs = {}, ...children) {
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v);
   }
-  for (const c of children) if (c !== null && c !== undefined) e.append(c);
+  for (const c of children) if (c !== null && c !== undefined && c !== false) e.append(c);
   return e;
 }
 
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+};
+
+function toast(text) {
+  const t = el("div", { class: "toast", text });
+  $("toasts").append(t);
+  setTimeout(() => t.remove(), 12000);
+}
+
 // ------------------------------------------------------------------ navigation
-let page = "chat";
+let page = "home";
 function show(p) {
   page = p;
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.page === p));
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("hidden", s.id !== `page-${p}`));
-  if (p === "mcp") loadMcp();
-  if (p === "settings") loadSettings();
-  if (p === "activity") loadActivity();
-  if (p === "approvals") pollApprovals();
+  ({ home: loadHome, mcp: loadMcp, settings: loadSettings, activity: loadActivity, approvals: pollApprovals,
+     memory: loadMemory, missions: loadMissions, capabilities: loadCapabilities })[p]?.();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.page)));
+document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
 
 // ------------------------------------------------------------------ status
 let settings = null;
@@ -54,19 +64,23 @@ async function refreshStatus() {
     $("brand-name").textContent = settings.assistant_name;
     document.title = settings.assistant_name;
     $("brand-status").textContent = settings.active_provider ? "Online" : "Needs an AI key";
+    $("status-dot").className = "dot " + (settings.active_provider ? "on" : "bad");
+    const p = settings.providers.find((x) => x.id === settings.active_provider);
+    $("status-brain").textContent = p ? (settings.provider ? `Brain: ${p.label}` : "Brain: automatic") : "";
     $("setup").classList.toggle("hidden", !!settings.active_provider);
-    $("model-note").textContent = settings.active_provider ? `Thinking with ${settings.active_model}` : "";
+    $("model-note").textContent = settings.active_provider ? (settings.provider ? `Thinking with ${settings.active_model}` : "Brain chosen per message") : "";
     fillProviders($("setup-provider"), false);
     updateSetupLink();
   } catch {
     $("brand-status").textContent = "Offline";
+    $("status-dot").className = "dot bad";
   }
 }
 
 function fillProviders(select, withAuto) {
   const keep = select.value;
   select.replaceChildren();
-  if (withAuto) select.append(el("option", { value: "", text: "Automatic (first with a key)" }));
+  if (withAuto) select.append(el("option", { value: "", text: "Automatic (best brain per message)" }));
   for (const p of settings.providers) select.append(el("option", { value: p.id, text: p.label }));
   if (keep) select.value = keep;
 }
@@ -87,37 +101,121 @@ $("setup-save").addEventListener("click", async () => {
   }
 });
 
-// ------------------------------------------------------------------ chat
-function addMessage(role, text, tools) {
-  const m = el("div", { class: `msg ${role}`, text });
-  if (tools && tools.length) {
-    m.append(el("div", { class: "tools", text: "Used: " + tools.map((t) => `${t.tool}${t.ok ? "" : " (failed or not allowed)"}`).join(", ") }));
+// ------------------------------------------------------------------ home
+function greetingWord() {
+  const h = new Date().getHours();
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+function bar(label, value, text) {
+  return el("div", { class: "bar" },
+    el("div", { class: "label" }, el("span", { text: label }), el("span", { class: "muted", text })),
+    el("div", { class: "track" }, el("div", { class: "fill" + (value >= 85 ? " hot" : ""), style: null })));
+}
+async function loadHome() {
+  $("greeting").textContent = greetingWord();
+  $("greet-name").textContent = settings && settings.call_me ? `, ${settings.call_me}.` : ".";
+  try {
+    const s = await api("/api/system");
+    const bars = [bar("Processor", s.cpu_percent, `${s.cpu_percent}%`), bar("Memory", s.memory_percent, `${s.memory_percent}%`),
+      bar("Disk", s.disk_percent, `${s.disk_free} free`)];
+    const widths = [s.cpu_percent, s.memory_percent, s.disk_percent];
+    $("sys-bars").replaceChildren(...bars);
+    bars.forEach((b, i) => { b.querySelector(".fill").style.width = `${Math.min(100, widths[i])}%`; });
+  } catch { /* offline */ }
+  if (settings) {
+    $("home-brains").replaceChildren(...settings.providers.map((p) => el("tr", {},
+      el("td", { text: p.label }),
+      el("td", { class: "small" }, el("span", { class: "pill" + (p.has_key ? " ready" : ""), text: p.has_key ? "Ready" : "No key" })))));
   }
+  try {
+    const ms = await api("/api/missions");
+    const cur = ms.find((m) => ["running", "planning", "verifying"].includes(m.status)) || ms[0];
+    if (!cur) {
+      $("home-mission").replaceChildren(el("p", { class: "muted", text: "No mission yet." }),
+        el("button", { class: "primary", text: "+ New mission", onclick: () => show("missions") }));
+    } else {
+      const pct = cur.total ? Math.round((cur.done / cur.total) * 100) : 0;
+      const prog = el("div", { class: "progress" }, el("div"));
+      prog.firstChild.style.width = `${pct}%`;
+      $("home-mission").replaceChildren(el("div", { text: cur.objective }),
+        el("div", { class: "muted", text: `${cur.status} · ${cur.done} of ${cur.total} steps` }), prog);
+    }
+  } catch { /* offline */ }
+  try {
+    const rs = await api("/api/reminders");
+    $("home-reminders").replaceChildren(...(rs.length ? rs.slice(0, 5).map((r) => el("li", { text: `${r.when} · ${r.text}` }))
+      : [el("li", { class: "muted", text: "No reminders." })]));
+  } catch { /* offline */ }
+  try {
+    const rows = await api("/api/activity");
+    $("home-activity").replaceChildren(...(rows.length ? rows.slice(0, 6).map((r) => el("li", {},
+      el("span", { class: "muted", text: new Date(r.at * 1000).toLocaleTimeString() + "  " }), r.action))
+      : [el("li", { class: "muted", text: "Nothing yet." })]));
+  } catch { /* offline */ }
+}
+$("home-diagnose").addEventListener("click", async () => {
+  $("sys-diag").replaceChildren(el("li", { class: "muted", text: "Checking…" }));
+  try {
+    const found = await api("/api/system/diagnose");
+    $("sys-diag").replaceChildren(...found.map((f) => el("li", {},
+      el("span", { class: f.level === "ok" ? "ok" : f.level === "warning" ? "warn" : "fail", text: f.level === "ok" ? "✓ " : "! " }),
+      `${f.check}: ${f.found}${f.fix ? " — " + f.fix : ""}`)));
+  } catch (e) { $("sys-diag").replaceChildren(el("li", { class: "fail", text: e.message })); }
+});
+$("home-ask").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("home-input").value.trim();
+  if (!t) return;
+  $("home-input").value = "";
+  show("chat");
+  send(t);
+});
+document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
+  $("home-input").value = b.dataset.quick; $("home-input").focus();
+}));
+document.querySelectorAll("[data-quick-send]").forEach((b) => b.addEventListener("click", () => { show("chat"); send(b.dataset.quickSend); }));
+document.querySelectorAll("[data-handsfree]").forEach((b) => b.addEventListener("click", () => {
+  show("chat"); $("handsfree").checked = true; $("speak").checked = true; listen();
+}));
+$("home-mic").addEventListener("click", () => { show("chat"); listen(); });
+
+// ------------------------------------------------------------------ chat
+function brainLine(b) {
+  if (!b) return "";
+  if (b.council) return `Council: ${b.council.map((m) => m.label + (m.ok ? "" : " (no answer)")).join(", ")} · judged by ${b.judge}`;
+  return `${b.label} · ${b.model}${b.checked === "ok" ? " · double-checked ✓" : b.checked === "corrected" ? " · corrected by the double-check" : ""}`;
+}
+function addMessage(role, text, tools, brain) {
+  const m = el("div", { class: `msg ${role}`, text });
+  const meta = [];
+  if (tools && tools.length) meta.push("Used: " + tools.map((t) => `${t.tool}${t.ok ? "" : " (failed or not allowed)"}`).join(", "));
+  if (brain) meta.push(brainLine(brain));
+  if (meta.length) m.append(el("div", { class: "meta", text: meta.join("  ·  ") }));
   $("messages").append(m);
   $("messages").scrollTop = $("messages").scrollHeight;
   return m;
 }
-
 async function loadTranscript() {
   try {
     const t = await api("/api/chat");
     $("messages").replaceChildren();
-    for (const m of t.messages) addMessage(m.role, m.text, m.tools);
+    for (const m of t.messages) addMessage(m.role, m.text, m.tools, m.brain);
   } catch { /* offline */ }
 }
-
 let busy = false;
 async function send(text) {
   if (!text.trim() || busy) return;
   busy = true;
   $("send").disabled = true;
+  stopSpeaking();
   addMessage("user", text);
-  const wait = addMessage("assistant thinking", "Thinking…");
+  const wait = addMessage("assistant thinking", $("council").checked ? "The council is thinking…" : "Thinking…");
   try {
-    const r = await api("/api/chat", { method: "POST", body: { text } });
+    const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked } });
     wait.remove();
-    addMessage("assistant", r.answer, r.tools);
-    if ($("speak").checked) speak(r.answer);
+    addMessage("assistant", r.answer, r.tools, r.brain);
+    if ($("speak").checked) speak(r.answer, () => { if ($("handsfree").checked) listen(); });
+    else if ($("handsfree").checked) listen();
   } catch (e) {
     wait.remove();
     addMessage("error", e.message);
@@ -127,60 +225,46 @@ async function send(text) {
     $("pending-inline").replaceChildren();
   }
 }
-$("composer").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const t = $("input").value;
-  $("input").value = "";
-  send(t);
-});
-$("input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    $("composer").requestSubmit();
-  }
-});
-$("new-chat").addEventListener("click", async () => {
-  await api("/api/chat/reset", { method: "POST" });
-  $("messages").replaceChildren();
-});
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); const t = $("input").value; $("input").value = ""; send(t); });
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+$("new-chat").addEventListener("click", async () => { await api("/api/chat/reset", { method: "POST" }); $("messages").replaceChildren(); });
 
 // ------------------------------------------------------------------ voice (the browser's own speech support)
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-if (!Recognition) {
-  $("mic").disabled = true;
-  $("mic").title = "Speech input is not available in this browser";
-}
 const VOICE_OK = "atlas.voice.consent";
-$("mic").addEventListener("click", () => {
+if (!Recognition) { $("mic").disabled = true; $("mic").title = "Speech input is not available in this browser"; }
+function listen() {
   if (!Recognition) return;
-  let agreed = false;
-  try { agreed = localStorage.getItem(VOICE_OK) === "1"; } catch { /* storage unavailable */ }
-  if (!agreed) {
+  if (rec) { rec.stop(); return; }
+  if (store.get(VOICE_OK, "") !== "1") {
     if (!confirm("Speech input uses your browser's speech recognition. In Edge and Chrome, what you say is sent to " +
                  "Microsoft's or Google's online speech service to be turned into text. Atlas itself does not keep " +
                  "recordings.\n\nTurn on speech input?")) return;
-    try { localStorage.setItem(VOICE_OK, "1"); } catch { /* ask again next time */ }
+    store.set(VOICE_OK, "1");
   }
-  if (rec) { rec.stop(); return; }
+  stopSpeaking();  // speaking to Atlas interrupts it
   rec = new Recognition();
   rec.lang = navigator.language || "en-US";
   rec.interimResults = false;
-  rec.onresult = (e) => {
-    const said = Array.from(e.results).map((r) => r[0].transcript).join(" ");
-    $("input").value = said;
-    send(said);
-    $("input").value = "";
-  };
+  rec.onresult = (e) => { const said = Array.from(e.results).map((r) => r[0].transcript).join(" "); send(said); };
   rec.onend = () => { rec = null; $("mic").classList.remove("listening"); };
   rec.onerror = () => { rec = null; $("mic").classList.remove("listening"); };
   $("mic").classList.add("listening");
   rec.start();
-});
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text.slice(0, 2000)));
+}
+$("mic").addEventListener("click", listen);
+function voices() { return "speechSynthesis" in window ? window.speechSynthesis.getVoices() : []; }
+function stopSpeaking() { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+function speak(text, done) {
+  if (!("speechSynthesis" in window)) { done?.(); return; }
+  stopSpeaking();
+  const u = new SpeechSynthesisUtterance(text.slice(0, 3000));
+  const v = voices().find((x) => x.name === store.get("atlas.voice", ""));
+  if (v) u.voice = v;
+  u.rate = Number(store.get("atlas.rate", "1")) || 1;
+  u.onend = () => done?.();
+  window.speechSynthesis.speak(u);
 }
 $("speak").addEventListener("change", () => {
   api("/api/settings", { method: "POST", body: { voice_replies: $("speak").checked } }).catch(() => {});
@@ -212,8 +296,66 @@ async function pollApprovals() {
   lastPending = sig;
   $("approvals-list").replaceChildren(...list.map(approvalCard));
   $("pending-inline").replaceChildren(...list.map(approvalCard));
-  if (list.length && $("speak").checked) speak("I need your permission for something.");
+  if (list.length) {
+    if (page !== "chat" && page !== "approvals") toast(`Atlas needs your permission: ${list[0].explain}`);
+    if ($("speak").checked) speak("I need your permission for something.");
+  }
 }
+
+// ------------------------------------------------------------------ reminders
+async function pollReminders() {
+  try {
+    for (const r of await api("/api/reminders/due")) {
+      toast(`⏰ Reminder: ${r.text}`);
+      if ($("speak").checked) speak(`Reminder: ${r.text}`);
+    }
+  } catch { /* offline */ }
+}
+
+// ------------------------------------------------------------------ missions
+let selectedMission = null;
+async function loadMissions() {
+  try {
+    const ms = await api("/api/missions");
+    $("mission-list").replaceChildren(el("h3", { text: "All missions" }), ...(ms.length ? ms.map((m) => el("div", {
+      class: "mission-item" + (m.id === selectedMission ? " sel" : ""), onclick: () => { selectedMission = m.id; loadMissions(); } },
+      el("div", { text: m.objective }),
+      el("div", { class: "muted small" }, el("span", { class: "status", text: m.status }), ` · ${m.done} of ${m.total} steps`)))
+      : [el("p", { class: "muted", text: "No missions yet." })]));
+    if (selectedMission) await showMission(selectedMission);
+  } catch (e) { $("mission-msg").textContent = e.message; }
+}
+async function showMission(id) {
+  const m = await api(`/api/missions/${id}`);
+  const icon = { done: "✓", failed: "✗", running: "…", pending: "·" };
+  const live = ["running", "planning", "verifying"].includes(m.status);
+  $("mission-detail").replaceChildren(
+    el("h3", {}, el("span", { text: m.objective }), el("span", { class: "status muted", text: m.status })),
+    el("div", { class: "row" },
+      live ? el("button", { class: "danger", text: "Stop", onclick: async () => { await api(`/api/missions/${id}/stop`, { method: "POST" }); loadMissions(); } }) : null,
+      ["interrupted", "stopped", "failed"].includes(m.status) ? el("button", { text: "Resume", onclick: async () => {
+        try { await api(`/api/missions/${id}/resume`, { method: "POST" }); } catch (e) { toast(e.message); } loadMissions(); } }) : null),
+    el("ul", { class: "steps" }, ...m.steps.map((s) => el("li", {},
+      el("strong", { text: `${icon[s.status] || "?"} ${s.n}. ${s.title}` }),
+      el("div", { class: "muted small", text: `${s.status}${s.attempts ? `, attempt ${s.attempts}` : ""}${s.result ? " — " + s.result : ""}` }),
+      s.tools.length ? el("div", { class: "muted small", text: "Tools: " + s.tools.map((t) => t.tool + (t.ok ? "" : " (failed)")).join(", ") }) : null))),
+    m.verdict ? el("p", { class: m.verdict.complete ? "ok" : "warn", text: (m.verdict.complete ? "Verified complete: " : "Not complete: ") + m.verdict.verdict }) : null,
+    m.report ? el("div", {}, el("div", { class: "muted small", text: `Report saved as ${m.report_file}` }), el("div", { class: "report", text: m.report })) : null,
+    el("details", {}, el("summary", { class: "small muted", text: "Log" }),
+      el("ul", { class: "plain small" }, ...m.log.map((l) => el("li", { text: `${new Date(l.at * 1000).toLocaleTimeString()}  ${l.text}` })))));
+}
+$("mission-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const objective = $("mission-objective").value.trim();
+  if (!objective) return;
+  try {
+    const m = await api("/api/missions", { method: "POST", body: { objective } });
+    $("mission-objective").value = "";
+    selectedMission = m.id;
+    $("mission-msg").textContent = "Mission started. Approve anything sensitive when Atlas asks.";
+    loadMissions();
+  } catch (err) { $("mission-msg").textContent = err.message; }
+});
 
 // ------------------------------------------------------------------ MCP servers
 function serverRow(s) {
@@ -229,9 +371,7 @@ function serverRow(s) {
       report.replaceChildren(...r.checks.map((c) => el("li", {},
         el("span", { class: c.ok === true ? "ok" : c.ok === false ? "fail" : "warn", text: c.ok === true ? "✓ " : c.ok === false ? "✗ " : "! " }),
         `${c.check}: ${c.detail}`)));
-    } catch (e) {
-      report.replaceChildren(el("li", { class: "fail", text: e.message }));
-    }
+    } catch (e) { report.replaceChildren(el("li", { class: "fail", text: e.message })); }
   };
   return el("div", { class: "server" },
     el("div", { class: "row" },
@@ -295,11 +435,45 @@ $("mcp-import").addEventListener("click", async () => {
     $("mcp-paste").value = "";
     $("mcp-msg").textContent = `Added: ${r.added.join(", ")}`;
     $("mcp-msg").className = "small ok";
-  } catch (e) {
-    $("mcp-msg").textContent = e.message;
-    $("mcp-msg").className = "small error";
-  }
+  } catch (e) { $("mcp-msg").textContent = e.message; $("mcp-msg").className = "small error"; }
 });
+
+// ------------------------------------------------------------------ memory and reminders
+async function loadMemory() {
+  try {
+    const m = await api("/api/memory");
+    $("s-memory").replaceChildren(...(m.items.length ? m.items.map((i) => el("tr", {},
+      el("td", { text: i.fact }),
+      el("td", {}, el("button", { class: "danger", text: "Forget", onclick: async () => {
+        await api(`/api/memory/${encodeURIComponent(i.id)}`, { method: "DELETE" }); loadMemory();
+      } })))) : [el("tr", {}, el("td", { class: "muted", text: "Nothing yet. Say \"remember that…\" in a chat." }))]));
+    $("s-workspace").textContent = `Atlas's folder for files: ${m.workspace}. It reads files there freely and asks before writing.`;
+  } catch { /* offline */ }
+  try {
+    const rs = await api("/api/reminders");
+    $("reminder-list").replaceChildren(...(rs.length ? rs.map((r) => el("tr", {},
+      el("td", { class: "muted", text: r.when }), el("td", { text: r.text }),
+      el("td", {}, el("button", { text: "Done", onclick: async () => { await api(`/api/reminders/${r.id}/done`, { method: "POST" }); loadMemory(); } }))))
+      : [el("tr", {}, el("td", { class: "muted", text: "No reminders." }))]));
+  } catch { /* offline */ }
+}
+
+// ------------------------------------------------------------------ capabilities
+async function loadCapabilities() {
+  const names = { real: "Works, checked for real", tested: "Works, automated tests", needs: "Works with your key or device", partial: "Partly built", planned: "Not built yet" };
+  try {
+    const c = await api("/api/capabilities");
+    $("cap-summary").replaceChildren(...Object.entries(c.summary).map(([k, n]) => el("span", { class: `tag ${k}`, text: `${names[k] || k}: ${n}` })));
+    const groups = {};
+    for (const x of c.items) (groups[x.group] ||= []).push(x);
+    $("cap-list").replaceChildren(...Object.entries(groups).map(([g, xs]) => el("div", { class: "card cap-group" },
+      el("h3", { text: g }),
+      el("table", {}, ...xs.map((x) => el("tr", {},
+        el("td", {}, el("span", { class: `tag ${x.status}`, text: names[x.status] || x.status })),
+        el("td", {}, el("div", { text: x.name }), x.note ? el("div", { class: "muted small", text: x.note }) : null),
+        el("td", { class: "muted small", text: x.test ? `Test: ${x.test}` : "" })))))));
+  } catch (e) { $("cap-list").textContent = e.message; }
+}
 
 // ------------------------------------------------------------------ settings
 function settingsMsg(text, bad) { $("s-msg").textContent = text; $("s-msg").className = bad ? "small error" : "small ok"; }
@@ -320,39 +494,38 @@ function loadSettings() {
     text: st.label, onclick: () => saveSettings({ talk_style: st.id }, `${st.label}.`) })));
   const cur = settings.talk_styles.find((s) => s.id === settings.talk_style);
   $("s-style-about").textContent = (cur ? cur.about + " " : "") + "Warnings and anything that cannot be undone always stay in full sentences.";
-  $("s-active").textContent = settings.active_provider
-    ? `Thinking with ${settings.providers.find((p) => p.id === settings.active_provider).label}: ${settings.active_model}`
+  const active = settings.providers.find((p) => p.id === settings.active_provider);
+  $("s-active").textContent = active
+    ? (settings.provider ? `Thinking with ${active.label}: ${settings.active_model}` : "Automatic: quick questions go to the fastest brain you have, complex ones to the strongest.")
     : "No AI key yet.";
   $("s-keys").replaceChildren(...settings.providers.map((p) => el("tr", {},
-    el("td", { text: p.label }), el("td", { class: p.has_key ? "ok" : "muted", text: p.has_key ? "key saved" : "no key" }),
+    el("td", { text: p.label }), el("td", { class: p.has_key ? "ok" : "muted", text: p.has_key ? "ready" : "no key" }),
     el("td", {}, p.has_key
       ? el("button", { class: "danger", text: "Remove", onclick: async () => {
           await api("/api/keys", { method: "POST", body: { provider: p.id, key: "" } });
           await refreshStatus(); loadSettings();
         } })
-      : el("a", { href: p.key_url, target: "_blank", rel: "noopener noreferrer", text: "Get a key" })))));
+      : el("a", { href: p.key_url, target: "_blank", rel: "noopener noreferrer", text: p.id === "ollama" ? "Get Ollama" : "Get a key" })))));
   fillProviders($("s-key-provider"), false);
   fillProviders($("s-provider"), true);
   $("s-provider").value = settings.provider || "";
   $("s-model").value = settings.model || "";
-  $("s-folder").textContent = `Settings, MCP servers and the activity log are in ${settings.data_dir}`;
+  $("s-verify").checked = !!settings.verify_answers;
+  $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
-  loadMemory();
-}
-async function loadMemory() {
-  try {
-    const m = await api("/api/memory");
-    $("s-memory").replaceChildren(...(m.items.length ? m.items.map((i) => el("tr", {},
-      el("td", { text: i.fact }),
-      el("td", {}, el("button", { class: "danger", text: "Forget", onclick: async () => {
-        await api(`/api/memory/${encodeURIComponent(i.id)}`, { method: "DELETE" }); loadMemory();
-      } })))) : [el("tr", {}, el("td", { class: "muted", text: "Nothing yet. Say \"remember that…\" in a chat." }))]));
-    $("s-workspace").textContent = `Atlas's folder for files: ${m.workspace}. It reads files there freely and asks before writing.`;
-  } catch { /* offline */ }
+  const vs = voices();
+  $("s-voice").replaceChildren(el("option", { value: "", text: "Default voice" }), ...vs.map((v) => el("option", { value: v.name, text: `${v.name} (${v.lang})` })));
+  $("s-voice").value = store.get("atlas.voice", "");
+  $("s-rate").value = store.get("atlas.rate", "1");
 }
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
 $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-provider").value, model: $("s-model").value.trim() }));
+$("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
+$("s-voice").addEventListener("change", () => store.set("atlas.voice", $("s-voice").value));
+$("s-rate").addEventListener("change", () => store.set("atlas.rate", $("s-rate").value));
+$("s-voice-test").addEventListener("click", () => speak(`Hello, I am ${settings ? settings.assistant_name : "Atlas"}.`));
+if ("speechSynthesis" in window) window.speechSynthesis.onvoiceschanged = () => { if (page === "settings") loadSettings(); };
 $("s-key-save").addEventListener("click", async () => {
   try {
     await api("/api/keys", { method: "POST", body: { provider: $("s-key-provider").value, key: $("s-key").value.trim() } });
@@ -376,12 +549,21 @@ async function loadActivity() {
 // ------------------------------------------------------------------ turn off
 $("turn-off").addEventListener("click", async () => {
   if (!confirm("Turn Atlas off?")) return;
+  timers.forEach(clearInterval);  // nothing to ask a server that is gone
   try { await api("/api/quit", { method: "POST" }); } catch { /* already stopping */ }
   document.body.replaceChildren(el("main", {}, el("h2", { text: "Atlas is off" }),
     el("p", { class: "muted", text: "You can close this window. Start Atlas again from its desktop icon." })));
 });
 
 // ------------------------------------------------------------------ start
-refreshStatus().then(() => { loadTranscript(); if (settings) $("speak").checked = !!settings.voice_replies; });
-setInterval(pollApprovals, 1000);
-setInterval(refreshStatus, 15000);
+refreshStatus().then(() => {
+  loadTranscript();
+  if (settings) $("speak").checked = !!settings.voice_replies;
+  show(settings && settings.active_provider ? "home" : "chat");
+});
+const timers = [
+  setInterval(pollApprovals, 1000),
+  setInterval(pollReminders, 15000),
+  setInterval(refreshStatus, 15000),
+  setInterval(() => { if (page === "home") loadHome(); if (page === "missions") loadMissions(); }, 4000),
+];

@@ -20,25 +20,39 @@ app mode; without Edge or Chrome it opens in your default browser.
 
 ## What it does
 
-- **Chat and voice.** Type, or press 🎤 to speak; tick *Read answers aloud* to hear replies. Voice uses the speech
-  support built into Edge, so it needs no extra key.
-- **Built-in tools.** Atlas can remember facts you ask it to keep (see and delete them in Settings → *What Atlas
-  remembers*), read and list files in its own folder (`Documents\Atlas`) and save files there (it asks first),
-  search the web and read web pages (it asks first each time), work out arithmetic exactly, and knows the date and
-  time. Conversations are kept when Atlas restarts; **New conversation** clears them.
-- **AI providers.** Groq (free tier), Claude (Anthropic; default model `claude-opus-5-5`, with server-side refusal
-  fallbacks), OpenAI, OpenRouter. Keys are saved in a file only you can read and are never shown again or logged.
-- **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"). Warnings, anything that cannot be undone, and
-  anything sent or saved stay in full sentences. Settings also has a **JARVIS preset** (named JARVIS, calls you "sir").
-- **MCP protocol.** Speaks the current MCP revision (2026-07-28, stateless: no handshake, routing headers on every request) and falls back to the handshake era (2025-11-25 and earlier) the way the official SDKs do, so both new and older servers work.
-- **MCP servers, OpenClaw-style.** Paste a config from Claude Desktop, OpenClaw (`mcp.servers`) or VS Code, or
-  `openclaw mcp add …` lines. Per server: on/off, connect and request time limits, and a tool filter
-  (`toolFilter.include` / `exclude`, e.g. `search`, `read_*`). **Doctor** checks the settings; **Probe** connects and
-  lists the tools. A one-click **OpenClaw** preset asks an OpenClaw agent to do a job (it runs
-  `npx -y openclaw-mcp@2.0.0`, so it needs Node.js and downloads that package from npm the first time).
-- **Permissions.** Every MCP tool call, starting a local MCP server, saving a file, a web search and reading a web page wait for **Allow once** or **Don't allow**
-  (unanswered after 5 minutes counts as no). A tool the filter excludes is refused without asking. The **Activity**
-  page lists what Atlas did.
+Open the **Capabilities** page in Atlas for the full, honest list: each capability says how it was tested, and
+anything not built yet says so.
+
+- **Home dashboard.** Greeting, "Ask Atlas anything", quick actions (research, check my computer, plan a mission,
+  prepare my day, talk to me), live system status with a one-click diagnosis, AI brains, current mission, reminders
+  and recent activity.
+- **AI brains.** Groq (free tier), Claude (default model `claude-opus-5-5`, with server-side refusal fallbacks),
+  OpenAI, OpenRouter and **local AI with Ollama** (offline, no key: type `local` as the key). In Automatic mode quick
+  questions go to the fastest brain you have and complex ones to the strongest; the conversation carries over when
+  the brain changes. **Council** (tick it in Chat): several brains answer independently and the strongest compares,
+  checks and merges their answers. **Double-check answers** (Settings): a second pass corrects mistakes.
+- **Missions.** Give Atlas one objective. It plans the steps, does the work with all its tools (asking before
+  anything sensitive), retries a failed step with a different approach, verifies the result and writes a report with
+  evidence (saved in `Documents\Atlas\Missions`). Missions survive restarts and can be resumed; several can run at once.
+- **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
+  keys and click; screenshots stay on your computer and can be compared to verify an action changed the screen, or
+  shown to a vision-capable AI to read text and find buttons. System status and diagnosis with safe fixes.
+- **Documents and files.** Create Word, Excel, PowerPoint and PDF files and read them back; find files by name or
+  content; find duplicates; move files (never overwriting). Files live in `Documents\Atlas`.
+- **Research.** Web search and page reading, and deep research reports with numbered citations saved as files.
+- **Memory and reminders.** Atlas remembers what you ask it to (see and delete it on the Memory page); reminders pop
+  up and can be spoken when due; the daily briefing covers the day, reminders, missions and computer health.
+- **Voice.** Speak (🎤), hear answers in the Windows voice and speed you choose, and **hands-free** mode listens again
+  after each answer; speaking interrupts Atlas. Uses the speech support built into Edge.
+- **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"); warnings and anything that cannot be undone stay in
+  full sentences. **JARVIS preset** in Settings.
+- **MCP servers, OpenClaw-style.** Speaks the current MCP revision (2026-07-28) and falls back to older servers the
+  way the official SDKs do. Paste a config from Claude Desktop, OpenClaw (`mcp.servers`) or VS Code, or `openclaw
+  mcp add …` lines; on/off, time limits, tool filters (`search`, `read_*`), **Doctor** and **Probe**, and a one-click
+  **OpenClaw** preset (runs `npx -y openclaw-mcp@2.0.0`; needs Node.js).
+- **Permissions.** Reading never asks. Saving files, operating apps and windows, typing and clicking, reading the web,
+  research runs, starting programs and every MCP tool call wait for **Allow once** or **Don't allow** (no answer in
+  5 minutes counts as no). The **Activity** page lists what Atlas did.
 
 ### From a terminal
 

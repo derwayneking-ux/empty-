@@ -377,3 +377,12 @@ def test_an_unexpected_error_is_explained_not_a_bare_500(client, monkeypatch):
     r = client.post("/api/chat", headers=H, json={"text": "hi"})
     assert r.status_code == 500 and "Something went wrong inside Atlas" in r.json()["detail"]
     assert client.get("/api/chat").json()["messages"] == []  # the conversation is left as it was
+
+
+def test_saving_a_key_keeps_the_brain_choice(client):
+    client.post("/api/keys", headers=H, json={"provider": "groq", "key": "gsk_" + "h" * 40})
+    client.post("/api/keys", headers=H, json={"provider": "anthropic", "key": "sk-ant-" + "h" * 40})
+    assert client.get("/api/settings").json()["provider"] == ""  # still Automatic
+    client.post("/api/settings", headers=H, json={"provider": "groq"})
+    client.post("/api/keys", headers=H, json={"provider": "openai", "key": "sk-" + "h" * 40})
+    assert client.get("/api/settings").json()["provider"] == "groq"

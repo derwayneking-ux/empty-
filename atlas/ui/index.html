@@ -13,24 +13,82 @@
       <img src="/icon.png" alt="" class="logo">
       <div>
         <div class="name" id="brand-name">Atlas</div>
-        <div class="muted small" id="brand-status">Starting…</div>
+        <div class="muted small">Your AI assistant</div>
       </div>
     </div>
-    <button class="tab active" data-page="chat">Chat</button>
-    <button class="tab" data-page="approvals">Permissions <span class="badge hidden" id="badge">0</span></button>
-    <button class="tab" data-page="mcp">MCP servers</button>
-    <button class="tab" data-page="settings">Settings</button>
-    <button class="tab" data-page="activity">Activity</button>
+    <button class="tab active" data-page="home"><span class="ico">⌂</span>Home</button>
+    <button class="tab" data-page="chat"><span class="ico">✦</span>Chat</button>
+    <button class="tab" data-page="missions"><span class="ico">◎</span>Missions</button>
+    <button class="tab" data-page="approvals"><span class="ico">✓</span>Permissions <span class="badge hidden" id="badge">0</span></button>
+    <button class="tab" data-page="mcp"><span class="ico">⚡</span>MCP servers</button>
+    <button class="tab" data-page="memory"><span class="ico">◈</span>Memory</button>
+    <button class="tab" data-page="capabilities"><span class="ico">★</span>Capabilities</button>
+    <button class="tab" data-page="activity"><span class="ico">≡</span>Activity</button>
+    <button class="tab" data-page="settings"><span class="ico">⚙</span>Settings</button>
     <div class="grow"></div>
+    <div class="status-card">
+      <div><span class="dot" id="status-dot"></span> <span id="brand-status">Starting…</span></div>
+      <div class="muted small" id="status-brain"></div>
+    </div>
     <button class="off" id="turn-off" title="Stop Atlas on this computer">⏻ Turn off Atlas</button>
   </nav>
 
   <main>
+    <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+    <!-- Home -->
+    <section class="page" id="page-home">
+      <div class="hero">
+        <img src="/icon.png" alt="" class="hero-logo">
+        <div>
+          <h1><span id="greeting">Hello</span><span class="accent" id="greet-name"></span></h1>
+          <p class="muted">What would you like Atlas to do today?</p>
+        </div>
+      </div>
+      <form class="askbar" id="home-ask">
+        <span class="spark">✦</span>
+        <input id="home-input" placeholder="Ask Atlas anything…" aria-label="Ask Atlas" autocomplete="off">
+        <button type="button" class="icon" id="home-mic" title="Speak" aria-label="Speak">🎤</button>
+        <button type="submit" class="go" aria-label="Send">➜</button>
+      </form>
+      <div class="chips quick">
+        <button class="chip" data-quick="Research ">🔍 Research something</button>
+        <button class="chip" data-quick-send="Find out what's wrong with my computer and suggest safe fixes.">🩺 Check my computer</button>
+        <button class="chip" data-goto="missions">◎ Plan a mission</button>
+        <button class="chip" data-quick-send="Prepare my day: give me my daily briefing.">☀ Prepare my day</button>
+        <button class="chip" data-handsfree="1">🎙 Talk to me</button>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>System status <button class="link small" id="home-diagnose">Diagnose ›</button></h3>
+          <div id="sys-bars"></div>
+          <ul class="checks small" id="sys-diag"></ul>
+        </div>
+        <div class="card">
+          <h3>AI brains <button class="link small" data-goto="settings">Manage ›</button></h3>
+          <table class="brains" id="home-brains"></table>
+        </div>
+        <div class="card">
+          <h3>Current mission <button class="link small" data-goto="missions">View ›</button></h3>
+          <div id="home-mission" class="small"></div>
+        </div>
+        <div class="card">
+          <h3>Reminders <button class="link small" data-goto="memory">All ›</button></h3>
+          <ul class="plain small" id="home-reminders"></ul>
+        </div>
+        <div class="card wide">
+          <h3>Recent activity <button class="link small" data-goto="activity">View all ›</button></h3>
+          <ul class="plain small" id="home-activity"></ul>
+        </div>
+      </div>
+    </section>
+
     <!-- Chat -->
-    <section class="page" id="page-chat">
+    <section class="page hidden" id="page-chat">
       <div class="setup hidden" id="setup">
         <h2>Welcome</h2>
-        <p>Atlas needs an AI key to think. Groq has a free tier: create a key, paste it here, and you're set.</p>
+        <p>Atlas needs an AI to think with. Groq has a free tier: create a key, paste it here, and you're set. For
+          offline use, install Ollama and choose "Local AI" with the key <code>local</code>.</p>
         <div class="row">
           <select id="setup-provider" aria-label="AI provider"></select>
           <input id="setup-key" type="password" autocomplete="off" placeholder="Paste your API key" aria-label="API key">
@@ -47,16 +105,35 @@
         <button type="submit" class="primary" id="send">Send</button>
       </form>
       <div class="row small muted">
+        <label class="check"><input type="checkbox" id="council"> Council (several brains)</label>
         <label class="check"><input type="checkbox" id="speak"> Read answers aloud</label>
+        <label class="check"><input type="checkbox" id="handsfree"> Hands-free</label>
         <button type="button" class="link" id="new-chat">New conversation</button>
         <span id="model-note"></span>
+      </div>
+    </section>
+
+    <!-- Missions -->
+    <section class="page hidden" id="page-missions">
+      <h2>Missions</h2>
+      <p class="muted">Give Atlas one objective. It plans the steps, does the work (asking before anything sensitive),
+        checks the result, and writes a report with evidence.</p>
+      <form class="row" id="mission-form">
+        <input id="mission-objective" placeholder="e.g. Research the best budget laptops and make me a comparison spreadsheet" aria-label="Mission objective">
+        <button class="primary" type="submit">Start mission</button>
+      </form>
+      <p class="small" id="mission-msg"></p>
+      <div class="split">
+        <div class="card" id="mission-list"></div>
+        <div class="card" id="mission-detail"><p class="muted">Pick a mission to see its steps.</p></div>
       </div>
     </section>
 
     <!-- Permissions -->
     <section class="page hidden" id="page-approvals">
       <h2>Permissions</h2>
-      <p class="muted">Atlas asks here before it starts a program or uses a tool from another app. Nothing runs until you choose.</p>
+      <p class="muted">Atlas asks here before it saves files, operates apps, reads the web, starts programs or uses a
+        tool from another app. Nothing runs until you choose.</p>
       <div id="approvals-list"></div>
       <p class="muted hidden" id="approvals-empty">Nothing is waiting for you.</p>
     </section>
@@ -79,6 +156,38 @@
       <p class="muted small" id="mcp-file"></p>
     </section>
 
+    <!-- Memory -->
+    <section class="page hidden" id="page-memory">
+      <h2>Memory</h2>
+      <div class="card">
+        <h3>What Atlas remembers</h3>
+        <p class="muted small">Facts you asked Atlas to remember. They go to the AI with each message.</p>
+        <table id="s-memory"></table>
+        <p class="muted small" id="s-workspace"></p>
+      </div>
+      <div class="card">
+        <h3>Reminders</h3>
+        <table id="reminder-list"></table>
+        <p class="muted small">Ask in chat: "remind me to call Sam tomorrow at 9:00".</p>
+      </div>
+    </section>
+
+    <!-- Capabilities -->
+    <section class="page hidden" id="page-capabilities">
+      <h2>Capabilities</h2>
+      <p class="muted">What Atlas can do, and how each claim was tested. Nothing is listed as working just because a
+        button exists.</p>
+      <div class="chips" id="cap-summary"></div>
+      <div id="cap-list"></div>
+    </section>
+
+    <!-- Activity -->
+    <section class="page hidden" id="page-activity">
+      <h2>Activity</h2>
+      <p class="muted">What Atlas did, newest first. Keys are removed before anything is written.</p>
+      <table class="activity" id="activity"></table>
+    </section>
+
     <!-- Settings -->
     <section class="page hidden" id="page-settings">
       <h2>Settings</h2>
@@ -98,14 +207,19 @@
         <h3>How it talks</h3>
         <div class="seg" id="s-styles" role="radiogroup" aria-label="Talk style"></div>
         <p class="muted small" id="s-style-about"></p>
+        <div class="row">
+          <label class="field grow">Voice for reading aloud <select id="s-voice"></select></label>
+          <label class="field">Speed <input id="s-rate" type="range" min="0.7" max="1.6" step="0.1" value="1"></label>
+          <button type="button" id="s-voice-test">Test voice</button>
+        </div>
       </div>
       <div class="card">
-        <h3>AI brain</h3>
+        <h3>AI brains</h3>
         <p id="s-active"></p>
         <table class="keys" id="s-keys"></table>
         <div class="row">
           <select id="s-key-provider" aria-label="Provider for the key"></select>
-          <input id="s-key" type="password" autocomplete="off" placeholder="API key" aria-label="API key">
+          <input id="s-key" type="password" autocomplete="off" placeholder="API key (Local AI: type local)" aria-label="API key">
           <button class="primary" id="s-key-save">Save key</button>
         </div>
         <div class="row">
@@ -117,22 +231,11 @@
           </label>
           <button id="s-brain-save">Save</button>
         </div>
-      </div>
-      <div class="card">
-        <h3>What Atlas remembers</h3>
-        <p class="muted small">Facts you asked Atlas to remember. They go to the AI with each message.</p>
-        <table id="s-memory"></table>
-        <p class="muted small" id="s-workspace"></p>
+        <label class="check small"><input type="checkbox" id="s-verify"> Double-check answers (a second pass looks
+          for mistakes; one more AI call per answer)</label>
       </div>
       <p class="muted small" id="s-folder"></p>
       <p class="small" id="s-msg"></p>
-    </section>
-
-    <!-- Activity -->
-    <section class="page hidden" id="page-activity">
-      <h2>Activity</h2>
-      <p class="muted">What Atlas did, newest first. Keys are removed before anything is written.</p>
-      <table class="activity" id="activity"></table>
     </section>
   </main>
   <script src="/app.js"></script>

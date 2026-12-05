@@ -1,0 +1,104 @@
+"""The honest capability register shown on the Capabilities page.
+
+Status meanings:
+- "real":     works, and was checked against the real thing (a real Windows desktop, real files, the real app).
+- "tested":   works, and automated tests cover it with stand-ins for outside services (AI, web, MCP servers).
+- "needs":    built and tested, but needs something you provide to work (an AI key, Ollama, a microphone...).
+- "partial":  some of it works; the note says what is missing.
+- "planned":  not built yet.
+Every entry names the test that backs it. Nothing is listed as working because a button exists.
+"""
+
+from __future__ import annotations
+
+CAPABILITIES: list[dict[str, str]] = [
+    # 1. Intelligence
+    {"group": "Intelligence", "name": "Several AI brains: Claude, OpenAI, Groq, OpenRouter, local (Ollama)", "status": "needs",
+     "note": "Needs a key for each cloud brain; Ollama needs no key.", "test": "test_app.py, test_brains.py"},
+    {"group": "Intelligence", "name": "Automatic brain choice: fast for quick questions, strongest for complex ones", "status": "tested",
+     "note": "", "test": "test_brains.py::test_routing_picks_fast_or_strong"},
+    {"group": "Intelligence", "name": "Council: several brains answer independently, the strongest compares and merges", "status": "tested",
+     "note": "Needs keys for two or more brains.", "test": "test_brains.py::test_council_*"},
+    {"group": "Intelligence", "name": "Self-check: a second pass corrects factual and arithmetic mistakes", "status": "tested",
+     "note": "Settings > Double-check answers.", "test": "test_brains.py::test_self_check"},
+    {"group": "Intelligence", "name": "Context carries over when the brain changes, and across restarts", "status": "tested",
+     "note": "", "test": "test_brains.py::test_context_follows_you_to_another_brain, test_builtin.py"},
+    {"group": "Intelligence", "name": "Exact arithmetic (calculator tool, no code runs)", "status": "tested", "note": "",
+     "test": "test_builtin.py::test_calculator_is_exact_and_runs_no_code"},
+    {"group": "Intelligence", "name": "Debate mode (brains argue in rounds)", "status": "planned", "note": "The Council compares once.", "test": ""},
+    # 2. Missions
+    {"group": "Missions", "name": "Mission Director: plan, work step by step, verify, report with evidence", "status": "tested",
+     "note": "", "test": "test_missions.py"},
+    {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested", "note": "Two retries.",
+     "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach"},
+    {"group": "Missions", "name": "Resume an interrupted mission after a restart", "status": "tested", "note": "",
+     "test": "test_missions.py::test_interrupted_mission_resumes_from_its_next_step"},
+    {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},
+    {"group": "Missions", "name": "Permission before sensitive actions, inside missions too", "status": "tested", "note": "",
+     "test": "test_app.py::test_tool_calls_wait_for_permission, e2e robot"},
+    {"group": "Missions", "name": "Specialised agents with their own roles", "status": "planned", "note": "Steps share one toolset.", "test": ""},
+    # 3. Computer control
+    {"group": "Computer control", "name": "Open apps (known names and any Start-menu app)", "status": "real", "note": "",
+     "test": "windows_control_check.py on Windows (CI)"},
+    {"group": "Computer control", "name": "List, focus and close windows", "status": "real", "note": "", "test": "windows_control_check.py"},
+    {"group": "Computer control", "name": "Type, press key combinations, click", "status": "real", "note": "Clicking is unit-tested; typing and keys ran for real.",
+     "test": "windows_control_check.py, test_computer.py"},
+    {"group": "Computer control", "name": "Change Windows settings, install software, manage browser tabs", "status": "planned", "note": "", "test": ""},
+    # 4. Vision
+    {"group": "Vision", "name": "Screenshots (kept on this computer)", "status": "real", "note": "", "test": "windows_control_check.py"},
+    {"group": "Vision", "name": "Compare screenshots to verify an action changed the screen", "status": "real", "note": "",
+     "test": "windows_control_check.py, test_computer.py"},
+    {"group": "Vision", "name": "Understand the screen: read text, find buttons, spot errors", "status": "needs",
+     "note": "Needs a vision-capable brain (Claude, OpenAI, Groq Llama 4 or Ollama llava).", "test": "test_computer.py::test_looking_*"},
+    {"group": "Vision", "name": "Camera input", "status": "planned", "note": "", "test": ""},
+    # 5. Research
+    {"group": "Research", "name": "Web search (DuckDuckGo) and reading pages", "status": "tested",
+     "note": "Asks every time; local-network pages refused. Live search could not be run from the build machine.",
+     "test": "test_builtin.py"},
+    {"group": "Research", "name": "Deep research report with numbered citations, saved as a file", "status": "tested", "note": "",
+     "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
+    {"group": "Research", "name": "Monitor topics or pages for changes", "status": "planned", "note": "", "test": ""},
+    # 6. Memory
+    {"group": "Memory", "name": "Remember facts you ask it to; see and delete them", "status": "tested", "note": "",
+     "test": "test_builtin.py::test_memory*, e2e robot"},
+    {"group": "Memory", "name": "Conversations kept across restarts", "status": "tested", "note": "", "test": "test_builtin.py"},
+    {"group": "Memory", "name": "Search previous conversations; knowledge graph", "status": "planned", "note": "", "test": ""},
+    # 7. Voice
+    {"group": "Voice", "name": "Speak to Atlas (browser speech recognition)", "status": "needs",
+     "note": "Needs a microphone; Edge sends audio to Microsoft's speech service, and Atlas asks first.", "test": "e2e robot (consent prompt)"},
+    {"group": "Voice", "name": "Read answers aloud; hands-free; interrupt by speaking", "status": "needs", "note": "Uses Windows voices.",
+     "test": "e2e robot (setting kept)"},
+    {"group": "Voice", "name": "Talk styles: Normal, Terse, Ultra terse", "status": "tested", "note": "", "test": "test_app.py, e2e robot"},
+    # 8. Daily assistance
+    {"group": "Daily", "name": "Reminders that pop up (and are spoken) when due", "status": "tested", "note": "",
+     "test": "test_productivity.py::test_reminders_come_due_once"},
+    {"group": "Daily", "name": "Daily briefing (date, reminders, missions, computer health)", "status": "tested", "note": "",
+     "test": "test_productivity.py::test_briefing_and_risks"},
+    {"group": "Daily", "name": "Phone calls, contacts, calendar, email", "status": "planned",
+     "note": "Needs a phone or mail service account; not built in this version.", "test": ""},
+    # 9. Files and productivity
+    {"group": "Files", "name": "Create Word, Excel, PowerPoint and PDF files, and read them back", "status": "real",
+     "note": "Real files are created and re-opened in the tests.", "test": "test_productivity.py::test_word_pdf_sheet_slides_*"},
+    {"group": "Files", "name": "Find files by name and content; find duplicates; move safely", "status": "real", "note": "",
+     "test": "test_productivity.py::test_find_duplicates_and_move"},
+    {"group": "Files", "name": "Read, list and save text files in Atlas's folder", "status": "real", "note": "",
+     "test": "test_builtin.py, e2e robot"},
+    {"group": "Files", "name": "Compare document versions; restore old versions", "status": "planned", "note": "", "test": ""},
+    # 10. System
+    {"group": "System", "name": "System status and diagnosis with safe fixes", "status": "real", "note": "",
+     "test": "windows_control_check.py, test_computer.py"},
+    {"group": "System", "name": "Tools from other apps through MCP servers (OpenClaw-style settings)", "status": "tested",
+     "note": "Tested with stand-in servers; try yours with Probe.", "test": "test_mcp.py, test_mcp_modern.py, e2e robot"},
+    {"group": "System", "name": "Offline AI (Ollama)", "status": "needs", "note": "Install Ollama and run 'ollama pull llama3.2'.",
+     "test": "test_brains.py::test_local_ai_not_running_is_explained"},
+    {"group": "System", "name": "Starts reliably; installs, upgrades, uninstalls cleanly", "status": "real", "note": "",
+     "test": "build.yml installer job; Soak: 200 start/stop cycles"},
+    {"group": "System", "name": "Simulation mode, undo, workflow recording, self-improvement", "status": "planned", "note": "", "test": ""},
+]
+
+
+def summary() -> dict[str, int]:
+    out: dict[str, int] = {}
+    for c in CAPABILITIES:
+        out[c["status"]] = out.get(c["status"], 0) + 1
+    return out

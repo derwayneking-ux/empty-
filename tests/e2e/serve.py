@@ -2,7 +2,8 @@
 
     python tests/e2e/serve.py PORT
 
-The stand-in AI is set up only here, in the test harness: nothing in the shipped app can switch it on.
+The stand-in AI is set up only here, in the test harness: nothing in the shipped app can switch it on. It plays every
+role Atlas gives an AI: chat with tools, mission planner and verifier, council member and judge, and double-checker.
 """
 
 from __future__ import annotations
@@ -17,40 +18,69 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from atlas import launcher, llm  # noqa: E402
 
 
+def _text(text):
+    return llm.Reply(text, [], {"role": "assistant", "content": text})
+
+
+def _call(name, args):
+    call = llm.ToolCall("call-1", name, args)
+    return llm.Reply("", [call], {"role": "assistant", "content": "", "tool_calls": [
+        {"id": "call-1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]})
+
+
 async def stand_in(provider, key, model, system, history, tools, timeout=300.0):
-    last = history[-1]
-    if last.get("role") == "tool":
-        out = last["content"]
-        if "did not allow" in out:
-            text = "Understood, I did not run it because you did not allow it."
+    first = str(history[0].get("content", "")) if history else ""
+    last = dict(history[-1])
+    content = last.get("content")
+    if isinstance(content, list):  # Claude's format: tool results come back inside a user message
+        results = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"]
+        if results:
+            last = {"role": "tool", "content": "\n".join(str(r.get("content", "")) for r in results)}
         else:
-            m = re.search(r"echo: (\S+)", out)
-            text = f"The tool said: echo {m.group(1)}" if m else "The tool answered: " + re.sub(r"<[^>]+>", "", out).strip()
-        return llm.Reply(text, [], {"role": "assistant", "content": text})
+            last = {"role": last.get("role"), "content": " ".join(str(b.get("text", "")) for b in content if isinstance(b, dict))}
     said = str(last.get("content", ""))
+    # roles Atlas gives an AI besides chatting
+    if "plan missions" in system:
+        fact = re.search(r"Objective: (.+)", said).group(1)
+        return _text(json.dumps({"steps": [{"title": f"Save: {fact}", "check": "it is in memory"}]}))
+    if "verify missions" in system:
+        ok = "(failed)" not in said and "memory_save" in said
+        return _text(json.dumps({"complete": ok, "verdict": "The fact was saved by memory_save." if ok else "Not saved.",
+                                 "missing": [] if ok else ["the fact"]}))
+    if "lead a council" in system:
+        return _text("The answer is 42. Council: all members agreed.")
+    if "careful reviewer" in system:
+        return _text("OK")
+    if "carrying out one step" in first:  # a mission step
+        if last.get("role") == "tool":
+            return _text("Done. RESULT: " + re.sub(r"<[^>]+>", "", said).strip())
+        fact = re.search(r"Save: (.+)", first).group(1).strip()
+        return _call("memory_save", {"fact": fact})
+    if last.get("role") == "tool":
+        if "did not allow" in said:
+            return _text("Understood, I did not run it because you did not allow it.")
+        m = re.search(r"echo: (\S+)", said)
+        return _text(f"The tool said: echo {m.group(1)}" if m else "The tool answered: " + re.sub(r"<[^>]+>", "", said).strip())
     plan = None
     if m := re.match(r"remember (.+)", said):
         plan = ("memory_save", {"fact": m.group(1)})
+    elif m := re.match(r"remind me (\S+) (in .+)", said):
+        plan = ("reminder_add", {"text": m.group(1), "when": m.group(2)})
     elif m := re.match(r"save file (\S+) (.+)", said):
         plan = ("files_write", {"path": m.group(1), "content": m.group(2)})
     elif m := re.match(r"read file (\S+)", said):
         plan = ("files_read", {"path": m.group(1)})
     elif m := re.match(r"calc (.+)", said):
         plan = ("calculate", {"expression": m.group(1)})
+    elif m := re.match(r"use echo (\S+)", said):
+        plan = ("mcp_call", {"server": "local", "tool": "echo", "arguments": {"text": m.group(1)}})
     if plan:
-        call = llm.ToolCall("call-1", plan[0], plan[1])
-        return llm.Reply("", [call], {"role": "assistant", "content": "", "tool_calls": [
-            {"id": "call-1", "type": "function", "function": {"name": plan[0], "arguments": json.dumps(plan[1])}}]})
-    m = re.match(r"use echo (\S+)", said)
-    if m:
-        args = {"server": "local", "tool": "echo", "arguments": {"text": m.group(1)}}
-        call = llm.ToolCall("call-1", "mcp_call", args)
-        return llm.Reply("", [call], {"role": "assistant", "content": "", "tool_calls": [
-            {"id": "call-1", "type": "function", "function": {"name": "mcp_call", "arguments": json.dumps(args)}}]})
+        return _call(*plan)
+    if "Answer the question" in said or "council" in said.lower():
+        return _text("42")
     style = "ultra" if "Talk style: ultra terse" in system else "normal"
     name = re.search(r"You are (.+?), a capable personal assistant", system).group(1)
-    text = f"Hello, I am {name} ({style}). You said: {said}"
-    return llm.Reply(text, [], {"role": "assistant", "content": text})
+    return _text(f"Hello, I am {name} ({style}). You said: {said}")
 
 
 if __name__ == "__main__":

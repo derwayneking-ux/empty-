@@ -235,8 +235,7 @@ def create_app(port: int = 8765) -> FastAPI:
             raise HTTPException(400, "Unknown AI provider.")
         s = settings()
         if body.key:
-            s.keys[body.provider] = body.key
-            s.provider = body.provider
+            s.keys[body.provider] = body.key  # the brain choice (Automatic or a chosen one) is left as it is
         else:
             s.keys.pop(body.provider, None)
         audit("key.saved" if body.key else "key.removed", {"provider": body.provider})
@@ -330,6 +329,12 @@ def create_app(port: int = 8765) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         raise HTTPException(404, "Unknown action.")
+
+    @app.get("/api/capabilities")
+    async def capabilities() -> dict[str, Any]:
+        from .capabilities import CAPABILITIES, summary
+
+        return {"items": CAPABILITIES, "summary": summary()}
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:

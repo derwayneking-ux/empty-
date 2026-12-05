@@ -12,11 +12,12 @@ const { chromium } = require("playwright");
 
 const ROUNDS = Number(process.argv[2] || 1);
 const CHANNEL = process.argv[3] || undefined;
-const PORT = 8765;
+const PORT = Number(process.env.ATLAS_E2E_PORT || 8765);
 const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
-const FEATURES = ["start", "welcome/key", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
+  "reminder", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -58,7 +59,9 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       throw new Error(`round ${round}, ${name}: ${msg}`);
     }
   };
-  const tab = (t) => page.locator(".tab", { hasText: t }).click();
+  const PAGES = { Home: "home", Chat: "chat", Missions: "missions", "MCP servers": "mcp", Memory: "memory",
+                  Capabilities: "capabilities", Activity: "activity", Settings: "settings" };
+  const tab = (t) => page.locator(`.tab[data-page=${PAGES[t]}]`).click();
   const say = async (text) => { await page.fill("#input", text); await page.press("#input", "Enter"); };
   const lastAnswer = () => page.locator(".msg.assistant:not(.thinking)").last();
   try {
@@ -77,6 +80,25 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       }
       await page.locator("#setup").waitFor({ state: "hidden" });
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+    });
+    await step("home dashboard", async () => {
+      await tab("Home");
+      await page.locator("#greeting").filter({ hasText: /Good (morning|afternoon|evening|night)/ }).waitFor();
+      await page.waitForFunction(() => document.querySelectorAll("#sys-bars .bar").length === 3);
+      await page.locator("#home-brains tr", { hasText: "Groq" }).locator(".pill.ready").waitFor();
+      await page.click("#home-diagnose");
+      await page.locator("#sys-diag li", { hasText: "Disk space" }).waitFor();
+    });
+    await step("second brain key", async () => {
+      if (round === 1) {
+        await tab("Settings");
+        await page.selectOption("#s-key-provider", "anthropic");
+        await page.fill("#s-key", "sk-ant-" + "e".repeat(40));
+        await page.click("#s-key-save");
+        await page.locator("#s-keys tr", { hasText: "Claude" }).locator(".ok").waitFor();
+      }
+      await tab("Home");
+      await page.locator("#home-brains tr", { hasText: "Claude" }).locator(".pill.ready").waitFor();
     });
     await step("mcp import", async () => {
       await tab("MCP servers");
@@ -141,7 +163,7 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
     await step("memory", async () => {
       await say(`remember favourite number is ${round}`);
       await lastAnswer().filter({ hasText: "Remembered" }).waitFor();
-      await tab("Settings");
+      await tab("Memory");
       const row = page.locator("#s-memory tr", { hasText: `favourite number is ${round}` });
       await row.waitFor();
       await row.getByRole("button", { name: "Forget" }).click();
@@ -160,6 +182,37 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await say(`read file notes/round-${round}.txt`);
       await lastAnswer().filter({ hasText: `hello-from-round-${round}` }).waitFor();
       if (await page.locator("#pending-inline .approval").count()) throw new Error("reading asked for permission");
+    });
+    await step("council", async () => {
+      await tab("Chat");
+      await page.check("#council");
+      await say(`council question ${round}`);
+      const a = lastAnswer().filter({ hasText: "Council: all members agreed" });
+      await a.waitFor();
+      if (!(await a.textContent()).includes("judged by")) throw new Error("the answer does not say who judged");
+      await page.uncheck("#council");
+    });
+    await step("double-check", async () => {
+      await tab("Settings");
+      await page.check("#s-verify");
+      await page.locator("#s-msg", { hasText: "Saved" }).waitFor();
+      await tab("Chat");
+      await say(`check ${round}`);
+      await lastAnswer().filter({ hasText: "double-checked" }).waitFor();
+      await tab("Settings");
+      await page.uncheck("#s-verify");
+      await page.locator("#s-msg", { hasText: "Saved" }).waitFor();
+      await tab("Chat");
+    });
+    await step("reminder", async () => {
+      await say(`remind me stretch-${round} in 2 hours`);
+      await lastAnswer().filter({ hasText: "Reminder set" }).waitFor();
+      await tab("Memory");
+      const row = page.locator("#reminder-list tr", { hasText: `stretch-${round}` });
+      await row.waitFor();
+      await row.getByRole("button", { name: "Done" }).click();
+      await row.waitFor({ state: "detached" });
+      await tab("Chat");
     });
     await step("new conversation", async () => {
       await page.click("#new-chat");
@@ -202,8 +255,26 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.reload();
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
       await page.waitForFunction(() => document.getElementById("speak").checked);
+      await tab("Chat");
       await page.uncheck("#speak");
       await sleep(300);
+    });
+    await step("mission", async () => {
+      await tab("Missions");
+      await page.fill("#mission-objective", `mission fact ${round}`);
+      await page.locator("#mission-form button[type=submit]").click();
+      await page.locator("#mission-detail", { hasText: "Verified complete" }).waitFor({ timeout: 30000 });
+      await page.locator("#mission-detail .report", { hasText: "Evidence (tools that ran): memory_save" }).waitFor();
+      await tab("Memory");
+      await page.locator("#s-memory tr", { hasText: `mission fact ${round}` }).waitFor();
+      const row = page.locator("#s-memory tr", { hasText: `mission fact ${round}` });
+      await row.getByRole("button", { name: "Forget" }).click();
+      await row.waitFor({ state: "detached" });
+    });
+    await step("capabilities page", async () => {
+      await tab("Capabilities");
+      await page.locator("#cap-summary .tag.real").waitFor();
+      if ((await page.locator("#cap-list .card").count()) < 8) throw new Error("capability groups missing");
     });
     await step("activity log", async () => {
       await tab("Activity");
