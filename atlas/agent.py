@@ -256,6 +256,29 @@ class Assistant:
         self.audit("council", {"members": [m["provider"] for m in r["members"]], "judge": r["judge"]})
         return {"answer": r["answer"], "tools": [], "brain": brain}
 
+    async def work(self, instruction: str) -> tuple[str, list[dict[str, Any]]]:
+        """Do one task with all the tools, in its own conversation (mission steps). Sensitive tools still ask."""
+        s = self.settings()
+        provider = brains.route(s, "plan " + instruction)  # missions are complex: the strongest brain
+        if not provider:
+            raise llm.LLMError("No AI key yet. Add one in Settings.")
+        kind, key, model = PROVIDERS[provider]["kind"], s.key_for(provider), brains.model_for(s, provider)
+        history: list[dict[str, Any]] = [llm.user_message(instruction)]
+        specs = [t.spec() for n, t in self.tools.items() if n != "mission_start"]  # no missions inside missions
+        used: list[dict[str, Any]] = []
+        for _ in range(MAX_STEPS):
+            reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), history, specs)
+            history.append(reply.assistant_message)
+            if not reply.tool_calls:
+                return reply.text, used
+            results = []
+            for call in reply.tool_calls:
+                out, err = await self.run_tool(call.name, call.arguments)
+                used.append({"tool": call.name, "ok": not err})
+                results.append((call, out, err))
+            history.extend(llm.tool_results_messages(kind, results))
+        return "FAILED: too many tool steps without finishing.", used
+
     async def ask_ai(self, system: str, prompt: str) -> str:
         """One answer from the strongest brain you have (used for research reports and mission planning)."""
         s = self.settings()

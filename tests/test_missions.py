@@ -1,0 +1,189 @@
+"""The Mission Director: plan, work, recover, verify, report, stop and resume."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import builtin, llm
+from atlas.missions import Missions
+from atlas.server import create_app
+
+H = {"x-atlas-client": "1"}
+PLAN = json.dumps({"steps": [{"title": "Find facts", "check": "facts listed"},
+                             {"title": "Write the summary file", "check": "file saved"}]})
+COMPLETE = json.dumps({"complete": True, "verdict": "Both steps produced their results.", "missing": []})
+
+
+@pytest.fixture(autouse=True)
+def dirs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    return tmp_path
+
+
+def director(tmp_path, work_answers, plan=PLAN, verdict=COMPLETE, prompts=None):
+    async def ask_ai(system, prompt):
+        return plan if "plan missions" in system else verdict
+
+    async def work(prompt):
+        if prompts is not None:
+            prompts.append(prompt)
+        await asyncio.sleep(0)
+        return work_answers.pop(0)
+
+    return Missions(tmp_path / "missions", ask_ai, work)
+
+
+async def finish(d, m):
+    await d.tasks[m["id"]]
+    return d.get(m["id"])
+
+
+def test_mission_plans_works_verifies_and_reports(dirs):
+    async def go():
+        d = director(dirs, [("Searched. RESULT: 3 facts found", [{"tool": "web_search", "ok": True}]),
+                            ("Saved. RESULT: summary.docx saved", [{"tool": "doc_word", "ok": True}])])
+        return await finish(d, d.start("Summarise the facts about X into a file"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and [s["status"] for s in m["steps"]] == ["done", "done"]
+    assert m["steps"][1]["result"] == "summary.docx saved" and m["verdict"]["complete"]
+    report = (builtin.workspace() / m["report_file"]).read_text()
+    assert "Status: **done**" in report and "Evidence (tools that ran): doc_word" in report
+
+
+def test_a_failed_step_is_retried_with_a_different_approach(dirs):
+    prompts = []
+
+    async def go():
+        d = director(dirs, [("FAILED: the site was down", [{"tool": "web_read", "ok": False}]),
+                            ("RESULT: used another source", [{"tool": "web_search", "ok": True}]),
+                            ("RESULT: saved", [{"tool": "doc_word", "ok": True}])], prompts=prompts)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["steps"][0]["attempts"] == 2
+    assert "The last attempt failed: the site was down" in prompts[1] and "web_read" in prompts[1]
+    assert "Try a different approach" in prompts[1]
+
+
+def test_a_step_that_keeps_failing_stops_the_mission_honestly(dirs):
+    async def go():
+        d = director(dirs, [("FAILED: no access", [])] * 3)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "failed" and m["steps"][0]["status"] == "failed" and m["steps"][0]["attempts"] == 3
+    assert m["steps"][1]["status"] == "pending"
+    assert "Status: **failed**" in (builtin.workspace() / m["report_file"]).read_text()
+
+
+def test_a_claim_without_a_result_line_does_not_count(dirs):
+    async def go():
+        d = director(dirs, [("I did it, trust me.", [])] * 3)
+        return await finish(d, d.start("Objective"))
+
+    assert asyncio.run(go())["status"] == "failed"
+
+
+def test_verification_can_say_not_complete(dirs):
+    nope = json.dumps({"complete": False, "verdict": "The file was never saved.", "missing": ["the file"]})
+
+    async def go():
+        d = director(dirs, [("RESULT: a", []), ("RESULT: b", [])], verdict=nope)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "failed" and m["verdict"]["missing"] == ["the file"]
+
+
+def test_unreadable_plan_runs_as_one_step(dirs):
+    async def go():
+        d = director(dirs, [("RESULT: done", [])], plan="Sure! Here is my plan: do it.")
+        return await finish(d, d.start("Do the thing"))
+
+    m = asyncio.run(go())
+    assert [s["title"] for s in m["steps"]] == ["Do the thing"] and m["status"] == "done"
+
+
+def test_interrupted_mission_resumes_from_its_next_step(dirs):
+    prompts = []
+
+    async def first():
+        d = director(dirs, [])
+        m = d.start("Objective")
+        await asyncio.sleep(0)
+        d.tasks[m["id"]].cancel()  # Atlas "stops" mid-mission
+        mm = d.get(m["id"])
+        mm["steps"] = [{"n": 1, "title": "A", "check": "", "status": "done", "attempts": 1, "result": "a", "tools": []},
+                       {"n": 2, "title": "B", "check": "", "status": "running", "attempts": 1, "result": None, "tools": []}]
+        mm["status"] = "running"
+        d.save(mm)
+        return m["id"]
+
+    mid = asyncio.run(first())
+
+    async def second():
+        d = director(dirs, [("RESULT: b done", [])], prompts=prompts)  # a restart
+        assert d.get(mid)["status"] == "interrupted"
+        d.resume(mid)
+        return await finish(d, {"id": mid})
+
+    m = asyncio.run(second())
+    assert m["status"] == "done" and len(prompts) == 1 and "This step (2 of 2): B" in prompts[0]
+    assert "Step 1 (A): a" in prompts[0]
+
+
+def test_stop(dirs):
+    async def go():
+        async def slow(prompt):
+            await asyncio.sleep(10)
+            return "RESULT: x", []
+
+        d = Missions(dirs / "missions", lambda s, p: asyncio.sleep(0, PLAN), slow)
+        m = d.start("Objective")
+        await asyncio.sleep(0.05)
+        d.stop(m["id"])
+        await asyncio.sleep(0)
+        return d.get(m["id"])
+
+    assert asyncio.run(go())["status"] == "stopped"
+
+
+def test_missions_through_the_app(dirs, monkeypatch):
+    plan = json.dumps({"steps": [{"title": "Note it", "check": "remembered"}]})
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        last = history[-1]
+        if "plan missions" in system or "plan missions" in str(last.get("content")):
+            text = plan
+        elif "verify missions" in system:
+            text = COMPLETE
+        elif last.get("role") == "tool":
+            text = "RESULT: remembered the fact"
+        else:
+            call = llm.ToolCall("c1", "memory_save", {"fact": "mission fact"})
+            return llm.Reply("", [call], {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "memory_save", "arguments": '{"fact": "mission fact"}'}}]})
+        return llm.Reply(text, [], {"role": "assistant", "content": text})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        m = c.post("/api/missions", headers=H, json={"objective": "Remember the mission fact"}).json()
+        for _ in range(100):
+            got = c.get(f"/api/missions/{m['id']}").json()
+            if got["status"] in ("done", "failed"):
+                break
+            import time
+            time.sleep(0.05)
+        assert got["status"] == "done", got["log"]
+        assert got["steps"][0]["tools"] == [{"tool": "memory_save", "ok": True}]
+        assert [i["fact"] for i in c.get("/api/memory").json()["items"]] == ["mission fact"]
+        assert c.get("/api/missions").json()[0]["done"] == 1
+        assert c.post(f"/api/missions/{m['id']}/resume", headers=H).status_code == 400
+        assert c.get("/api/missions/nothere00000").status_code == 404

@@ -23,6 +23,9 @@ from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, when_text
+from .missions import Missions
+from .security import Risk
+from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
 from .llm import LLMError
 from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
@@ -35,6 +38,10 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 class ChatBody(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
     council: bool = False
+
+
+class MissionBody(BaseModel):
+    objective: str = Field(min_length=1, max_length=2000)
 
 
 class DecideBody(BaseModel):
@@ -133,11 +140,28 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_computer_tools(assistant.look))
     reminders = Reminders(data_dir() / "reminders.json")
 
+    missions_box: dict[str, Missions] = {}
+
+    def missions() -> Missions:  # created on first use, inside the running event loop
+        if "m" not in missions_box:
+            missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit)
+        return missions_box["m"]
+
     def briefing_extra() -> str:
         bad = [f"{f['check']}: {f['found']}" for f in diagnose() if f["level"] != "ok"]
-        return "Computer health: " + ("; ".join(bad) if bad else "all checks fine.")
+        open_ = [m["objective"][:80] for m in missions().all() if m["status"] in ("running", "planning", "interrupted")]
+        return ("Computer health: " + ("; ".join(bad) if bad else "all checks fine.")
+                + ("\nOpen missions: " + "; ".join(open_) if open_ else ""))
+
+    async def start_mission(a):
+        m = missions().start(str(a.get("objective", "")))
+        return ToolResult(True, f"Mission {m['id']} started: it plans, works step by step (asking you before anything "
+                          "sensitive), checks the result and writes a report. Follow it on the Missions page.", {"id": m["id"]})
 
     tools.update(build_productivity_tools(reminders, assistant.ask_ai, briefing_extra))
+    tools["mission_start"] = Tool("mission_start", "Start a mission for a large, multi-step objective the user wants "
+                                  "handled end to end (it runs in the background and reports back).",
+                                  _obj({"objective": {"type": "string"}}, ["objective"]), lambda a: Risk.READ, start_mission)
     app.state.assistant, app.state.registry = assistant, registry
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -274,6 +298,38 @@ def create_app(port: int = 8765) -> FastAPI:
         if not reminders.done(rid):
             raise HTTPException(404, "No such reminder.")
         return {"ok": True}
+
+    @app.get("/api/missions")
+    async def missions_list() -> list[dict[str, Any]]:
+        return [{k: m[k] for k in ("id", "objective", "status", "created", "updated")} | {
+            "done": sum(1 for s in m["steps"] if s["status"] == "done"), "total": len(m["steps"])} for m in missions().all()]
+
+    @app.post("/api/missions")
+    async def missions_start(body: MissionBody) -> dict[str, Any]:
+        try:
+            return missions().start(body.objective)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.get("/api/missions/{mid}")
+    async def mission_get(mid: str) -> dict[str, Any]:
+        try:
+            return missions().get(mid)
+        except KeyError:
+            raise HTTPException(404, "No such mission.")
+
+    @app.post("/api/missions/{mid}/{action}")
+    async def mission_act(mid: str, action: str) -> dict[str, Any]:
+        try:
+            if action == "stop":
+                return missions().stop(mid)
+            if action == "resume":
+                return missions().resume(mid)
+        except KeyError:
+            raise HTTPException(404, "No such mission.")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        raise HTTPException(404, "Unknown action.")
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:
