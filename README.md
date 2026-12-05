@@ -31,17 +31,29 @@ anything not built yet says so.
   questions go to the fastest brain you have and complex ones to the strongest; the conversation carries over when
   the brain changes. **Council** (tick it in Chat): several brains answer independently and the strongest compares,
   checks and merges their answers. **Double-check answers** (Settings): a second pass corrects mistakes.
+  Every build runs Atlas against a **real AI brain** (llama3.2 through Ollama): a real answer, real calculator use,
+  memory, a write after permission, a refused write that leaves nothing, a mission, and two real-world requests.
 - **Missions.** Give Atlas one objective. It plans the steps, does the work with all its tools (asking before
   anything sensitive), retries a failed step with a different approach, verifies the result and writes a report with
   evidence (saved in `Documents\Atlas\Missions`). Missions survive restarts and can be resumed; several can run at once.
 - **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
   keys and click; screenshots stay on your computer and can be compared to verify an action changed the screen, or
-  shown to a vision-capable AI to read text and find buttons. System status and diagnosis with safe fixes.
+  shown to a vision-capable AI to read text and find buttons. **Buttons, menus, fields and checkboxes** are read and
+  operated by name through Windows UI Automation (fill in a form, tick a box, press a button), and **browser tabs**
+  can be listed, switched and closed. **Install programs** with winget (always asks). System status and diagnosis with
+  safe fixes.
+- **Camera** (📷 in Chat): one picture, only when you press the button and say yes; the camera goes off at once and
+  location data is removed before the picture goes to your AI brain.
 - **Documents and files.** Create Word, Excel, PowerPoint and PDF files and read them back; find files by name or
-  content; find duplicates; move files (never overwriting). Files live in `Documents\Atlas`.
+  content; find duplicates; move files (never overwriting). **Undo** (Activity page) reverses the newest change Atlas
+  made to files, one at a time, and never overwrites. Files live in `Documents\Atlas`.
 - **Research.** Web search and page reading, and deep research reports with numbered citations saved as files.
 - **Memory and reminders.** Atlas remembers what you ask it to (see and delete it on the Memory page); reminders pop
-  up and can be spoken when due; the daily briefing covers the day, reminders, missions and computer health.
+  up and can be spoken when due; the daily briefing covers the day, calendar, reminders, missions and computer health.
+- **Calendar, email and calls.** Atlas's own calendar, with .ics import and export for Outlook, Google and Apple
+  Calendar. **Email** through your own account (Settings → Email: your provider's SMTP server and an app password,
+  stored protected); every message asks first and a copy is kept. **Calls** open in your calling app (Phone Link)
+  after you approve; Atlas cannot speak on the call.
 - **Voice.** Speak (🎤), hear answers in the Windows voice and speed you choose, and **hands-free** mode listens again
   after each answer; speaking interrupts Atlas. Uses the speech support built into Edge.
 - **Talk styles.** Normal, Terse or Ultra terse ("caveman mode"); warnings and anything that cannot be undone stay in
@@ -83,8 +95,9 @@ atlas-cli mcp import servers.json (or - to read what you paste)
   both ask you first. Pages on your own computer or local network are refused. If you use 🎤 speech input, Edge (or Chrome) sends your voice to Microsoft's (or Google's) online
   speech service to turn it into text; Atlas asks before the first use. Read-aloud uses Windows' voices. Atlas
   itself has no telemetry, no account and no analytics.
-- **Erase my data** (Settings) deletes memory, conversations, old file versions, screenshots, reminders, missions,
-  watches or the activity log, with every copy Atlas keeps. Screenshots stay on your computer (the newest 50 are
+- **Erase my data** (Settings) deletes memory, conversations, old file versions, screenshots, camera pictures,
+  reminders, calendar, missions, watches, decisions, contacts, workflows or the activity log, with every copy Atlas
+  keeps. Screenshots stay on your computer (the newest 50 are
   kept) unless you ask Atlas to look at one, which asks first.
 
 Remaining risks: a local MCP server is a program running as you (only add ones you trust; Probe asks first). The
