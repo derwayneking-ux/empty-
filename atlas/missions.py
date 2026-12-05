@@ -410,9 +410,10 @@ class Missions:
             if p.suffix.lower() in TEXT_FILES:
                 raw = p.read_bytes()[:200_000]
                 try:
-                    return raw.decode("utf-8")
+                    text = raw.decode("utf-8")
                 except UnicodeDecodeError:
-                    return raw.decode("cp1252", errors="replace")
+                    text = raw.decode("cp1252", errors="replace")
+                return text.replace("\r\n", "\n")  # Windows line endings, as files_read shows them
             return read_document(p.relative_to(builtin.workspace()).as_posix(), 20_000)
         except (ToolError, OSError, ValueError):
             return None
