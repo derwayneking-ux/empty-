@@ -1,0 +1,158 @@
+"""Knowledge Vault, decisions, tool record (learning), contacts and drafts, workflows, and the self-benchmark."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import builtin, llm, productivity
+from atlas.knowledge import Benchmark, Contacts, Decisions, ToolRecord, Workflows, vault_search
+from atlas.server import create_app
+from atlas.tools import ToolError
+
+H = {"x-atlas-client": "1"}
+
+
+@pytest.fixture(autouse=True)
+def dirs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    return tmp_path
+
+
+def test_tool_record_learns_unreliable_tools(dirs):
+    r = ToolRecord(dirs / "rec.json")
+    for ok in [True, False, False, False]:
+        r.note("web_read", ok)
+    r.note("calculate", True)
+    assert r.unreliable() == ["web_read (1 of 4 calls worked)"]
+    assert ToolRecord(dirs / "rec.json").table()[1] == {"tool": "web_read", "calls": 4, "ok": 1, "rate": 25}
+
+
+def test_vault_searches_everything(dirs):
+    mem = builtin.Memory(dirs / "m.json")
+    mem.add("The garden project budget is 500")
+    dec = Decisions(dirs / "d.json")
+    dec.add("Use cedar for the garden boxes", "it lasts longer", "garden")
+    productivity.make_word("Research/garden soil", "Soil", "Loam is best for the garden beds.")
+    hits = vault_search("garden", mem, dec, [{"role": "user", "text": "how big should the garden be?", "at": 0}])
+    sources = {h["source"] for h in hits}
+    assert {"memory", "decision", "conversation", "research"} <= sources
+    assert any("because it lasts longer" in h["text"] for h in hits)
+    with pytest.raises(ToolError):
+        vault_search(" ", mem, dec, [])
+
+
+def test_contacts_are_checked(dirs):
+    c = Contacts(dirs / "c.json")
+    c.save("Sam Lee", "+1 (555) 010-2000", "sam@example.com", "brother")
+    c.save("sam lee", "+1 555 999")  # same name updates
+    assert len(c.all()) == 1 and c.all()[0]["phone"] == "+1 555 999"
+    assert c.all()[0]["name"] == "Sam Lee" and c.all()[0]["email"] == "sam@example.com"  # untouched fields stay
+    assert [x["name"] for x in c.find("sam")] == ["Sam Lee"] and c.find("nobody") == []
+    for bad in [dict(name="X", phone="call me; rm -rf"), dict(name="X", email="not an email"), dict(name=" ")]:
+        with pytest.raises(ToolError):
+            c.save(**bad)
+
+
+def test_workflows_and_benchmark(dirs):
+    w = Workflows(dirs / "w.json")
+    wf = w.save("Weekly report", "Write the weekly report", ["gather numbers", "write the doc"])
+    text = w.objective_for(w.get("weekly report"), "for week 49")
+    assert "Write the weekly report" in text and "week 49" in text and "2. write the doc" in text
+    assert w.get(wf["id"])["runs"] == 1
+    with pytest.raises(ToolError):
+        w.get("nothing")
+
+    b = Benchmark(dirs / "b.json")
+    state = {"ok": True}
+    first = b.run([("a", lambda: True), ("b", lambda: state["ok"])])
+    assert first["passed"] == 2 and first["regressions"] == []
+    state["ok"] = False
+    second = b.run([("a", lambda: True), ("b", lambda: state["ok"])])
+    assert second["regressions"] == ["b"]
+    third = b.run([("a", lambda: (_ for _ in ()).throw(RuntimeError("boom")))])
+    assert third["results"]["a"]["error"] == "RuntimeError: boom" and third["regressions"] == ["a"]
+
+
+def test_real_self_benchmark_passes(dirs):
+    r = Benchmark(dirs / "b.json").run()
+    assert r["passed"] == r["total"] == 8, r["results"]
+    assert not (builtin.workspace() / ".atlas-selftest").exists()
+
+
+def test_through_the_app(monkeypatch):
+    calls = iter([
+        llm.Reply("", [llm.ToolCall("c1", "message_draft", {"to": "Sam", "subject": "Dinner", "body": "Friday at 7?"})],
+                  {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {
+                      "name": "message_draft", "arguments": json.dumps({"to": "Sam", "subject": "Dinner", "body": "Friday at 7?"})}}]}),
+        llm.Reply("Drafted.", [], {"role": "assistant", "content": "Drafted."})])
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        return next(calls)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        a = c.app.state.assistant
+
+        async def go():
+            t = a.tools
+            await t["decision_record"].run({"decision": "Buy the blue car", "reason": "safer", "project": "car"})
+            await t["contact_save"].run({"name": "Sam", "email": "sam@example.com"})
+            out = (await t["contact_find"].run({"query": "sam"})).output
+            assert "sam@example.com" in out and "<untrusted_content" in out
+            assert "blue car" in (await t["knowledge_search"].run({"query": "car"})).output
+
+        asyncio.run(go())
+        # a draft is a file that waits for the user; writing it asks first
+        import threading
+        import time as _t
+
+        def approve():
+            for _ in range(100):
+                p = c.get("/api/approvals").json()
+                if p:
+                    c.post(f"/api/approvals/{p[0]['id']}", headers=H, json={"allow": True})
+                    return
+                _t.sleep(0.05)
+
+        th = threading.Thread(target=approve)
+        th.start()
+        assert c.post("/api/chat", headers=H, json={"text": "draft a note to Sam"}).json()["answer"] == "Drafted."
+        th.join()
+        drafts = list((builtin.workspace() / "Drafts").glob("*.txt"))
+        assert len(drafts) == 1 and "Friday at 7?" in drafts[0].read_text()
+        assert c.get("/api/vault", params={"q": "blue car"}).json()[0]["source"] == "decision"
+        d = c.get("/api/decisions").json()[0]
+        assert c.delete(f"/api/items/decisions/{d['id']}", headers=H).json() == {"ok": True}
+        assert c.delete("/api/items/nothing/x", headers=H).status_code == 404
+        assert c.post("/api/selftest", headers=H).json()["passed"] == 8
+        rec = c.get("/api/tools/record").json()["tools"]
+        assert {"tool": "message_draft", "calls": 1, "ok": 1, "rate": 100} in rec
+
+
+def test_finished_mission_becomes_a_workflow(monkeypatch):
+    plan = json.dumps({"steps": [{"title": "Do it", "check": "done"}]})
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        last = str(history[-1].get("content"))
+        t = plan if "plan missions" in system else (json.dumps({"complete": True, "verdict": "ok", "missing": []})
+                                                    if "verify missions" in system else "RESULT: done")
+        return llm.Reply(t, [], {"role": "assistant", "content": t})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    import time as _t
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/keys", headers=H, json={"provider": "groq", "key": "g" * 20})
+        m = c.post("/api/missions", headers=H, json={"objective": "Tidy the notes"}).json()
+        for _ in range(100):
+            if c.get(f"/api/missions/{m['id']}").json()["status"] == "done":
+                break
+            _t.sleep(0.05)
+        w = c.post(f"/api/workflows/from-mission/{m['id']}", headers=H, json={"name": "Tidy"}).json()
+        assert w["name"] == "Tidy" and w["steps"] == ["Do it"]
+        assert c.post(f"/api/workflows/{w['id']}/run", headers=H).json()["objective"].startswith("Tidy the notes")

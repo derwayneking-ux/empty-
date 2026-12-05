@@ -3,7 +3,9 @@
 
 const $ = (id) => document.getElementById(id);
 
+let atlasOff = false;  // after Turn off, nothing more is asked of the server
 async function api(path, opts = {}) {
+  if (atlasOff && path !== "/api/quit") throw new Error("Atlas is off.");
   const init = { method: opts.method || "GET", headers: { "x-atlas-client": "1" } };
   if (opts.body !== undefined) {
     init.headers["content-type"] = "application/json";
@@ -51,7 +53,8 @@ function show(p) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.page === p));
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("hidden", s.id !== `page-${p}`));
   ({ home: loadHome, mcp: loadMcp, settings: loadSettings, activity: loadActivity, approvals: pollApprovals,
-     memory: loadMemory, missions: loadMissions, capabilities: loadCapabilities })[p]?.();
+     memory: () => { loadMemory(); loadKnowledge(); }, missions: loadMissions,
+     capabilities: () => { loadCapabilities(); loadSelftest(false); } })[p]?.();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.page)));
 document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
@@ -342,6 +345,11 @@ async function showMission(id) {
       s.role ? el("span", { class: "tag tested", text: s.role }) : null,
       el("div", { class: "muted small", text: `${s.status}${s.attempts ? `, attempt ${s.attempts}` : ""}${s.result ? " — " + s.result : ""}` }),
       s.tools.length ? el("div", { class: "muted small", text: "Tools: " + s.tools.map((t) => t.tool + (t.ok ? "" : " (failed)")).join(", ") }) : null))),
+    m.status === "done" ? el("div", { class: "row" }, el("button", { text: "Save as workflow", onclick: async () => {
+      const name = prompt("Name for this workflow:", m.objective.slice(0, 40));
+      if (!name) return;
+      try { await api(`/api/workflows/from-mission/${id}`, { method: "POST", body: { name } }); toast(`Workflow "${name}" saved (Memory page).`); }
+      catch (e) { toast(e.message); } } })) : null,
     m.verdict ? el("p", { class: m.verdict.complete ? "ok" : "warn", text: (m.verdict.complete ? "Verified complete: " : "Not complete: ") + m.verdict.verdict }) : null,
     m.report ? el("div", {}, el("div", { class: "muted small", text: `Report saved as ${m.report_file}` }), el("div", { class: "report", text: m.report })) : null,
     el("details", {}, el("summary", { class: "small muted", text: "Log" }),
@@ -468,6 +476,51 @@ async function loadMemory() {
   } catch { /* offline */ }
 }
 
+function listRows(target, items, cells, kind, empty, extra) {
+  $(target).replaceChildren(...(items.length ? items.map((x) => el("tr", {}, ...cells(x).map((c) => el("td", typeof c === "string" ? { text: c } : {}, typeof c === "string" ? null : c)),
+    el("td", {}, extra ? extra(x) : null, el("button", { class: "danger", text: "Remove", onclick: async () => {
+      if (!confirm("Remove it?")) return;
+      await api(`/api/items/${kind}/${encodeURIComponent(x.id)}`, { method: "DELETE" }); loadKnowledge(); } }))))
+    : [el("tr", {}, el("td", { class: "muted", text: empty }))]));
+}
+async function loadKnowledge() {
+  try {
+    listRows("decision-list", await api("/api/decisions"), (d) => [d.decision + (d.reason ? ` (because ${d.reason})` : ""),
+      el("span", { class: "muted", text: (d.project ? d.project + " · " : "") + new Date(d.at * 1000).toLocaleDateString() })], "decisions", "No decisions recorded.");
+    listRows("contact-list", await api("/api/contacts"), (c) => [c.name, el("span", { class: "muted", text: [c.phone, c.email, c.note].filter(Boolean).join(" · ") })],
+      "contacts", "No contacts yet.");
+    listRows("workflow-list", await api("/api/workflows"), (w) => [w.name, el("span", { class: "muted", text: `${w.steps.length} steps · run ${w.runs} time(s)` })],
+      "workflows", "No workflows yet.", (w) => el("button", { text: "Run", onclick: async () => {
+        const m = await api(`/api/workflows/${w.id}/run`, { method: "POST" }); selectedMission = m.id; show("missions"); } }));
+  } catch { /* offline */ }
+}
+$("vault-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("vault-q").value.trim();
+  if (!q) return;
+  try {
+    const hits = await api(`/api/vault?q=${encodeURIComponent(q)}`);
+    $("vault-results").replaceChildren(...(hits.length ? hits.map((h) => el("tr", {},
+      el("td", {}, el("span", { class: "tag tested", text: h.source })), el("td", { class: "muted", text: h.where }), el("td", { text: h.text })))
+      : [el("tr", {}, el("td", { class: "muted", text: "Nothing found." }))]));
+  } catch (err) { $("vault-results").replaceChildren(el("tr", {}, el("td", { class: "fail", text: err.message }))); }
+});
+async function loadSelftest(run) {
+  try {
+    const r = run ? await api("/api/selftest", { method: "POST" }) : (await api("/api/selftest")).slice(-1)[0];
+    if (r) {
+      $("selftest-results").replaceChildren(
+        el("li", { class: r.regressions.length ? "fail" : "ok", text: `${r.passed} of ${r.total} checks passed` + (r.regressions.length ? ` · regressions: ${r.regressions.join(", ")}` : "") }),
+        ...Object.entries(r.results).map(([n, v]) => el("li", {}, el("span", { class: v.ok ? "ok" : "fail", text: v.ok ? "✓ " : "✗ " }), `${n} (${v.ms} ms)${v.error ? " — " + v.error : ""}`)));
+    }
+    const rec = await api("/api/tools/record");
+    $("tool-record").replaceChildren(...(rec.tools.length ? rec.tools.map((t) => el("tr", {},
+      el("td", { text: t.tool }), el("td", { class: t.rate !== null && t.rate < 50 ? "fail" : "muted", text: `${t.ok} of ${t.calls} worked (${t.rate}%)` })))
+      : [el("tr", {}, el("td", { class: "muted", text: "No tool has been used yet." }))]));
+  } catch (e) { $("selftest-results").replaceChildren(el("li", { class: "fail", text: e.message })); }
+}
+$("selftest-run").addEventListener("click", () => loadSelftest(true));
+
 // ------------------------------------------------------------------ capabilities
 async function loadCapabilities() {
   const names = { real: "Works, checked for real", tested: "Works, automated tests", needs: "Works with your key or device", partial: "Partly built", planned: "Not built yet" };
@@ -575,9 +628,13 @@ async function loadActivity() {
 $("turn-off").addEventListener("click", async () => {
   if (!confirm("Turn Atlas off?")) return;
   timers.forEach(clearInterval);  // nothing to ask a server that is gone
+  atlasOff = true;
+  if (rec) rec.stop();
+  stopSpeaking();
   try { await api("/api/quit", { method: "POST" }); } catch { /* already stopping */ }
-  document.body.replaceChildren(el("main", {}, el("h2", { text: "Atlas is off" }),
-    el("p", { class: "muted", text: "You can close this window. Start Atlas again from its desktop icon." })));
+  // Cover the page rather than removing it: updates that were already on their way then land harmlessly.
+  document.body.append(el("div", { class: "off-screen" }, el("div", {}, el("h2", { text: "Atlas is off" }),
+    el("p", { class: "muted", text: "You can close this window. Start Atlas again from its desktop icon." }))));
 });
 
 // ------------------------------------------------------------------ start

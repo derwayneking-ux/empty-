@@ -59,7 +59,8 @@ def _json(text: str) -> Any:
 class Missions:
     def __init__(self, folder: Path, ask_ai: Callable[[str, str], Awaitable[str]],
                  work: Callable[..., Awaitable[tuple[str, list[dict[str, Any]]]]],
-                 audit: Callable[[str, dict], None] = lambda a, d: None):
+                 audit: Callable[[str, dict], None] = lambda a, d: None, hints: Callable[[], str] = lambda: ""):
+        self.hints = hints
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
         self.ask_ai, self.work, self.audit = ask_ai, work, audit
@@ -173,7 +174,8 @@ class Missions:
 
     async def _plan(self, m: dict[str, Any]) -> None:
         self._log(m, "Planning.")
-        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}")
+        hint = self.hints()
+        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else ""))
         try:
             steps = [s for s in _json(raw).get("steps", []) if isinstance(s, dict) and s.get("title")][:8]
         except (ValueError, AttributeError):

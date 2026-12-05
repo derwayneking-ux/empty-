@@ -17,7 +17,7 @@ const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
-  "reminder", "debate", "watch", "simulation mode", "mission", "capabilities page", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
+  "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "capabilities page", "self-test", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "voice consent", "read aloud saved", "activity log", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
@@ -51,7 +51,7 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   let dialogs = [];
   let answer = true;
-  page.on("dialog", async (d) => { dialogs.push(d.message()); answer ? await d.accept() : await d.dismiss(); });
+  page.on("dialog", async (d) => { dialogs.push(d.message()); answer ? await d.accept(d.type() === "prompt" ? d.defaultValue() : undefined) : await d.dismiss(); });
   const step = async (name, fn) => {
     try { await fn(); passed[name]++; }
     catch (e) {
@@ -302,10 +302,34 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await row.getByRole("button", { name: "Forget" }).click();
       await row.waitFor({ state: "detached" });
     });
+    await step("workflow", async () => {
+      await tab("Missions");
+      answer = true;
+      await page.locator("#mission-detail").getByRole("button", { name: "Save as workflow" }).click();
+      await page.locator(".toast", { hasText: "saved" }).first().waitFor();
+      await tab("Memory");
+      const row = page.locator("#workflow-list tr", { hasText: `mission fact ${round}` }).first();
+      await row.waitFor();
+      await row.getByRole("button", { name: "Run" }).click();
+      await page.locator("#mission-detail", { hasText: "Verified complete" }).waitFor({ timeout: 30000 });
+      await tab("Memory");
+      await page.locator("#workflow-list tr", { hasText: `mission fact ${round}` }).first().getByRole("button", { name: "Remove" }).click();
+      await page.locator("#workflow-list tr", { hasText: `mission fact ${round}` }).waitFor({ state: "detached" });
+    });
+    await step("knowledge vault", async () => {
+      await page.fill("#vault-q", `mission fact ${round}`);
+      await page.locator("#vault-form button[type=submit]").click();
+      await page.locator("#vault-results tr", { hasText: "mission" }).first().waitFor();
+    });
     await step("capabilities page", async () => {
       await tab("Capabilities");
       await page.locator("#cap-summary .tag.real").waitFor();
       if ((await page.locator("#cap-list .card").count()) < 8) throw new Error("capability groups missing");
+    });
+    await step("self-test", async () => {
+      await page.click("#selftest-run");
+      await page.locator("#selftest-results li.ok", { hasText: "8 of 8 checks passed" }).waitFor({ timeout: 30000 });
+      await page.locator("#tool-record tr", { hasText: "memory_save" }).waitFor();
     });
     await step("activity log", async () => {
       await tab("Activity");

@@ -73,7 +73,11 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_extras.py::test_erase_my_data_removes_every_copy, e2e robot"},
     {"group": "Memory", "name": "Search previous conversations", "status": "tested", "note": "New conversation archives the old one.",
      "test": "test_extras.py::test_search_past_conversations"},
-    {"group": "Memory", "name": "Knowledge graph connecting documents, projects and decisions", "status": "planned", "note": "", "test": ""},
+    {"group": "Memory", "name": "Knowledge Vault: one search across memory, decisions, conversations, files, research and missions",
+     "status": "tested", "note": "Memory page.", "test": "test_knowledge.py::test_vault_searches_everything, e2e robot"},
+    {"group": "Memory", "name": "Track important decisions with reasons and projects", "status": "tested", "note": "",
+     "test": "test_knowledge.py"},
+    {"group": "Memory", "name": "Knowledge graph with linked entities", "status": "planned", "note": "The vault searches; it does not draw links.", "test": ""},
     # 7. Voice
     {"group": "Voice", "name": "Speak to Atlas (browser speech recognition)", "status": "needs",
      "note": "Needs a microphone; Edge sends audio to Microsoft's speech service, and Atlas asks first.", "test": "e2e robot (consent prompt)"},
@@ -85,7 +89,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_productivity.py::test_reminders_come_due_once"},
     {"group": "Daily", "name": "Daily briefing (date, reminders, missions, computer health)", "status": "tested", "note": "",
      "test": "test_productivity.py::test_briefing_and_risks"},
-    {"group": "Daily", "name": "Phone calls, contacts, calendar, email", "status": "planned",
+    {"group": "Daily", "name": "Contacts (private contact book) and message or email drafts", "status": "tested",
+     "note": "Drafts are files for you to send; Atlas never sends.", "test": "test_knowledge.py"},
+    {"group": "Daily", "name": "Phone calls, calendar sync, sending email", "status": "planned",
      "note": "Needs a phone or mail service account; not built in this version.", "test": ""},
     # 9. Files and productivity
     {"group": "Files", "name": "Create Word, Excel, PowerPoint and PDF files, and read them back", "status": "real",
@@ -111,7 +117,13 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "Settings > Simulation mode.", "test": "test_extras.py::test_simulation_mode_does_nothing_that_needs_permission"},
     {"group": "System", "name": "Guardian: background health watch with alerts", "status": "tested",
      "note": "Every 5 minutes; each problem is raised once until it is fixed.", "test": "test_extras.py::test_guardian_alerts_once_per_problem"},
-    {"group": "System", "name": "Workflow recording and replay; self-improvement proposals", "status": "planned", "note": "", "test": ""},
+    {"group": "System", "name": "Reusable workflows: save a finished mission, run it again with new details", "status": "tested",
+     "note": "", "test": "test_knowledge.py::test_workflows_and_benchmark, e2e robot"},
+    {"group": "System", "name": "Learns which tools work: success rates guide mission planning", "status": "tested", "note": "",
+     "test": "test_knowledge.py::test_tool_record_learns_unreliable_tools"},
+    {"group": "System", "name": "Self-benchmark with regression alerts", "status": "real", "note": "Capabilities page > Run self-test.",
+     "test": "test_knowledge.py::test_real_self_benchmark_passes, e2e robot"},
+    {"group": "System", "name": "Self-improvement proposals (Atlas changing itself)", "status": "planned", "note": "", "test": ""},
 ]
 
 

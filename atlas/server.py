@@ -26,6 +26,7 @@ from .productivity import Reminders, build_productivity_tools, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
 from .watch import Watches, build_watch_tools
+from .knowledge import Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, vault_search
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, write_private
@@ -51,7 +52,13 @@ ERASABLE = {
     "memory": ["memory.json"], "conversations": ["conversation.json", "conversations"],
     "file_versions": ["versions"], "screenshots": ["screenshots"], "reminders": ["reminders.json"],
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
+    "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
+    "tool_record": ["tool_record.json", "benchmark.json"],
 }
+
+
+class WorkflowBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
 
 
 class MissionBody(BaseModel):
@@ -174,16 +181,26 @@ def create_app(port: int = 8765) -> FastAPI:
 
     missions_box: dict[str, Missions] = {}
 
+    record = ToolRecord(data_dir() / "tool_record.json")
+    assistant.record = record
+
+    def plan_hints() -> str:
+        bad = record.unreliable()
+        return ("Tools that have been unreliable lately (prefer other ways): " + ", ".join(bad)) if bad else ""
+
     def missions() -> Missions:  # created on first use, inside the running event loop
         if "m" not in missions_box:
-            missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit)
+            missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit, plan_hints)
         return missions_box["m"]
 
     def briefing_extra() -> str:
         bad = [f"{f['check']}: {f['found']}" for f in diagnose() if f["level"] != "ok"]
-        open_ = [m["objective"][:80] for m in missions().all() if m["status"] in ("running", "planning", "interrupted")]
+        open_ = [f"{m['objective'][:80]} ({m['status']})" for m in missions().all()
+                 if m["status"] in ("running", "planning", "interrupted", "stopped")]
+        recent = [d["decision"][:100] for d in decisions.all()[-3:]]
         return ("Computer health: " + ("; ".join(bad) if bad else "all checks fine.")
-                + ("\nOpen missions: " + "; ".join(open_) if open_ else ""))
+                + ("\nUnfinished missions: " + "; ".join(open_) if open_ else "")
+                + ("\nRecent decisions: " + "; ".join(recent) if recent else ""))
 
     async def start_mission(a):
         m = missions().start(str(a.get("objective", "")))
@@ -199,6 +216,13 @@ def create_app(port: int = 8765) -> FastAPI:
         audit("guardian.alert", {"text": msg})
 
     app.state.guardian = Guardian(alert)
+    decisions = Decisions(data_dir() / "decisions.json")
+    contacts = Contacts(data_dir() / "contacts.json")
+    workflows = Workflows(data_dir() / "workflows.json")
+    bench = Benchmark(data_dir() / "benchmark.json")
+    app.state.bench = bench
+    tools.update(build_knowledge_tools(memory, decisions, contacts, workflows, record, lambda: assistant.transcript,
+                                       lambda objective: missions().start(objective), bench))
     watches = Watches(data_dir() / "watches.json", alert)
     app.state.watches = watches
     tools.update(build_watch_tools(watches))
@@ -422,6 +446,64 @@ def create_app(port: int = 8765) -> FastAPI:
         if not app.state.watches.remove(wid):
             raise HTTPException(404, "No such watch.")
         return {"ok": True}
+
+    @app.get("/api/vault")
+    async def vault(q: str) -> list[dict[str, Any]]:
+        try:
+            return vault_search(q[:300], memory, decisions, assistant.transcript)
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.get("/api/decisions")
+    async def decisions_list() -> list[dict[str, Any]]:
+        return decisions.all()
+
+    @app.get("/api/contacts")
+    async def contacts_list() -> list[dict[str, Any]]:
+        return contacts.all()
+
+    @app.get("/api/workflows")
+    async def workflows_list() -> list[dict[str, Any]]:
+        return workflows.all()
+
+    @app.post("/api/workflows/{wid}/run")
+    async def workflow_run(wid: str) -> dict[str, Any]:
+        try:
+            w = workflows.get(wid)
+        except ToolError as exc:
+            raise HTTPException(404, str(exc))
+        return missions().start(workflows.objective_for(w, ""))
+
+    @app.delete("/api/items/{kind}/{item_id}")
+    async def remove_item(kind: str, item_id: str) -> dict[str, Any]:
+        box = {"decisions": decisions, "contacts": contacts, "workflows": workflows}.get(kind)
+        if box is None or not box.remove(item_id):
+            raise HTTPException(404, "Not found.")
+        audit(f"{kind}.removed", {"id": item_id})
+        return {"ok": True}
+
+    @app.post("/api/workflows/from-mission/{mid}")
+    async def mission_to_workflow(mid: str, body: WorkflowBody) -> dict[str, Any]:
+        try:
+            m = missions().get(mid)
+        except KeyError:
+            raise HTTPException(404, "No such mission.")
+        return workflows.save(body.name, m["objective"], [st["title"] for st in m["steps"]])
+
+    @app.get("/api/tools/record")
+    async def tool_record() -> dict[str, Any]:
+        return {"tools": record.table(), "unreliable": record.unreliable()}
+
+    @app.post("/api/selftest")
+    async def selftest() -> dict[str, Any]:
+        run = await asyncio.to_thread(bench.run)
+        if run["regressions"]:
+            alert("Self-test regression: " + ", ".join(run["regressions"]))
+        return run
+
+    @app.get("/api/selftest")
+    async def selftest_history() -> list[dict[str, Any]]:
+        return bench.history()[-20:]
 
     @app.get("/api/guardian")
     async def guardian_state() -> dict[str, Any]:

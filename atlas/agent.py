@@ -108,6 +108,7 @@ class Assistant:
     def __init__(self, settings: Callable[[], Settings], tools: dict[str, Tool], audit: Callable[[str, dict], None],
                  memory_note: Callable[[], str] = lambda: "", store: Any = None):
         self.memory_note = memory_note
+        self.record = None  # a knowledge.ToolRecord, set by the server
         self.store = store  # where the conversation is kept between restarts (a Path), or None
         self.settings = settings
         self.tools = tools
@@ -192,11 +193,14 @@ class Assistant:
         self.audit("tool.run", {"tool": name, "arguments": args})
         try:
             res = await tool.run(args)
+            out, failed = res.output, not res.ok
         except ToolError as exc:
-            return str(exc), True
+            out, failed = str(exc), True
         except Exception as exc:  # noqa: BLE001
-            return f"The tool failed: {type(exc).__name__}: {exc}", True
-        return res.output, not res.ok
+            out, failed = f"The tool failed: {type(exc).__name__}: {exc}", True
+        if self.record is not None:
+            self.record.note(name, not failed)  # learning which tools work
+        return out, failed
 
     # ------------------------------------------------------------------ chat
     def reset(self) -> None:

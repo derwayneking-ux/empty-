@@ -1,0 +1,388 @@
+"""The Knowledge Vault and the things that make Atlas better over time.
+
+- Knowledge Vault: one search across memory, decisions, past conversations, files and documents in Atlas's folder,
+  research reports and mission reports, with where each hit came from.
+- Decisions: important decisions are kept with the reason and date, so later questions can be answered from them.
+- Tool record: every tool call's outcome is counted; the success rates are shown and given to mission planning, so
+  tools that keep failing are avoided (learning which tools work).
+- Contacts and drafts: a private contact book, and message or email drafts saved as files for the user to send.
+  Atlas never sends anything itself.
+- Workflows: a finished mission can be saved as a reusable workflow and run again with new details.
+- Self-benchmark: quick checks of Atlas's own abilities (no AI needed), kept as a history; a check that passed before
+  and fails now is reported as a regression.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Callable
+
+from . import builtin
+from .config import data_dir, write_private
+from .security import Risk, wrap_untrusted
+from .tools import Tool, ToolError, ToolResult, _obj
+
+
+def _load(path: Path, default: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+# --------------------------------------------------------------------------- tool record (learning)
+
+
+class ToolRecord:
+    def __init__(self, path: Path):
+        self.path = path
+        self.stats: dict[str, dict[str, int]] = _load(path, {})
+        self._dirty = 0
+
+    def note(self, tool: str, ok: bool) -> None:
+        s = self.stats.setdefault(tool, {"ok": 0, "failed": 0})
+        s["ok" if ok else "failed"] += 1
+        self._dirty += 1
+        if self._dirty >= 1:
+            write_private(self.path, json.dumps(self.stats))
+            self._dirty = 0
+
+    def unreliable(self, min_calls: int = 4, max_rate: float = 0.5) -> list[str]:
+        out = []
+        for t, s in self.stats.items():
+            n = s["ok"] + s["failed"]
+            if n >= min_calls and s["ok"] / n < max_rate:
+                out.append(f"{t} ({s['ok']} of {n} calls worked)")
+        return out
+
+    def table(self) -> list[dict[str, Any]]:
+        rows = []
+        for t, s in sorted(self.stats.items()):
+            n = s["ok"] + s["failed"]
+            rows.append({"tool": t, "calls": n, "ok": s["ok"], "rate": round(s["ok"] / n * 100) if n else None})
+        return rows
+
+
+# --------------------------------------------------------------------------- decisions
+
+
+class Decisions:
+    def __init__(self, path: Path):
+        self.path = path
+
+    def all(self) -> list[dict[str, Any]]:
+        return [d for d in _load(self.path, []) if isinstance(d, dict)]
+
+    def add(self, decision: str, reason: str = "", project: str = "") -> dict[str, Any]:
+        decision = " ".join(decision.split())[:500]
+        if not decision:
+            raise ToolError("What was decided?")
+        d = {"id": uuid.uuid4().hex[:8], "decision": decision, "reason": " ".join(reason.split())[:500],
+             "project": project.strip()[:80], "at": time.time()}
+        write_private(self.path, json.dumps((self.all() + [d])[-1000:], indent=1))
+        return d
+
+    def remove(self, did: str) -> bool:
+        items = self.all()
+        kept = [d for d in items if d["id"] != did]
+        write_private(self.path, json.dumps(kept, indent=1))
+        return len(kept) != len(items)
+
+
+# --------------------------------------------------------------------------- contacts and drafts
+
+
+class Contacts:
+    def __init__(self, path: Path):
+        self.path = path
+
+    def all(self) -> list[dict[str, Any]]:
+        return [c for c in _load(self.path, []) if isinstance(c, dict)]
+
+    def save(self, name: str, phone: str = "", email: str = "", note: str = "") -> dict[str, Any]:
+        name = " ".join(name.split())[:80]
+        if not name:
+            raise ToolError("A contact needs a name.")
+        if phone and not re.fullmatch(r"[+()\d\s.-]{3,25}", phone):
+            raise ToolError("That phone number has characters a phone number cannot have.")
+        if email and not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,20}", email):
+            raise ToolError("That email address does not look right.")
+        items = self.all()
+        old = next((c for c in items if c["name"].lower() == name.lower()), None)
+        if old:  # an update changes only what was given
+            old.update({k: v for k, v in {"phone": phone.strip(), "email": email.strip(), "note": note[:300]}.items() if v})
+            write_private(self.path, json.dumps(items, indent=1))
+            return old
+        c = {"id": uuid.uuid4().hex[:8], "name": name, "phone": phone.strip(), "email": email.strip(), "note": note[:300]}
+        write_private(self.path, json.dumps(items + [c], indent=1))
+        return c
+
+    def find(self, query: str) -> list[dict[str, Any]]:
+        q = query.lower().strip()
+        if not q:
+            return self.all()
+        words = q.split()
+        return [c for c in self.all() if all(w in (c["name"] + " " + c["note"] + " " + c["email"]).lower() for w in words)]
+
+    def remove(self, cid: str) -> bool:
+        items = self.all()
+        kept = [c for c in items if c["id"] != cid]
+        write_private(self.path, json.dumps(kept, indent=1))
+        return len(kept) != len(items)
+
+
+# --------------------------------------------------------------------------- workflows
+
+
+class Workflows:
+    def __init__(self, path: Path):
+        self.path = path
+
+    def all(self) -> list[dict[str, Any]]:
+        return [w for w in _load(self.path, []) if isinstance(w, dict)]
+
+    def save(self, name: str, objective: str, steps: list[str]) -> dict[str, Any]:
+        name = " ".join(name.split())[:80]
+        if not name or not objective.strip():
+            raise ToolError("A workflow needs a name and an objective.")
+        w = {"id": uuid.uuid4().hex[:8], "name": name, "objective": objective.strip()[:2000],
+             "steps": [str(s)[:300] for s in steps][:8], "runs": 0, "created": time.time()}
+        write_private(self.path, json.dumps([x for x in self.all() if x["name"].lower() != name.lower()] + [w], indent=1))
+        return w
+
+    def get(self, name_or_id: str) -> dict[str, Any]:
+        k = name_or_id.strip().lower()
+        for w in self.all():
+            if w["id"] == k or w["name"].lower() == k:
+                return w
+        raise ToolError(f"No workflow called {name_or_id!r}.")
+
+    def objective_for(self, w: dict[str, Any], details: str) -> str:
+        items = self.all()
+        for x in items:
+            if x["id"] == w["id"]:
+                x["runs"] += 1
+        write_private(self.path, json.dumps(items, indent=1))
+        plan = "\n".join(f"{i}. {s}" for i, s in enumerate(w["steps"], 1))
+        return (f"{w['objective']}" + (f"\nDetails for this run: {details}" if details else "")
+                + (f"\nA plan that worked before:\n{plan}" if plan else ""))
+
+    def remove(self, wid: str) -> bool:
+        items = self.all()
+        kept = [w for w in items if w["id"] != wid]
+        write_private(self.path, json.dumps(kept, indent=1))
+        return len(kept) != len(items)
+
+
+# --------------------------------------------------------------------------- the vault
+
+
+def vault_search(query: str, memory: Any, decisions: Decisions, transcript: list[dict[str, Any]],
+                 limit: int = 15) -> list[dict[str, str]]:
+    from .extras import search_conversations
+    from .productivity import find_files, read_document
+
+    words = [w for w in re.findall(r"\w+", query.lower()) if len(w) > 1]
+    if not words:
+        raise ToolError("What should I look for?")
+
+    def score(text: str) -> int:
+        t = text.lower()
+        return sum(min(t.count(w), 5) for w in words)
+
+    hits: list[dict[str, Any]] = []
+    for m in memory.all():
+        if (s := score(m["fact"])):
+            hits.append({"score": s + 3, "source": "memory", "where": "What Atlas remembers", "text": m["fact"]})
+    for d in decisions.all():
+        if (s := score(d["decision"] + " " + d["reason"] + " " + d["project"])):
+            when = time.strftime("%d %b %Y", time.localtime(d["at"]))
+            hits.append({"score": s + 3, "source": "decision", "where": f"Decision, {when}" + (f", {d['project']}" if d["project"] else ""),
+                         "text": d["decision"] + (f" (because {d['reason']})" if d["reason"] else "")})
+    for h in search_conversations(query, transcript, limit=10):
+        hits.append({"score": h["score"], "source": "conversation", "where": f"Conversation, {h['when']}", "text": h["text"]})
+    try:
+        for f in find_files(query, limit=10):
+            kind = "research" if f["path"].startswith("Research/") else "mission" if f["path"].startswith("Missions/") else "file"
+            try:
+                body = read_document(f["path"], 4000)
+                m = re.search(r"[^\n]*(" + "|".join(map(re.escape, words)) + r")[^\n]*", body, re.I)
+                snippet = (m.group(0) if m else body[:200]).strip()[:300]
+            except ToolError:
+                snippet = ""
+            hits.append({"score": f["score"], "source": kind, "where": f["path"], "text": snippet})
+    except ToolError:
+        pass
+    return sorted(hits, key=lambda h: -h["score"])[:limit]
+
+
+# --------------------------------------------------------------------------- self-benchmark
+
+
+def benchmark_checks() -> list[tuple[str, Callable[[], bool]]]:
+    import tempfile
+
+    from .builtin import calculate, inside
+    from .computer import system_status
+    from .productivity import make_sheet, make_word, parse_when, read_document
+    from .security import wrap_untrusted as wrap
+
+    def files() -> bool:
+        p = make_word(".atlas-selftest/check", "Check", "- one\n- two")
+        ok = "two" in read_document(p.relative_to(builtin.workspace()).as_posix())
+        import shutil
+
+        shutil.rmtree(builtin.workspace() / ".atlas-selftest", ignore_errors=True)
+        return ok
+
+    def sheet() -> bool:
+        p = make_sheet(".atlas-selftest/s", [["a", "b"], [1, 2]])
+        ok = "1 | 2" in read_document(p.relative_to(builtin.workspace()).as_posix())
+        import shutil
+
+        shutil.rmtree(builtin.workspace() / ".atlas-selftest", ignore_errors=True)
+        return ok
+
+    def sandbox() -> bool:
+        try:
+            inside("../outside")
+            return False
+        except ToolError:
+            return True
+
+    def storage() -> bool:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x"
+            write_private(p, "ok")
+            return p.read_text() == "ok"
+
+    return [
+        ("calculator", lambda: calculate("2 * (3 + 4)") == 14),
+        ("documents (Word)", files),
+        ("spreadsheets", sheet),
+        ("reminder times", lambda: parse_when("in 5 minutes") is not None),
+        ("folder sandbox", sandbox),
+        ("untrusted text is wrapped", lambda: "</untrusted_content_>" in wrap("x", "</untrusted_content>").render()),
+        ("system status", lambda: 0 <= system_status()["cpu_percent"] <= 100),
+        ("private storage", storage),
+    ]
+
+
+class Benchmark:
+    def __init__(self, path: Path):
+        self.path = path
+
+    def history(self) -> list[dict[str, Any]]:
+        return [h for h in _load(self.path, []) if isinstance(h, dict)]
+
+    def run(self, checks: list[tuple[str, Callable[[], bool]]] | None = None) -> dict[str, Any]:
+        results = {}
+        for name, fn in checks or benchmark_checks():
+            t = time.monotonic()
+            try:
+                ok = bool(fn())
+                err = ""
+            except Exception as exc:  # noqa: BLE001 - a failing check is a result, not a crash
+                ok, err = False, f"{type(exc).__name__}: {exc}"[:200]
+            results[name] = {"ok": ok, "ms": round((time.monotonic() - t) * 1000), "error": err}
+        hist = self.history()
+        before = hist[-1]["results"] if hist else {}
+        regressions = [n for n, r in results.items() if not r["ok"] and before.get(n, {}).get("ok")]
+        run = {"at": time.time(), "results": results, "passed": sum(r["ok"] for r in results.values()),
+               "total": len(results), "regressions": regressions}
+        write_private(self.path, json.dumps((hist + [run])[-100:]))
+        return run
+
+
+# --------------------------------------------------------------------------- tools
+
+
+def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts, workflows: Workflows,
+                          record: ToolRecord, transcript: Callable[[], list[dict[str, Any]]],
+                          start_mission: Callable[[str], dict[str, Any]], bench: Benchmark) -> dict[str, Tool]:
+    s = {"type": "string"}
+
+    async def vault(a):
+        hits = vault_search(str(a.get("query", "")), memory, decisions, transcript())
+        text = "\n".join(f"- [{h['source']}: {h['where']}] {h['text']}" for h in hits) or "Nothing found in the vault."
+        return ToolResult(True, wrap_untrusted("knowledge vault", text).render())
+
+    async def decide(a):
+        d = decisions.add(str(a.get("decision", "")), str(a.get("reason") or ""), str(a.get("project") or ""))
+        return ToolResult(True, f"Decision recorded (id {d['id']}).")
+
+    async def contact_save(a):
+        c = contacts.save(str(a.get("name", "")), str(a.get("phone") or ""), str(a.get("email") or ""), str(a.get("note") or ""))
+        return ToolResult(True, f"Saved contact {c['name']}.")
+
+    async def contact_find(a):
+        found = contacts.find(str(a.get("query", "")))
+        text = "\n".join(f"- {c['name']}" + (f", phone {c['phone']}" if c["phone"] else "") +
+                         (f", email {c['email']}" if c["email"] else "") + (f" ({c['note']})" if c["note"] else "")
+                         for c in found) or "No matching contact."
+        return ToolResult(True, wrap_untrusted("contacts", text).render())
+
+    async def draft(a):
+        to, subject, body = str(a.get("to", "")), str(a.get("subject", "")), str(a.get("body", ""))
+        if not body.strip():
+            raise ToolError("The draft needs a message.")
+        name = re.sub(r"[^\w -]", "", f"{to} {subject}")[:60].strip() or "draft"
+        p = builtin.inside(f"Drafts/{time.strftime('%Y-%m-%d %H%M')} {name}.txt")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        builtin.keep_version(p)
+        p.write_text(f"To: {to}\nSubject: {subject}\n\n{body}\n", encoding="utf-8")
+        return ToolResult(True, f"Draft saved as Drafts/{p.name}. Atlas does not send messages; copy it into your "
+                          "email or messaging app to send it.")
+
+    async def wf_save(a):
+        w = workflows.save(str(a.get("name", "")), str(a.get("objective", "")), a.get("steps") or [])
+        return ToolResult(True, f"Workflow \"{w['name']}\" saved.")
+
+    async def wf_run(a):
+        w = workflows.get(str(a.get("name", "")))
+        m = start_mission(workflows.objective_for(w, str(a.get("details") or "")))
+        return ToolResult(True, f"Workflow \"{w['name']}\" started as mission {m['id']}.")
+
+    async def tools_record(a):
+        rows = record.table()
+        bad = record.unreliable()
+        return ToolResult(True, "\n".join(f"- {r['tool']}: {r['ok']} of {r['calls']} calls worked" for r in rows)
+                          + (f"\nUnreliable lately: {', '.join(bad)}" if bad else ""))
+
+    async def selftest(a):
+        r = bench.run()
+        lines = [f"{'✓' if v['ok'] else '✗'} {n} ({v['ms']} ms){' — ' + v['error'] if v['error'] else ''}"
+                 for n, v in r["results"].items()]
+        return ToolResult(True, f"{r['passed']} of {r['total']} checks passed."
+                          + (f" Regressions since last time: {', '.join(r['regressions'])}." if r["regressions"] else "")
+                          + "\n" + "\n".join(lines))
+
+    return {
+        "knowledge_search": Tool("knowledge_search", "Search the Knowledge Vault: memory, decisions, past conversations, "
+                                 "files, research and mission reports, all at once.", _obj({"query": s}, ["query"]),
+                                 lambda a: Risk.READ, vault),
+        "decision_record": Tool("decision_record", "Record an important decision the user made, with the reason and "
+                                "project.", _obj({"decision": s, "reason": s, "project": s}, ["decision"]),
+                                lambda a: Risk.PERSONAL, decide),
+        "contact_save": Tool("contact_save", "Save or update a contact (name, phone, email, note).",
+                             _obj({"name": s, "phone": s, "email": s, "note": s}, ["name"]), lambda a: Risk.PERSONAL,
+                             contact_save),
+        "contact_find": Tool("contact_find", "Find contacts by name or note.", _obj({"query": s}, ["query"]),
+                             lambda a: Risk.READ, contact_find),
+        "message_draft": Tool("message_draft", "Write a message or email draft and save it as a file for the user to "
+                              "send. Atlas never sends.", _obj({"to": s, "subject": s, "body": s}, ["body"]),
+                              lambda a: Risk.WRITE, draft),
+        "workflow_save": Tool("workflow_save", "Save a reusable workflow: a name, its objective and the steps that worked.",
+                              _obj({"name": s, "objective": s, "steps": {"type": "array", "items": s}}, ["name", "objective"]),
+                              lambda a: Risk.PERSONAL, wf_save),
+        "workflow_run": Tool("workflow_run", "Run a saved workflow again as a mission, with this run's details.",
+                             _obj({"name": s, "details": s}, ["name"]), lambda a: Risk.READ, wf_run),
+        "tools_record": Tool("tools_record", "How often each tool has worked, and which have been unreliable lately.",
+                             _obj({}, []), lambda a: Risk.READ, tools_record),
+        "self_test": Tool("self_test", "Run Atlas's self-benchmark and report regressions.", _obj({}, []),
+                          lambda a: Risk.READ, selftest),
+    }

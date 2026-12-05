@@ -161,6 +161,14 @@
     <section class="page hidden" id="page-memory">
       <h2>Memory</h2>
       <div class="card">
+        <h3>Knowledge Vault</h3>
+        <form class="row" id="vault-form">
+          <input id="vault-q" placeholder="Search memory, decisions, conversations, files, research and missions" aria-label="Search the vault">
+          <button class="primary" type="submit">Search</button>
+        </form>
+        <table id="vault-results"></table>
+      </div>
+      <div class="card">
         <h3>What Atlas remembers</h3>
         <p class="muted small">Facts you asked Atlas to remember. They go to the AI with each message.</p>
         <table id="s-memory"></table>
@@ -170,6 +178,21 @@
         <h3>Reminders</h3>
         <table id="reminder-list"></table>
         <p class="muted small">Ask in chat: "remind me to call Sam tomorrow at 9:00".</p>
+      </div>
+      <div class="card">
+        <h3>Decisions</h3>
+        <table id="decision-list"></table>
+        <p class="muted small">Say "remember that we decided … because …" and Atlas records it.</p>
+      </div>
+      <div class="card">
+        <h3>Contacts</h3>
+        <table id="contact-list"></table>
+        <p class="muted small">Atlas can find contacts and write message drafts; it never sends anything itself.</p>
+      </div>
+      <div class="card">
+        <h3>Workflows</h3>
+        <table id="workflow-list"></table>
+        <p class="muted small">Save a finished mission as a workflow (Missions page) and run it again any time.</p>
       </div>
       <div class="card">
         <h3>Watching</h3>
@@ -184,6 +207,12 @@
       <p class="muted">What Atlas can do, and how each claim was tested. Nothing is listed as working just because a
         button exists.</p>
       <div class="chips" id="cap-summary"></div>
+      <div class="card">
+        <h3>Self-test <button class="primary" id="selftest-run">Run self-test</button></h3>
+        <ul class="checks small" id="selftest-results"></ul>
+        <h3>How often each tool worked</h3>
+        <table id="tool-record"></table>
+      </div>
       <div id="cap-list"></div>
     </section>
 
@@ -255,6 +284,10 @@
           <label class="check"><input type="checkbox" value="missions"> Missions</label>
           <label class="check"><input type="checkbox" value="watches"> Watches</label>
           <label class="check"><input type="checkbox" value="activity"> Activity log</label>
+          <label class="check"><input type="checkbox" value="decisions"> Decisions</label>
+          <label class="check"><input type="checkbox" value="contacts"> Contacts</label>
+          <label class="check"><input type="checkbox" value="workflows"> Workflows</label>
+          <label class="check"><input type="checkbox" value="tool_record"> Tool record and self-tests</label>
         </div>
         <div class="row"><button class="danger" id="erase-go">Erase selected</button></div>
       </div>
