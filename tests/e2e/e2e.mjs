@@ -53,7 +53,10 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
   page.on("dialog", async (d) => { dialogs.push(d.message()); answer ? await d.accept() : await d.dismiss(); });
   const step = async (name, fn) => {
     try { await fn(); passed[name]++; }
-    catch (e) { throw new Error(`round ${round}, ${name}: ${e.message.split("\n")[0]}`); }
+    catch (e) {
+      const msg = /did not start|printed an error/.test(e.message) ? e.message : e.message.split("\n")[0];
+      throw new Error(`round ${round}, ${name}: ${msg}`);
+    }
   };
   const tab = (t) => page.locator(".tab", { hasText: t }).click();
   const say = async (text) => { await page.fill("#input", text); await page.press("#input", "Enter"); };
@@ -61,7 +64,7 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
   try {
     await step("start", async () => {
       for (let i = 0; i < 120 && !(await health()); i++) await sleep(250);
-      if (!(await health())) throw new Error("Atlas did not start: " + atlas.log.slice(-500));
+      if (!(await health())) throw new Error("Atlas did not start:\n" + atlas.log.slice(-3000));
       await page.goto(URL);
       await page.locator("#brand-status").filter({ hasText: /Online|Needs an AI key/ }).waitFor();
     });

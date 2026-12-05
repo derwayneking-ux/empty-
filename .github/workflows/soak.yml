@@ -4,6 +4,12 @@ name: Soak (200 runs)
 # Started by hand (Actions tab > Soak > Run workflow): it uses hours of build minutes, which a private repository pays for.
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: "Which part to run"
+        type: choice
+        options: [all, tests, installed-app, e2e]
+        default: all
 
 # The workflow's GitHub token can only read the code.
 permissions:
@@ -11,6 +17,7 @@ permissions:
 
 jobs:
   tests-200:
+    if: inputs.part == 'all' || inputs.part == 'tests'
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +46,7 @@ jobs:
           test "$failed_runs" -eq 0 && test $((passed_total + skipped_total)) -eq $((collected * 200))
 
   installed-app-200:
+    if: inputs.part == 'all' || inputs.part == 'installed-app'
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -86,6 +94,7 @@ jobs:
           if ($ok -ne 200) { throw "only $ok of 200" }
 
   e2e-200-edge:
+    if: inputs.part == 'all' || inputs.part == 'e2e'
     runs-on: windows-latest
     timeout-minutes: 180
     steps:
@@ -94,7 +103,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: python -m pip install . -c packaging/constraints.txt
+      - run: python -m pip install ".[dev]" -c packaging/constraints.txt  # the robot's stand-in MCP server comes from the tests
       - name: Playwright (drives the real Microsoft Edge installed on Windows; no browser download)
         shell: pwsh
         run: |
