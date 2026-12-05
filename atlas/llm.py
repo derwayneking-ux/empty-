@@ -56,6 +56,8 @@ async def complete(provider: str, key: str, model: str, system: str, history: li
     kind = PROVIDERS[provider]["kind"]
     if kind == "anthropic":
         return await _anthropic(key, model, system, history, tools, timeout)
+    if provider == "ollama":
+        return await _ollama(PROVIDERS[provider]["base_url"].removesuffix("/v1"), model, system, history, tools, timeout)
     return await _openai(PROVIDERS[provider]["base_url"], key, model, system, history, tools, timeout)
 
 
@@ -154,6 +156,73 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     if msg.get("tool_calls"):
         assistant["tool_calls"] = msg["tool_calls"]
     return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "")
+
+
+# --------------------------------------------------------------------------- local AI (Ollama's own API)
+
+OLLAMA_CONTEXT = 8192  # tokens. Ollama's default window is small and it cuts prompts silently, dropping the tools.
+
+
+def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
+    """Ollama's own API wants tool-call arguments as objects, not JSON text."""
+    if m.get("role") == "assistant" and m.get("tool_calls"):
+        calls = []
+        for c in m["tool_calls"]:
+            fn = dict(c.get("function") or {})
+            if isinstance(fn.get("arguments"), str):
+                try:
+                    fn["arguments"] = json.loads(fn["arguments"] or "{}")
+                except ValueError:
+                    fn["arguments"] = {}
+            calls.append({"function": fn})
+        return {"role": "assistant", "content": m.get("content") or "", "tool_calls": calls}
+    if not isinstance(m.get("content"), str):
+        return {**m, "content": json.dumps(m.get("content"))}
+    return m
+
+
+async def _ollama(base_url: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
+                  timeout: float) -> Reply:
+    body: dict[str, Any] = {"model": model, "stream": False, "options": {"num_ctx": OLLAMA_CONTEXT},
+                            "messages": [{"role": "system", "content": system}, *map(_for_ollama, history)]}
+    if tools:
+        body["tools"] = [{"type": "function", "function": t} for t in tools]
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
+            r = await client.post(f"{base_url}/api/chat", json=body)
+    except httpx.ConnectError as exc:
+        raise LLMError("The local AI (Ollama) is not running. Install it from ollama.com, start it, and run "
+                       f"'ollama pull {model}' once.") from exc
+    except httpx.HTTPError as exc:
+        raise LLMError(f"The local AI did not answer ({type(exc).__name__}). It may still be loading the model; "
+                       "try again in a minute.") from exc
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if r.status_code == 404 or "not found" in str(data.get("error", "")):
+        raise LLMError(f"The local AI does not have the model '{model}' yet. Run 'ollama pull {model}' once.")
+    if r.status_code >= 400 or "message" not in data:
+        raise LLMError(f"The local AI answered with an error ({r.status_code}): {str(data.get('error') or r.text)[:300]}")
+    msg = data["message"]
+    calls: list[ToolCall] = []
+    wire: list[dict[str, Any]] = []
+    for i, c in enumerate(msg.get("tool_calls") or []):
+        fn = c.get("function") or {}
+        args = fn.get("arguments") or {}
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = {}
+        cid = c.get("id") or f"call_{i}"
+        calls.append(ToolCall(cid, fn.get("name") or "", args if isinstance(args, dict) else {}))
+        wire.append({"id": cid, "type": "function", "function": {"name": fn.get("name") or "", "arguments": json.dumps(args)}})
+    assistant: dict[str, Any] = {"role": "assistant", "content": msg.get("content") or ""}
+    if wire:
+        assistant["tool_calls"] = wire  # kept in the common format; converted again on the way out
+    return Reply((msg.get("content") or "").strip(), calls, assistant,
+                 "max_tokens" if data.get("done_reason") == "length" else "")
 
 
 # --------------------------------------------------------------------------- vision

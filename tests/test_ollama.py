@@ -1,0 +1,97 @@
+"""Atlas's local-AI client against a small server that speaks Ollama's own API (/api/chat)."""
+
+import asyncio
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from atlas import brains, llm
+
+
+class Fake:
+    def __init__(self):
+        self.requests, self.replies = [], []
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+                outer.requests.append((self.path, body))
+                status, reply = outer.replies.pop(0)
+                data = json.dumps(reply).encode()
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = HTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.srv.server_port}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    f = Fake()
+    monkeypatch.setitem(llm.PROVIDERS, "ollama", {**llm.PROVIDERS["ollama"], "base_url": f.url + "/v1"})
+    yield f
+    f.srv.shutdown()
+
+
+TOOLS = [{"name": "calculate", "description": "Calculate.", "parameters": {"type": "object", "properties": {}}}]
+
+
+def test_uses_ollamas_own_api_with_a_big_enough_window(fake):
+    fake.replies.append((200, {"message": {"role": "assistant", "content": "", "tool_calls": [
+        {"function": {"name": "calculate", "arguments": {"expression": "2*21"}}}]}, "done_reason": "stop"}))
+    r = asyncio.run(llm.complete("ollama", "", "llama3.2", "sys", [llm.user_message("2*21?")], TOOLS))
+    path, body = fake.requests[0]
+    assert path == "/api/chat" and body["stream"] is False and body["options"]["num_ctx"] >= 8192
+    assert body["messages"][0] == {"role": "system", "content": "sys"}
+    assert body["tools"][0]["function"]["name"] == "calculate"
+    assert r.tool_calls[0].name == "calculate" and r.tool_calls[0].arguments == {"expression": "2*21"}
+
+    # the next turn sends the call back with arguments as an object, and the result as a tool message
+    history = [llm.user_message("2*21?"), r.assistant_message,
+               *llm.tool_results_messages("openai", [(r.tool_calls[0], "42", False)])]
+    fake.replies.append((200, {"message": {"role": "assistant", "content": "It is 42."}, "done_reason": "stop"}))
+    r2 = asyncio.run(llm.complete("ollama", "", "llama3.2", "sys", history, TOOLS))
+    sent = fake.requests[1][1]["messages"]
+    assert sent[2]["tool_calls"][0]["function"]["arguments"] == {"expression": "2*21"}
+    assert sent[3]["role"] == "tool" and sent[3]["content"] == "42"
+    assert r2.text == "It is 42." and not r2.tool_calls
+
+
+def test_clear_messages_for_local_ai_problems(fake, monkeypatch):
+    fake.replies.append((404, {"error": "model \"llama3.2\" not found, try pulling it first"}))
+    with pytest.raises(llm.LLMError, match="ollama pull llama3.2"):
+        asyncio.run(llm.complete("ollama", "", "llama3.2", "s", [llm.user_message("hi")], []))
+    fake.replies.append((200, {"message": {"role": "assistant", "content": "long"}, "done_reason": "length"}))
+    assert asyncio.run(llm.complete("ollama", "", "llama3.2", "s", [llm.user_message("hi")], [])).stopped == "max_tokens"
+    monkeypatch.setitem(llm.PROVIDERS, "ollama", {**llm.PROVIDERS["ollama"], "base_url": "http://127.0.0.1:9/v1"})
+    with pytest.raises(llm.LLMError, match="not running"):
+        asyncio.run(llm.complete("ollama", "", "llama3.2", "s", [llm.user_message("hi")], []))
+
+
+def spec(name, desc):
+    return {"name": name, "description": desc, "parameters": {}}
+
+
+def test_small_brains_get_core_tools_plus_the_relevant_ones():
+    specs = [spec(n, "core") for n in brains.CORE_TOOLS] + [
+        spec("make_sheet", "Create an Excel spreadsheet with rows."),
+        spec("make_slides", "Create a PowerPoint presentation."),
+        spec("window_close", "Close a window by its title."),
+        spec("contact_find", "Find contacts by name."),
+    ] + [spec(f"filler_{i}", "Something unrelated entirely.") for i in range(40)]
+    names = [t["name"] for t in brains.pick_tools(specs, "Make me a spreadsheet of my expenses")]
+    assert names[: len(brains.CORE_TOOLS)] == brains.CORE_TOOLS
+    assert "make_sheet" in names and "window_close" not in names and not any(n.startswith("filler") for n in names)
+    names = [t["name"] for t in brains.pick_tools(specs, "yes, go on", keep=["window_close"])]
+    assert "window_close" in names
+    assert len(brains.pick_tools(specs, "presentation spreadsheet window contacts close find", limit=12)) <= 12

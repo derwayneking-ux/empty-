@@ -22,6 +22,35 @@ _DEEP = re.compile(r"\b(analy[sz]|plan|research|compare|code|debug|program|essay
                    r"explain why|step by step|review|design|architect|optimi[sz]|mission|evaluate)", re.I)
 
 
+# Brains with a small context window get the core tools plus the ones that fit the request, not all of them.
+SMALL_CONTEXT = {"ollama"}
+CORE_TOOLS = ["time_now", "calculate", "memory_save", "memory_list", "files_list", "files_read", "files_write",
+              "web_search", "web_read", "reminder_add"]
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z]{3,}", text.lower())}
+
+
+def pick_tools(specs: list[dict[str, Any]], text: str, limit: int = 16, keep: list[str] = ()) -> list[dict[str, Any]]:
+    """The tools to offer a small brain for this request: the core ones, the ones used just before (so "yes, go on"
+    works), then the best keyword matches."""
+    by_name = {t["name"]: t for t in specs}
+    chosen = [by_name[n] for n in dict.fromkeys([*CORE_TOOLS, *keep]) if n in by_name]
+    want = _stems(text)
+    scored = []
+    for t in specs:
+        if any(t is c for c in chosen):
+            continue
+        name_hit = len(want & _stems(t["name"].replace("_", " "))) * 3
+        desc_hit = len(want & _stems(t["description"]))
+        if name_hit + desc_hit:
+            scored.append((name_hit + desc_hit, t["name"]))
+    for _, n in sorted(scored, key=lambda x: (-x[0], x[1]))[: max(0, limit - len(chosen))]:
+        chosen.append(by_name[n])
+    return chosen
+
+
 def kind_of(text: str) -> str:
     return "deep" if len(text) > 400 or _DEEP.search(text) else "fast"
 

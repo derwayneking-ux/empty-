@@ -231,6 +231,9 @@ class Assistant:
             kind = PROVIDERS[provider]["kind"]
             key, model = s.key_for(provider), brains.model_for(s, provider)
             specs = [t.spec() for t in self.tools.values()]
+            if provider in brains.SMALL_CONTEXT:
+                last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
+                specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
             start = len(self.history)
             self.history.append(llm.user_message(text))
             self.transcript.append({"role": "user", "text": text, "at": time.time()})
@@ -300,6 +303,8 @@ class Assistant:
         allowed = ROLE_TOOLS.get(role)
         specs = [t.spec() for n, t in self.tools.items()
                  if n != "mission_start" and (allowed is None or n in allowed or n.startswith("mcp_"))]
+        if provider in brains.SMALL_CONTEXT:
+            specs = brains.pick_tools(specs, instruction)
         used: list[dict[str, Any]] = []
         for _ in range(MAX_STEPS):
             reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), history, specs)

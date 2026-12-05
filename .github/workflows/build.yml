@@ -43,6 +43,35 @@ jobs:
           $env:ATLAS_PYTHON_ABS = $env:ATLAS_PYTHON
           node tests/e2e/e2e.mjs 3 msedge
 
+  real-ai:
+    # Atlas with a real AI brain: the local model Atlas suggests (llama3.2), served by Ollama on the runner.
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install . -c packaging/constraints.txt
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh -o ollama-install.sh
+          sh ollama-install.sh
+          sudo systemctl stop ollama || true
+          ollama --version
+      - uses: actions/cache@v4
+        with:
+          path: ~/ollama-models
+          key: ollama-llama3.2-v1
+      - name: Start Ollama and pull the model
+        run: |
+          mkdir -p ~/ollama-models
+          OLLAMA_MODELS=$HOME/ollama-models nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:11434/api/version && break; sleep 1; done
+          OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
+      - name: Real AI checks (answer, tool use, memory, permissions, a mission)
+        run: python tests/real_ai_check.py llama3.2
+
   windows-control:
     needs: tests
     runs-on: windows-latest

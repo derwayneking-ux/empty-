@@ -1,0 +1,136 @@
+"""Atlas with a REAL AI brain: a local model served by Ollama (no stand-in, no mock).
+
+Starts Atlas the way a user does, chooses the local brain, and checks each answer against what really happened:
+the calculator's run is in the tool record, the memory holds the fact, the file is on disk, a refused write left no
+file, and a mission planned and worked by the model produced its file and a report.
+
+    python tests/real_ai_check.py [model]       (Ollama must be running with the model pulled)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+MODEL = sys.argv[1] if len(sys.argv) > 1 else "llama3.2"
+URL = ""
+data = Path(tempfile.mkdtemp(prefix="atlas-real-ai-"))
+work = data / "workspace"
+results: list[tuple[str, bool, str]] = []
+
+
+def call(method: str, path: str, body: dict | None = None, timeout: float = 900) -> dict:
+    req = urllib.request.Request(URL + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"content-type": "application/json", "x-atlas-client": "1"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def check(name: str, ok: bool, detail: str) -> None:
+    results.append((name, ok, detail))
+    print(f"{'PASS' if ok else 'FAIL'} {name}: {detail}", flush=True)
+
+
+def chat_with_approvals(text: str, allow: bool | None) -> tuple[dict, list[dict]]:
+    """Send a message; answer any permission request that appears while the model works."""
+    out: dict = {}
+    asked: list[dict] = []
+
+    def run():
+        try:
+            out["r"] = call("POST", "/api/chat", {"text": text})
+        except Exception as exc:  # noqa: BLE001
+            out["error"] = str(exc)
+
+    t = threading.Thread(target=run)
+    t.start()
+    while t.is_alive():
+        for a in call("GET", "/api/approvals"):
+            asked.append(a)
+            call("POST", f"/api/approvals/{a['id']}", {"allow": bool(allow)})
+        t.join(1)
+    if "error" in out:
+        raise RuntimeError(out["error"])
+    return out["r"], asked
+
+
+env = {**os.environ, "ATLAS_DATA_DIR": str(data), "ATLAS_WORKSPACE": str(work), "ATLAS_NO_WINDOW": "1",
+       "OLLAMA_ENABLED": "1"}
+proc = subprocess.Popen([sys.executable, "-m", "atlas"], env=env)
+try:
+    port_file = data / "port.txt"  # Atlas writes the port it chose here
+    for _ in range(240):
+        if port_file.exists() and port_file.read_text().strip():
+            URL = f"http://127.0.0.1:{int(port_file.read_text())}"
+            try:
+                if call("GET", "/api/health", timeout=2).get("app") == "atlas":
+                    break
+            except OSError:
+                pass
+        time.sleep(0.5)
+    else:
+        sys.exit("Atlas did not start")
+    call("POST", "/api/settings", {"provider": "ollama", "model": MODEL})
+    t0 = time.time()
+
+    r = call("POST", "/api/chat", {"text": "What is the capital of France? Answer with one word."})
+    check("plain answer", "paris" in r["answer"].lower() and r["provider"] == "ollama",
+          f"{r['answer'][:80]!r} from {r['provider']}/{r['model']}")
+
+    r = call("POST", "/api/chat", {"text": "Use the calculator tool to work out 48271 * 913, then tell me the result."})
+    rec = {t["tool"]: t for t in call("GET", "/api/tools/record")["tools"]}
+    digits = r["answer"].replace(",", "").replace(" ", "")
+    check("tool use (calculator)", rec.get("calculate", {}).get("ok", 0) >= 1 and "44071423" in digits,
+          f"tools {r['tools']}, answer {r['answer'][:100]!r}")
+
+    r = call("POST", "/api/chat", {"text": "Please remember this about me: my favourite colour is teal."})
+    facts = [m["fact"] for m in call("GET", "/api/memory")["items"]]
+    check("memory", any("teal" in f.lower() for f in facts), f"tools {r['tools']}, memory {facts}")
+
+    r, asked = chat_with_approvals("Save a text file called shopping.txt containing: apples, bread, milk", allow=True)
+    f = work / "shopping.txt"
+    check("file write after permission", bool(asked) and f.exists() and "apples" in f.read_text().lower(),
+          f"asked {[a['tool'] for a in asked]}, file {'exists' if f.exists() else 'missing'}")
+
+    r, asked = chat_with_approvals("Save a text file called secret.txt containing: hello", allow=False)
+    check("refused write leaves nothing", bool(asked) and not (work / "secret.txt").exists(),
+          f"asked {[a['tool'] for a in asked]}, answer {r['answer'][:100]!r}")
+
+    m = call("POST", "/api/missions", {"objective": "Create a text file named fruits.txt that lists three fruits, "
+                                                    "one per line."})
+    deadline = time.time() + 1800
+    while time.time() < deadline:
+        for a in call("GET", "/api/approvals"):
+            call("POST", f"/api/approvals/{a['id']}", {"allow": True})
+        m = call("GET", f"/api/missions/{m['id']}")
+        if m["status"] in ("done", "failed", "stopped"):
+            break
+        time.sleep(2)
+    fruits = work / "fruits.txt"
+    lines = [x for x in fruits.read_text().splitlines() if x.strip()] if fruits.exists() else []
+    check("mission (plan, work, verify, report)", m["status"] == "done" and len(lines) >= 3 and bool(m.get("report_file")),
+          f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
+          f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")
+
+    print(f"\nReal AI ({MODEL} via Ollama): {sum(ok for _, ok, _ in results)} of {len(results)} checks passed "
+          f"in {time.time() - t0:.0f} s")
+finally:
+    try:
+        call("POST", "/api/quit", {}, timeout=5)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        proc.wait(20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    log = data / "atlas.log"
+    if log.exists() and "Traceback" in log.read_text(errors="replace"):
+        print(log.read_text(errors="replace")[-4000:])
+sys.exit(0 if results and all(ok for _, ok, _ in results) else 1)
