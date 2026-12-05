@@ -198,6 +198,43 @@ function addMessage(role, text, tools, brain) {
   $("messages").scrollTop = $("messages").scrollHeight;
   return m;
 }
+// ------------------------------------------------------------------ camera: one picture, only when you press the button
+async function snapshot() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  try {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.srcObject = stream;
+    await v.play();
+    await new Promise((r) => setTimeout(r, 500));  // let the camera settle its exposure
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    return c.toDataURL("image/jpeg", 0.9);
+  } finally {
+    stream.getTracks().forEach((t) => t.stop());  // the camera goes off as soon as the picture is taken
+  }
+}
+$("camera").addEventListener("click", async () => {
+  if (busy) return;
+  if (!confirm("Take one picture with your camera? Atlas sends it to your AI brain to look at, turns the camera off " +
+               "straight away, and keeps a copy you can erase in Settings. It never turns the camera on by itself.")) return;
+  const question = $("input").value.trim() || "What do you see?";
+  busy = true; $("send").disabled = true;
+  let picture;
+  try { picture = await snapshot(); }
+  catch (e) { addMessage("error", `The camera could not be used: ${e.message}`); busy = false; $("send").disabled = false; return; }
+  const m = addMessage("user", `📷 ${question}`);
+  m.append(el("img", { class: "snap", src: picture, alt: "The picture you took" }));
+  $("input").value = "";
+  const wait = addMessage("assistant thinking", "Looking…");
+  try {
+    const r = await api("/api/camera/look", { method: "POST", body: { image: picture, question } });
+    wait.remove();
+    addMessage("assistant", r.answer, [{ tool: "camera", ok: true }]);
+    speak(r.answer);
+  } catch (e) { wait.remove(); addMessage("error", e.message); }
+  busy = false; $("send").disabled = false;
+});
 async function loadTranscript() {
   try {
     const t = await api("/api/chat");

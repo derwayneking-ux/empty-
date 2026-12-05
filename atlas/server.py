@@ -8,7 +8,9 @@ no other site is allowed to read the answers (no CORS headers are sent at all).
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -58,7 +60,32 @@ ERASABLE = {
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
     "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
+    "camera": ["camera"],
 }
+
+
+class CameraBody(BaseModel):
+    image: str = Field(min_length=30, max_length=15_000_000)  # a data: URL from the window's camera snapshot
+    question: str = Field("What do you see?", max_length=2000)
+
+
+def camera_png(raw: bytes) -> tuple[bytes, list[int]]:
+    """Check a camera picture, shrink it, drop its metadata, keep a copy, and return it as PNG for the AI."""
+    import io
+
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(raw))
+    if img.format not in ("PNG", "JPEG", "WEBP"):
+        raise ValueError("format")
+    img = img.convert("RGB")
+    img.thumbnail((1600, 1600))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    d = data_dir() / "camera"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / time.strftime("%Y%m%d-%H%M%S.png")).write_bytes(buf.getvalue())
+    return buf.getvalue(), list(img.size)
 
 
 def daily_recipients_ok(addr: str) -> bool:
@@ -288,6 +315,8 @@ def create_app(port: int = 8765) -> FastAPI:
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Permissions-Policy"] = ("camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), "
+                                              "serial=(), hid=(), bluetooth=()")
         resp.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -524,6 +553,29 @@ def create_app(port: int = 8765) -> FastAPI:
         state["settings"] = s
         audit("mail.settings", {"host": body.host, "port": body.port, "security": body.security})
         return s.public()
+
+    @app.post("/api/camera/look")
+    async def camera_look(body: CameraBody) -> dict[str, Any]:
+        """One picture the user took with the camera button; Atlas never turns the camera on by itself."""
+        m = re.fullmatch(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)", body.image)
+        if not m:
+            raise HTTPException(400, "That is not a picture Atlas can read.")
+        try:
+            png, size = await asyncio.to_thread(camera_png, base64.b64decode(m.group(2)))
+        except (ValueError, OSError) as exc:
+            raise HTTPException(400, f"That picture could not be read ({type(exc).__name__}).")
+        question = " ".join(body.question.split()) or "What do you see?"
+        audit("camera.look", {"question": question, "size": size})
+        try:
+            answer = await assistant.look(png, question)
+        except LLMError as exc:
+            raise HTTPException(502, assistant.redact(str(exc)))
+        now = time.time()
+        assistant.transcript.append({"role": "user", "text": f"📷 {question}", "at": now})
+        assistant.transcript.append({"role": "assistant", "text": answer, "tools": [{"tool": "camera", "ok": True}],
+                                     "at": now})
+        assistant._save()
+        return {"answer": answer, "size": size}
 
     @app.get("/api/undo")
     async def undo_list() -> list[dict[str, Any]]:

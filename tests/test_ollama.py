@@ -95,3 +95,11 @@ def test_small_brains_get_core_tools_plus_the_relevant_ones():
     names = [t["name"] for t in brains.pick_tools(specs, "yes, go on", keep=["window_close"])]
     assert "window_close" in names
     assert len(brains.pick_tools(specs, "presentation spreadsheet window contacts close find", limit=12)) <= 12
+
+
+def test_vision_sends_the_image_the_way_ollama_expects(fake):
+    fake.replies.append((200, {"message": {"role": "assistant", "content": "A red square."}, "done_reason": "stop"}))
+    answer = asyncio.run(llm.look("ollama", "", "llava", "What is this?", b"\x89PNG fake"))
+    msg = fake.requests[0][1]["messages"][1]
+    assert answer == "A red square." and fake.requests[0][1]["model"] == "llava"
+    assert msg["content"] == "What is this?" and msg["images"] == [__import__("base64").b64encode(b"\x89PNG fake").decode()]

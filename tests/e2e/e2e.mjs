@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,7 +36,9 @@ function startAtlas() {
   return p;
 }
 
-const browser = await chromium.launch(CHANNEL ? { channel: CHANNEL } : {});
+// A fake camera (a moving test pattern) so the camera button can be tested on machines without one.
+const browser = await chromium.launch({ ...(CHANNEL ? { channel: CHANNEL } : {}),
+  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const config = JSON.stringify({ mcp: { servers: {
   local: { command: process.env.ATLAS_PYTHON_ABS || PY, args: ["-I", join(data, "mcp_fake_server.py")], toolFilter: { exclude: ["env"] } },
   docs: { url: "https://mcp.example.com/mcp", transport: "streamable-http", enabled: true, connectionTimeoutMs: 5000,
@@ -300,6 +302,36 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       const added = errors.splice(before);
       const other = added.filter((x) => !x.includes("status of 400"));
       if (other.length || added.length > 1) throw new Error(`unexpected errors: ${added.join(" | ")}`);
+    });
+    await step("camera", async () => {
+      await tab("Chat");
+      const looks = [];
+      const onReq = (r) => { if (r.url().endsWith("/api/camera/look")) looks.push(r); };
+      page.on("request", onReq);
+      // watch the camera itself, to prove it is switched off after the picture
+      await page.evaluate(() => {
+        const orig = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.__streams = [];
+        navigator.mediaDevices.getUserMedia = async (c) => { const s = await orig(c); window.__streams.push(s); return s; };
+      });
+      dialogs = []; answer = false;  // say no: the camera must not turn on and nothing is sent
+      await page.click("#camera");
+      await sleep(800);
+      if (!dialogs.length || !/camera/i.test(dialogs[0])) throw new Error("no consent question before the camera");
+      if (looks.length || await page.evaluate(() => window.__streams.length)) throw new Error("the camera was used after 'no'");
+      answer = true;
+      await page.fill("#input", `What colour is this, round ${round}?`);
+      await page.click("#camera");
+      const reply = page.locator(".msg.assistant", { hasText: "average colour" }).last();
+      await reply.waitFor({ timeout: 20000 });
+      if (!/\d+x\d+ pixels/.test(await reply.textContent())) throw new Error("the AI did not get the real picture");
+      await page.locator(".msg.user img.snap").last().waitFor();
+      const live = await page.evaluate(() => window.__streams.flatMap((s) => s.getTracks()).filter((t) => t.readyState !== "ended").length);
+      if (live) throw new Error("the camera was left on");
+      if (looks.length !== 1) throw new Error(`expected one picture sent, saw ${looks.length}`);
+      page.off("request", onReq);
+      const act = await page.evaluate(async () => JSON.stringify(await (await fetch("/api/activity")).json()));
+      if (!act.includes("camera.look")) throw new Error("the picture is not in the activity log");
     });
     await step("voice consent", async () => {
       await tab("Chat");

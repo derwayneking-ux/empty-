@@ -28,7 +28,29 @@ def _call(name, args):
         {"id": "call-1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]})
 
 
+def _describe_image(history):
+    """What a vision brain would be sent: decode the picture for real and report its size and average colour."""
+    import base64
+    import io
+
+    from PIL import Image, ImageStat
+
+    for part in history[-1].get("content") or []:
+        data = None
+        if part.get("type") == "image_url":
+            data = part["image_url"]["url"].split(",", 1)[1]
+        elif part.get("type") == "image":
+            data = part["source"]["data"]
+        if data:
+            img = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
+            r, g, b = (round(x) for x in ImageStat.Stat(img).mean)
+            return f"I see a picture of {img.width}x{img.height} pixels; its average colour is rgb({r}, {g}, {b})."
+    return "I was not sent a picture."
+
+
 async def stand_in(provider, key, model, system, history, tools, timeout=300.0):
+    if "look at images" in system:
+        return _text(_describe_image(history))
     first = str(history[0].get("content", "")) if history else ""
     last = dict(history[-1])
     content = last.get("content")

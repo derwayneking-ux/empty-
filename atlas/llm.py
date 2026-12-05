@@ -176,6 +176,18 @@ def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
                     fn["arguments"] = {}
             calls.append({"function": fn})
         return {"role": "assistant", "content": m.get("content") or "", "tool_calls": calls}
+    if isinstance(m.get("content"), list):  # text and images (vision): Ollama wants images in their own field
+        text, images = [], []
+        for part in m["content"]:
+            if part.get("type") == "text":
+                text.append(part.get("text", ""))
+            elif part.get("type") == "image_url":
+                url = (part.get("image_url") or {}).get("url", "")
+                images.append(url.split(",", 1)[1] if url.startswith("data:") else url)
+        out: dict[str, Any] = {"role": m.get("role", "user"), "content": "\n".join(text)}
+        if images:
+            out["images"] = images
+        return out
     if not isinstance(m.get("content"), str):
         return {**m, "content": json.dumps(m.get("content"))}
     return m

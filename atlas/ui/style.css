@@ -151,3 +151,4 @@ td { padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); verti
   .split, .grid2 { grid-template-columns: 1fr; }
 }
 .off-screen { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; }
+.msg .snap { display: block; max-width: 260px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--border); }
