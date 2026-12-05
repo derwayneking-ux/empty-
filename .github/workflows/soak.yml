@@ -1,6 +1,8 @@
 name: Soak (200 runs)
 
 # Every test exactly 200 times on Linux and on Windows, and the installed Windows app started and stopped 200 times.
+# real-ai: the real-AI checks with a real local model, run 10 times, to measure how often they pass (a small model is
+# not deterministic, so one passing run proves little).
 # Started by hand (Actions tab > Soak > Run workflow): it uses hours of build minutes, which a private repository pays for.
 on:
   workflow_dispatch:
@@ -8,7 +10,7 @@ on:
       part:
         description: "Which part to run"
         type: choice
-        options: [all, tests, installed-app, e2e]
+        options: [all, tests, installed-app, e2e, real-ai]
         default: all
 
 # The workflow's GitHub token can only read the code.
@@ -115,3 +117,40 @@ jobs:
           $env:ATLAS_PYTHON = (Get-Command python).Source
           $env:ATLAS_PYTHON_ABS = $env:ATLAS_PYTHON
           node tests/e2e/e2e.mjs 200 msedge
+
+  real-ai-10:
+    if: inputs.part == 'all' || inputs.part == 'real-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install . -c packaging/constraints.txt
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh -o ollama-install.sh
+          sh ollama-install.sh
+          sudo systemctl stop ollama || true
+      - uses: actions/cache@v4
+        with:
+          path: ~/ollama-models
+          key: ollama-llama3.2-v1
+      - name: Start Ollama and pull the model
+        run: |
+          mkdir -p ~/ollama-models
+          OLLAMA_MODELS=$HOME/ollama-models nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:11434/api/version && break; sleep 1; done
+          OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
+      - name: Real-AI checks, 10 runs
+        run: |
+          ok=0; checks=0; passed=0
+          for i in $(seq 1 10); do
+            out=$(python tests/real_ai_check.py llama3.2 2>&1 | tee -a real-ai.log | grep -E "^(PASS|FAIL)") && ok=$((ok+1)) || true
+            echo "run $i:"; echo "$out" | sed 's/^/  /' | cut -c1-160
+            c=$(echo "$out" | grep -c . || true); p=$(echo "$out" | grep -c "^PASS" || true)
+            checks=$((checks + c)); passed=$((passed + p))
+          done
+          echo "real AI (llama3.2): $ok of 10 runs passed every check; $passed of $checks checks passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep "^FAIL" real-ai.log | sort | uniq -c | sort -rn | tee -a "$GITHUB_STEP_SUMMARY" || true
+
