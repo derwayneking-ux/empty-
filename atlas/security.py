@@ -11,13 +11,14 @@ class Risk(str, Enum):
     READ = "read"                  # look only
     PERSONAL = "personal"          # Atlas's own notebook (memory), shown and editable in Settings
     WRITE = "write"                # create or change a file
+    CONTROL = "control"            # drive the computer: focus or close windows, type, press keys, click
     EXECUTE_SAFE = "execute_safe"  # talk to a configured web service without changing anything
     EXECUTE = "execute"            # start a program on this computer
     EXTERNAL = "external"          # act through another app or service
 
 
 # Everything except plain reading asks the user first. There is no setting that turns this off.
-ASK = {Risk.WRITE, Risk.EXECUTE, Risk.EXTERNAL}
+ASK = {Risk.WRITE, Risk.CONTROL, Risk.EXECUTE, Risk.EXTERNAL}
 
 
 def needs_approval(risk: Risk) -> bool:

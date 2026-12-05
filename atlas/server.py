@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from . import __version__, talkstyle
 from .agent import Assistant
 from .builtin import Memory, build_builtin_tools, workspace
+from .computer import build_computer_tools, diagnose, system_status
 from .config import PROVIDERS, Settings, data_dir, write_private
 from .llm import LLMError
 from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
@@ -128,6 +129,7 @@ def create_app(port: int = 8765) -> FastAPI:
     memory = Memory(data_dir() / "memory.json")
     tools = {**build_builtin_tools(memory), **build_mcp_tools(registry)}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
+    tools.update(build_computer_tools(assistant.look))
     app.state.assistant, app.state.registry = assistant, registry
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -242,6 +244,14 @@ def create_app(port: int = 8765) -> FastAPI:
         if not assistant.decide(approval_id, body.allow):
             raise HTTPException(404, "That request is no longer waiting.")
         return {"ok": True}
+
+    @app.get("/api/system")
+    async def system() -> dict[str, Any]:
+        return system_status()
+
+    @app.get("/api/system/diagnose")
+    async def system_diag() -> list[dict[str, str]]:
+        return diagnose()
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:

@@ -154,3 +154,27 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     if msg.get("tool_calls"):
         assistant["tool_calls"] = msg["tool_calls"]
     return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "")
+
+
+# --------------------------------------------------------------------------- vision
+
+VISION_MODELS = {"anthropic": None, "openai": None, "openrouter": None,
+                 "groq": "meta-llama/llama-4-scout-17b-16e-instruct", "ollama": "llava"}
+
+
+async def look(provider: str, key: str, model: str, prompt: str, png: bytes, timeout: float = 120.0) -> str:
+    """Ask a vision-capable brain about an image (a screenshot or a photo)."""
+    import base64
+
+    data = base64.b64encode(png).decode("ascii")
+    model = VISION_MODELS.get(provider) or model
+    if PROVIDERS[provider]["kind"] == "anthropic":
+        content = [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}},
+                   {"type": "text", "text": prompt}]
+    else:
+        content = [{"type": "text", "text": prompt},
+                   {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}}]
+    r = await complete(provider, key, model, "You look at images and answer precisely. When asked where something "
+                       "is, give pixel coordinates of its centre in the image as x,y.",
+                       [{"role": "user", "content": content}], [], timeout)
+    return r.text

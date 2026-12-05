@@ -35,6 +35,18 @@ class Approval:
 def explain(tool: str, args: dict[str, Any]) -> str:
     if tool == "files_write":
         return f"Save the file \"{args.get('path', '?')}\" in Atlas's folder ({len(str(args.get('content', '')))} characters)."
+    if tool == "app_open":
+        return f"Open the app \"{args.get('name', '?')}\"."
+    if tool in ("window_focus", "window_close"):
+        return f"{'Bring to the front' if tool == 'window_focus' else 'Close'} the window \"{args.get('title', '?')}\"."
+    if tool == "keyboard_type":
+        return f"Type {len(str(args.get('text', '')))} characters into the window in front."
+    if tool == "keyboard_keys":
+        return f"Press {args.get('keys', '?')}."
+    if tool == "mouse_click":
+        return f"Click at {args.get('x', '?')},{args.get('y', '?')} on the screen."
+    if tool == "screen_look":
+        return "Send a screenshot of your screen to the AI so it can look at it."
     if tool == "web_read":
         return f"Read the web page {args.get('url', '?')}."
     if tool == "web_search":
@@ -237,6 +249,15 @@ class Assistant:
         self._save()
         self.audit("council", {"members": [m["provider"] for m in r["members"]], "judge": r["judge"]})
         return {"answer": r["answer"], "tools": [], "brain": brain}
+
+    async def look(self, png: bytes, question: str) -> str:
+        """Ask the best vision-capable brain you have about an image."""
+        s = self.settings()
+        have = brains.available(s)
+        if not have:
+            raise llm.LLMError("No AI key yet, so nothing can look at the screen.")
+        provider = next(p for p in brains.STRONGEST_FIRST if p in have)
+        return await llm.look(provider, s.key_for(provider), brains.model_for(s, provider), question, png)
 
     def redact(self, text: str) -> str:
         return redact(text, self.settings().secrets())
