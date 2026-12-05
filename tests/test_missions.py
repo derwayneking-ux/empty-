@@ -430,7 +430,9 @@ def test_the_check_sees_the_real_files_not_just_claims(dirs):
         return await finish(d, d.start("Write the files"))
 
     asyncio.run(go())
-    evidence = seen[0].split("Evidence checked by Atlas itself")[1]
+    evidence, claims = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")
+    assert seen[0].index("Evidence checked") < seen[0].index("What the steps reported")  # facts before claims
+    assert "ghost.txt saved" in claims
     assert "fruits.txt: exists, it contains:\napple\npear\nplum" in evidence
     assert "report.docx: exists, it contains:" in evidence and "All good" in evidence
     assert "ghost.txt: does not exist" in evidence
@@ -520,3 +522,29 @@ def test_a_mission_with_only_the_local_brain_says_so(dirs, monkeypatch):
         m = c.post("/api/missions", json={"objective": "Tidy my notes"}, headers=H).json()
         assert any("Small local models often fail" in x["text"] for x in m["log"])
         c.post(f"/api/missions/{m['id']}/stop", headers=H)
+
+
+def test_the_check_sees_the_files_the_objective_names(dirs):
+    seen = []
+    one = json.dumps({"steps": [{"title": "Write it", "check": "saved"}]})
+
+    async def go():
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                return one
+            seen.append(prompt)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            (builtin.workspace() / "Lists").mkdir(parents=True, exist_ok=True)
+            (builtin.workspace() / "Lists" / "fruits.txt").write_text("kiwi\nfig\nlime\n", encoding="utf-8")
+            return "RESULT: written", [{"tool": "files_write", "ok": True}]  # the record has no path
+
+        builtin.workspace().mkdir(parents=True, exist_ok=True)
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create fruits.txt and plums.md"))
+
+    asyncio.run(go())
+    evidence = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")[0]
+    assert "Lists/fruits.txt: exists, it contains:\nkiwi\nfig\nlime" in evidence
+    assert "plums.md: does not exist" in evidence

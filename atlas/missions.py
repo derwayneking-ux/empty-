@@ -53,10 +53,12 @@ STEP_PROMPT = (
     "numbers or facts>'. If the step cannot be done, end with 'FAILED: <why>'.")
 
 VERIFY_PROMPT = (
-    "You verify missions. Read the objective and each step's result and the tools that ran. Reply with JSON only: "
-    "{\"complete\": true or false, \"verdict\": \"one or two sentences\", \"missing\": [\"...\"]}. Say complete only if "
-    "the results show the objective was achieved; a step that only claims success without a tool doing the work does "
-    "not count.")
+    "You verify missions. Read the objective, the real files as Atlas found them, and what each step reported. Reply "
+    "with JSON only: {\"complete\": true or false, \"verdict\": \"one or two sentences\", \"missing\": [\"...\"]}. "
+    "The real files are the truth about the files: if a file the objective asks for exists with the right contents, "
+    "that part is achieved, whatever any step said; if it is missing or wrong, it is not achieved, whatever any step "
+    "claimed. For the rest, say complete only if the results show it was achieved; a step that only claims success "
+    "without a tool doing the work does not count.")
 
 MAX_RETRIES = 2
 MAX_REPLANS = 2  # new plans after a step fails every attempt, or after the check finds work missing
@@ -344,14 +346,15 @@ class Missions:
 
         final = [describe(s) for s in m["steps"] if s["status"] != "replaced"]
         earlier = [describe(s) for s in m["steps"] if s["status"] == "replaced"]
-        text = f"Objective: {m['objective']}\n\nThe work:\n\n" + "\n\n".join(final)
+        text = f"Objective: {m['objective']}"
+        evidence = self._file_evidence(m)
+        if evidence:  # first, so a small model reads the facts before the claims
+            text += ("\n\nEvidence checked by Atlas itself, not claimed by any step: the files the tools wrote, as they "
+                     "are now (this is the truth about them):\n\n" + evidence)
+        text += "\n\nWhat the steps reported (claims, which can be wrong either way):\n\n" + "\n\n".join(final)
         if earlier:
             text += ("\n\nEarlier attempts that failed and were replaced by a new plan (judge the work above, not "
                      "these):\n\n" + "\n\n".join(earlier))
-        evidence = self._file_evidence(m)
-        if evidence:
-            text += ("\n\nEvidence checked by Atlas itself, not claimed by any step: the files the tools wrote, as they "
-                     "are now:\n\n" + evidence)
         raw = await self.ask_ai(VERIFY_PROMPT, text)
         try:
             v = _json(raw)
@@ -433,6 +436,17 @@ class Missions:
             except (ToolError, OSError, ValueError):
                 body = None
             out.append(f"- {rel}: " + ("does not exist" if body is None else f"exists, it contains:\n{body.strip()}"))
+        # the files the objective itself names, wherever they are in Atlas's folder, even if no tool record points there
+        root, shown = builtin.workspace(), {r.lower() for r, _ in found} | {r.lower() + ext.get(t, "") for r, t in found}
+        for name in list(dict.fromkeys(NAMED_FILE.findall(m["objective"])))[:4]:
+            hits = sorted((p for p in root.rglob(name) if p.is_file()), key=lambda p: -p.stat().st_mtime) \
+                if root.is_dir() else []
+            rel = hits[0].relative_to(root).as_posix() if hits else name
+            if rel.lower() in shown:
+                continue
+            body = self._text_of(hits[0]) if hits else None
+            out.append(f"- {rel}: " + ("does not exist" if not hits else "exists, it contains:\n"
+                                       + (body.strip()[:600] if body is not None else "(Atlas cannot read this file)")))
         return "\n".join(out)
 
     def _report(self, m: dict[str, Any]) -> None:
