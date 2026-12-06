@@ -74,6 +74,7 @@ jobs:
       - name: Real AI checks (answer, tool use, memory, permissions, a mission)
         run: python tests/real_ai_check.py llama3.2
       - name: Memory by meaning with a real local embedding model
+        if: always()
         run: |
           OLLAMA_MODELS=$HOME/ollama-models ollama pull nomic-embed-text
           python tests/meaning_check.py

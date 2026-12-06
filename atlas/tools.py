@@ -39,7 +39,7 @@ def _obj(props: dict[str, Any], required: list[str]) -> dict[str, Any]:
 NULLS = {"null", "none", "undefined", "n/a", ""}
 
 
-def repair_args(parameters: dict, args: dict) -> dict:
+def repair_args(parameters: dict, args: dict, tool_names: set[str] | frozenset[str] = frozenset()) -> dict:
     """Small AI brains often wrap or misname arguments: {"contact": {"name": ...}}, {"parameters": {...}},
     "first_name" + "last_name", or "null" for a value they do not have. Bring them back to the tool's own names. Only
     names the tool knows are filled in, and nothing the brain gave under a right name is replaced."""
@@ -53,6 +53,14 @@ def repair_args(parameters: dict, args: dict) -> dict:
                 out.pop(k)
                 for kk, vv in v.items():
                     out.setdefault(kk, vv)
+    for k, v in list(out.items()):  # a tool's name where a value should be ({"contact": "contact_find", "query": ...})
+        if k in props and isinstance(v, str) and v in tool_names:
+            stray = next((out[x] for x in ("query", "name", "person", "who", "target", "text", "value")
+                          if x not in props and isinstance(out.get(x), str) and out[x].strip()), None)
+            if stray is not None:
+                out[k] = stray
+            else:
+                out.pop(k)
     if "name" in props and not out.get("name"):
         first = out.get("first_name") or out.get("firstName") or out.get("given_name") or ""
         last = out.get("last_name") or out.get("lastName") or out.get("family_name") or out.get("surname") or ""

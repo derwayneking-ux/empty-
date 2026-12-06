@@ -322,6 +322,10 @@ def test_wrapped_or_misnamed_arguments_are_repaired():
     mcp = _obj({"server": s, "tool": s, "arguments": {"type": "object"}}, ["server", "tool"])
     assert repair_args(mcp, {"server": "x", "tool": "y", "arguments": {"a": 1}})["arguments"] == {"a": 1}  # kept as is
     assert repair_args(contact, "not a dict") == {}
+    call = _obj({"number": s, "contact": s}, [])
+    names = frozenset({"contact_find", "call_start"})
+    assert repair_args(call, {"contact": "contact_find", "query": "Sam Rivera"}, names) == {"contact": "Sam Rivera", "query": "Sam Rivera"}
+    assert repair_args(call, {"contact": "contact_find"}, names) == {}  # nothing better: the nonsense is dropped
 
 
 def test_trying_a_brain_before_switching(tmp_path, monkeypatch):
