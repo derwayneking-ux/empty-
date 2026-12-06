@@ -280,6 +280,16 @@ function addMessage(role, text, tools, brain) {
   if (tools && tools.length) meta.push("Used: " + tools.map((t) => `${t.tool}${t.ok ? "" : " (failed or not allowed)"}`).join(", "));
   if (brain) meta.push(brainLine(brain));
   if (meta.length) m.append(el("div", { class: "meta", text: meta.join("  ·  ") }));
+  if (role === "assistant" && brain) {  // thumbs up or down, kept on this computer
+    const rate = (good) => async () => {
+      try { await api("/api/feedback", { method: "POST", body: { good, answer: String(text).slice(0, 2000) } }); }
+      catch { return; }
+      m.querySelector(".rate").replaceChildren(el("span", { class: "muted small", text: good ? "Thanks." : "Noted: Atlas will count this." }));
+    };
+    m.append(el("div", { class: "rate" },
+      el("button", { class: "icon small-btn", title: "Good answer", "aria-label": "Good answer", text: "👍", onclick: rate(true) }),
+      el("button", { class: "icon small-btn", title: "Bad answer", "aria-label": "Bad answer", text: "👎", onclick: rate(false) })));
+  }
   $("messages").append(m);
   $("messages").scrollTop = $("messages").scrollHeight;
   return m;

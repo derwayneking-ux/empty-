@@ -29,7 +29,7 @@ from .productivity import Reminders, build_productivity_tools, parse_when, when_
 from .missions import Missions
 from . import backup
 from .backup import Todos, build_todo_tools
-from .life import build_life_tools
+from .life import Store, build_life_tools
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
@@ -68,6 +68,7 @@ ERASABLE = {
     "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
     "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
+    "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
 }
 
 
@@ -142,6 +143,12 @@ class SettingsBody(BaseModel):
     quiet_start: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     home_place: str | None = Field(default=None, max_length=120)
+
+
+class FeedbackBody(BaseModel):
+    good: bool
+    answer: str = Field(default="", max_length=2000)
+    note: str = Field(default="", max_length=500)
 
 
 class ImportBody(BaseModel):
@@ -530,6 +537,22 @@ def create_app(port: int = 8765) -> FastAPI:
         return ""
 
     # ------------------------------------------------------------------ to-dos, backups, moving to a new computer
+    # ------------------------------------------------------------------ thumbs up or down on answers
+    feedback = Store(data_dir() / "feedback.json")
+
+    @app.post("/api/feedback")
+    async def feedback_add(body: FeedbackBody) -> dict[str, Any]:
+        feedback.add({"good": body.good, "answer": body.answer[:300], "note": body.note})
+        return await feedback_summary()
+
+    @app.get("/api/feedback")
+    async def feedback_summary() -> dict[str, Any]:
+        items = feedback.all()
+        week = [f for f in items if f["at"] >= time.time() - 7 * 86400]
+        return {"good": sum(f["good"] for f in items), "bad": sum(not f["good"] for f in items),
+                "week_good": sum(f["good"] for f in week), "week_bad": sum(not f["good"] for f in week),
+                "recent_bad": [f["answer"][:160] for f in items if not f["good"]][-5:]}
+
     @app.get("/api/todos")
     async def todos_list() -> list[dict[str, Any]]:
         return todos.open()

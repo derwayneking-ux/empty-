@@ -275,3 +275,26 @@ def test_web_search_says_where_results_came_from(monkeypatch, tmp_path):
     monkeypatch.setattr(builtin, "search", wiki_only)
     out = asyncio.run(builtin.build_builtin_tools(builtin.Memory(tmp_path / "m.json"))["web_search"].run({"query": "x"}))
     assert out.ok and out.output.startswith("These results are from Wikipedia: DuckDuckGo did not answer")
+
+
+def test_memory_with_dates_sources_categories_and_end_dates(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    import time as _t
+
+    from atlas import builtin
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    m = builtin.Memory(tmp_path / "m.json")
+    t = builtin.build_builtin_tools(m)
+    out = asyncio.run(t["memory_save"].run({"fact": "I am in Tobago", "category": "Travel", "until": "in 2 hours"})).output
+    assert "I am in Tobago (since" in out and "travel" in out and "until" in out and "from a conversation" in out
+    m.add("Likes teal", "favourites")
+    assert [i["fact"] for i in m.all()] == ["I am in Tobago", "Likes teal"]
+    assert "Likes teal" not in asyncio.run(t["memory_list"].run({"category": "travel"})).output
+    # past its end date: forgotten, in the list and in what the AI is told
+    items = json.loads((tmp_path / "m.json").read_text())
+    items[0]["until"] = _t.time() - 1
+    (tmp_path / "m.json").write_text(json.dumps(items))
+    assert [i["fact"] for i in m.all()] == ["Likes teal"] and "Tobago" not in m.prompt()
+    assert "Likes teal (since" in m.prompt() and "favourites" in m.prompt()

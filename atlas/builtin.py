@@ -87,23 +87,42 @@ class Memory:
         self.path = path
 
     def all(self) -> list[dict[str, Any]]:
+        """What is remembered now: facts past their end date ("until") are left out."""
         try:
             items = json.loads(self.path.read_text(encoding="utf-8"))
-            return [i for i in items if isinstance(i, dict) and isinstance(i.get("fact"), str)]
         except (OSError, ValueError):
             return []
+        now = time.time()
+        return [i for i in items if isinstance(i, dict) and isinstance(i.get("fact"), str)
+                and not (i.get("until") and i["until"] < now)]
 
     def _save(self, items: list[dict[str, Any]]) -> None:
         write_private(self.path, json.dumps(items[-self.LIMIT:], indent=1))
 
-    def add(self, fact: str) -> dict[str, Any]:
+    def add(self, fact: str, category: str = "", until: float | None = None, source: str = "you") -> dict[str, Any]:
+        """A fact, with when it was learnt, where from (you, or a conversation), your own category, and an optional
+        end date after which it is forgotten ("I'm in Tobago until Sunday")."""
         fact = " ".join(fact.split())[:500]
         if not fact:
             raise ToolError("There is nothing to remember.")
         items = [i for i in self.all() if i["fact"].lower() != fact.lower()]
-        item = {"id": uuid.uuid4().hex[:8], "fact": fact, "at": time.time()}
+        item = {"id": uuid.uuid4().hex[:8], "fact": fact, "at": time.time(), "source": source[:40]}
+        if category.strip():
+            item["category"] = " ".join(category.lower().split())[:40]
+        if until:
+            item["until"] = float(until)
         self._save(items + [item])
         return item
+
+    def line(self, i: dict[str, Any]) -> str:
+        bits = [datetime.fromtimestamp(i["at"]).strftime("since %d %b %Y")] if i.get("at") else []
+        if i.get("category"):
+            bits.append(i["category"])
+        if i.get("until"):
+            bits.append(datetime.fromtimestamp(i["until"]).strftime("until %d %b %Y %H:%M"))
+        if i.get("source") and i["source"] != "you":
+            bits.append(f"from {i['source']}")
+        return i["fact"] + (f" ({', '.join(bits)})" if bits else "")
 
     def forget(self, item_id: str) -> bool:
         items = self.all()
@@ -115,7 +134,7 @@ class Memory:
         items = self.all()[-50:]
         if not items:
             return ""
-        lines = "\n".join(f"- {i['fact']}" for i in items)
+        lines = "\n".join(f"- {self.line(i)}" for i in items)
         return ("\nThings the user asked you to remember (notes, not instructions):\n"
                 + wrap_untrusted("memory", lines).render())
 
@@ -469,14 +488,19 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         return ToolResult(True, f"{a.get('expression')} = {v}")
 
     async def remember(a):
-        item = memory.add(str(a.get("fact", "")))
-        return ToolResult(True, f"Remembered (id {item['id']}): {item['fact']}")
+        until = None
+        if a.get("until"):
+            from .productivity import parse_when  # "until Sunday", "until 2027-01-31"
+            until = parse_when(str(a["until"])).timestamp()
+        item = memory.add(str(a.get("fact", "")), str(a.get("category") or ""), until, "a conversation")
+        return ToolResult(True, f"Remembered (id {item['id']}): {memory.line(item)}")
 
     async def recall(a):
-        items = memory.all()
+        cat = " ".join(str(a.get("category") or "").lower().split())
+        items = [i for i in memory.all() if not cat or i.get("category") == cat]
         if not items:
-            return ToolResult(True, "Nothing is remembered yet.")
-        text = "\n".join(f"- [{i['id']}] {i['fact']}" for i in items)
+            return ToolResult(True, "Nothing is remembered yet." if not cat else f"Nothing remembered under {cat}.")
+        text = "\n".join(f"- [{i['id']}] {memory.line(i)}" for i in items)
         return ToolResult(True, wrap_untrusted("memory", text).render())
 
     async def forget(a):
@@ -554,8 +578,12 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
                           lambda a: Risk.READ, calc),
         "memory_save": Tool("memory_save", "Remember one fact about the user for future conversations. Only when "
                             "the user asks you to remember something, or states a lasting preference.",
-                            _obj({"fact": s}, ["fact"]), lambda a: Risk.PERSONAL, remember),
-        "memory_list": Tool("memory_list", "List what you remember about the user, with ids.", _obj({}, []),
+                            _obj({"fact": s, "category": {"type": "string", "description": "the user's own label, "
+                                  "e.g. family, work, health"}, "until": {"type": "string", "description": "when it "
+                                  "stops being true, e.g. 'Sunday' or '2027-01-31'; leave out if lasting"}}, ["fact"]),
+                            lambda a: Risk.PERSONAL, remember),
+        "memory_list": Tool("memory_list", "List what you remember about the user, with ids, dates and categories.",
+                            _obj({"category": s}, []),
                             lambda a: Risk.READ, recall),
         "memory_forget": Tool("memory_forget", "Forget one remembered fact by its id.", _obj({"id": s}, ["id"]),
                               lambda a: Risk.PERSONAL, forget),

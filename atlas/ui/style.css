@@ -200,3 +200,6 @@ input, textarea, select { color: inherit; }
 .palette-box ul { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
 .palette-box li { padding: 9px 12px; border-radius: 8px; cursor: pointer; }
 .palette-box li.sel { background: var(--panel2); outline: 1px solid var(--blue); }
+.rate { display: flex; gap: 6px; margin-top: 6px; opacity: 0.55; }
+.msg:hover .rate { opacity: 1; }
+.rate .small-btn { padding: 2px 8px; font-size: 0.85em; }

@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 85 |
-| 🆕 New this session | 22 |
+| 🆕 New this session | 30 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 118 |
+| ⏳ Not yet (free to build) | 110 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -51,9 +51,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 33 | Search memory by meaning, not just words. | ⏳ Not yet (free to build) |  |
 | 34 | People cards. | ✅ In Atlas, tested | contacts |
 | 35 | Project memory. | ◐ Partly |  |
-| 36 | Quiet daily journal. | ⏳ Not yet (free to build) |  |
+| 36 | Quiet daily journal. | 🆕 New this session |  |
 | 37 | Read a document and remember it. | ◐ Partly |  |
-| 38 | Facts that expire. | ⏳ Not yet (free to build) |  |
+| 38 | Facts that expire. | 🆕 New this session |  |
 | 39 | Move your memory to a new PC. | 🆕 New this session | export, import |
 | 40 | Keep some memories local only. | ◐ Partly |  |
 | 41 | JARVIS app icon on your phone. | 💻 Needs your laptop or hardware | Atlas only answers on this computer by design |
@@ -144,10 +144,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A22 | Memory of events, not just facts. | ◐ Partly |  |
 | A23 | Overnight tidy-up. | ⏳ Not yet (free to build) |  |
 | A24 | Look things up in several hops. | ◐ Partly |  |
-| A25 | Facts with dates. | ⏳ Not yet (free to build) |  |
-| A26 | Every memory knows its source. | ⏳ Not yet (free to build) |  |
+| A25 | Facts with dates. | 🆕 New this session |  |
+| A26 | Every memory knows its source. | 🆕 New this session |  |
 | A27 | Importance scores. | ⏳ Not yet (free to build) |  |
-| A28 | Your own categories. | ⏳ Not yet (free to build) |  |
+| A28 | Your own categories. | 🆕 New this session |  |
 | A29 | Remember pictures and recordings. | ⏳ Not yet (free to build) |  |
 | A30 | Three privacy levels. | ⏳ Not yet (free to build) |  |
 | A31 | Specialist agents. | ✅ In Atlas, tested |  |
@@ -196,7 +196,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A74 | Deadline guardian. | ◐ Partly |  |
 | A75 | Spots routines worth automating. | ⏳ Not yet (free to build) |  |
 | A76 | Brings up the right notes at the right time. | ⏳ Not yet (free to build) |  |
-| A77 | Weekly review on request. | ⏳ Not yet (free to build) |  |
+| A77 | Weekly review on request. | 🆕 New this session |  |
 | A78 | PC health in one daytime message. | ✅ In Atlas, tested |  |
 | A79 | Follow-ups you asked for. | ✅ In Atlas, tested |  |
 | A80 | A proactivity dial. | ⏳ Not yet (free to build) |  |
@@ -267,7 +267,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A145 | Cost per task. | ⏳ Not yet (free to build) |  |
 | A146 | No release that scores worse. | ⏳ Not yet (free to build) |  |
 | A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
-| A148 | Thumbs up or down on answers. | ⏳ Not yet (free to build) |  |
+| A148 | Thumbs up or down on answers. | 🆕 New this session |  |
 | A149 | Why things fail. | ✅ In Atlas, tested |  |
 | A150 | Test a new brain before switching. | ⏳ Not yet (free to build) |  |
 | A151 | Smart home. | ⏳ Not yet (free to build) |  |
@@ -314,7 +314,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A192 | Teaching mode. | ⏳ Not yet (free to build) |  |
 | A193 | Personality settings. | ✅ In Atlas, tested |  |
 | A194 | Honest pushback. | ⏳ Not yet (free to build) |  |
-| A195 | Goals board. | ⏳ Not yet (free to build) |  |
+| A195 | Goals board. | 🆕 New this session |  |
 | A196 | A trust ladder. | ⏳ Not yet (free to build) |  |
 | A197 | "While you were away" | 🆕 New this session | on Home |
 | A198 | Guest mode. | ⏳ Not yet (free to build) |  |

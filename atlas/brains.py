@@ -67,6 +67,9 @@ INTENTS = [
     ({"habit", "strea", "exerc", "worko", "medit", "prayed", "pray"}, ["habit_done", "habit_report"]),
     ({"idea", "ideas"}, ["idea_add", "idea_list"]),
     ({"summa", "gist", "tldr", "short", "brief"}, ["summarize"]),
+    ({"journ", "diary", "dear"}, ["journal_add", "journal_read"]),
+    ({"goal", "goals", "aim", "targe", "progr"}, ["goal_set", "goal_board"]),
+    ({"week", "weekl", "revie", "recap"}, ["weekly_review"]),
     ({"study", "flash", "exam", "cxc", "cape", "revis", "quiz", "pract"}, ["study_cards", "doc_read"]),
 ]
 

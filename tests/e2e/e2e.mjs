@@ -153,6 +153,9 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Chat");
       await say(`hello ${round}`);
       await lastAnswer().filter({ hasText: `You said: hello ${round}` }).waitFor();
+      const [r] = await Promise.all([page.waitForResponse((x) => x.url().endsWith("/api/feedback") && x.request().method() === "POST"),
+        lastAnswer().getByRole("button", { name: "Good answer" }).click()]);
+      if (!r.ok() || (await r.json()).good < 1) throw new Error("the thumbs up was not kept");
     });
     await step("permission allow", async () => {
       await say(`use echo allow-${round}`);

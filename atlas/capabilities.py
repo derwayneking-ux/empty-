@@ -177,6 +177,14 @@ CAPABILITIES: list[dict[str, str]] = [
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
     {"group": "Research", "name": "Summarise any document in Atlas's folder or a web page", "status": "tested",
      "note": "A web page asks first.", "test": "test_life.py::test_summarise_a_document_or_a_web_page"},
+    {"group": "Memory", "name": "Memories with dates, your own categories, where they came from, and end dates",
+     "status": "tested", "note": "'I'm in Tobago until Sunday' is forgotten after Sunday.",
+     "test": "test_builtin.py::test_memory_with_dates_sources_categories_and_end_dates"},
+    {"group": "Daily", "name": "Private journal, goals board and a weekly review", "status": "tested",
+     "note": "The review gathers to-dos, missions, spending, habits, goals and journal entries.",
+     "test": "test_life.py::test_journal_goals_and_the_weekly_review"},
+    {"group": "System", "name": "Thumbs up or down on every answer, counted", "status": "tested", "note": "Kept on this computer.",
+     "test": "test_life.py::test_thumbs_up_or_down_on_answers; robot: chat"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "

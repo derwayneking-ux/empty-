@@ -91,3 +91,40 @@ def test_summarise_a_document_or_a_web_page(tools, monkeypatch):
     assert "February 8 and 9" in tools["_seen"]["prompt"]
     with pytest.raises(ToolError):
         run(t, {"source": ""})
+
+
+def test_journal_goals_and_the_weekly_review(tools, tmp_path):
+    import json as _json
+
+    assert run(tools["journal_add"], {"entry": "Good day: finished the chapter."}).startswith("Written in your journal")
+    assert "finished the chapter" in run(tools["journal_read"], {"days": 1})
+    assert run(tools["goal_set"], {"goal": "Pass CSEC Maths", "by": "June"}) == "Goal: Pass CSEC Maths, 0% done, by June."
+    assert run(tools["goal_set"], {"goal": "pass csec maths", "progress": 40}) == "Goal: Pass CSEC Maths, 40% done, by June."
+    run(tools["goal_set"], {"goal": "Read 12 books", "done": True})
+    board = run(tools["goal_board"], {})
+    assert "· Pass CSEC Maths: 40%, by June" in board and "✓ Read 12 books: 100%" in board
+    run(tools["spend_add"], {"amount": 50, "what": "doubles"})
+    run(tools["habit_done"], {"habit": "reading"})
+    (tmp_path / "data" / "todos.json").write_text(_json.dumps([
+        {"id": "1", "text": "pay WASA bill", "done": True, "finished": __import__("time").time()},
+        {"id": "2", "text": "call the plumber", "done": False}]), encoding="utf-8")
+    review = run(tools["weekly_review"], {})
+    assert "- Done: 1 to-do(s) (pay WASA bill)" in review and "- Still open: 1 to-do(s) (call the plumber)" in review
+    assert "50.00 TTD" in review and "reading 1/7" in review and "Pass CSEC Maths 40%" in review
+    assert "- Journal: 1 entry this week" in review
+
+
+def test_thumbs_up_or_down_on_answers(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws2"))
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/feedback", json={"good": True, "answer": "Paris"}, headers=h)
+        r = c.post("/api/feedback", json={"good": False, "answer": "The sum is 12"}, headers=h).json()
+        assert (r["good"], r["bad"], r["week_bad"], r["recent_bad"]) == (1, 1, 1, ["The sum is 12"])
+        c.post("/api/privacy/erase", json={"what": ["feedback"]}, headers=h)
+        assert c.get("/api/feedback", headers=h).json()["bad"] == 0

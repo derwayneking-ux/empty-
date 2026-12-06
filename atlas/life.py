@@ -190,6 +190,87 @@ def build_life_tools(data: Path, ask_ai: Callable[[str, str], Awaitable[str]]) -
         return ToolResult(True, f"Saved Study/{name}.md (flashcards and practice questions with answers) and "
                           f"Study/{name} flashcards.csv (imports into Anki).\n\n" + md[:1500])
 
+    journal, goals = Store(data / "journal.json"), Store(data / "goals.json")
+
+    async def journal_add(a):
+        text = " ".join(str(a.get("entry", "")).split())[:3000]
+        if not text:
+            raise ToolError("What should go in the journal?")
+        journal.add({"entry": text})
+        return ToolResult(True, "Written in your journal (it stays on this computer).")
+
+    async def journal_read(a):
+        days = max(1, min(int(a.get("days") or 7), 366))
+        since = time.time() - days * 86400
+        items = [j for j in journal.all() if j["at"] >= since]
+        return ToolResult(True, "\n".join(f"- {datetime.fromtimestamp(j['at']):%a %d %b %H:%M}: {j['entry']}" for j in items)
+                          or f"Nothing in your journal in the last {days} days.")
+
+    def _goals() -> list[dict[str, Any]]:
+        latest: dict[str, dict[str, Any]] = {}
+        for g in goals.all():  # an append-only log: the latest word on each goal wins
+            key = g["goal"].lower()
+            before = latest.get(key, {})
+            latest[key] = {**before, **g, "goal": before.get("goal", g["goal"])}  # the name as first written
+        return list(latest.values())
+
+    async def goal_set(a):
+        goal = " ".join(str(a.get("goal", "")).split())[:200]
+        if not goal:
+            raise ToolError("Which goal?")
+        entry: dict[str, Any] = {"goal": goal}
+        if a.get("by"):
+            entry["by"] = str(a["by"])[:40]
+        if a.get("progress") is not None:
+            entry["progress"] = max(0, min(int(a["progress"]), 100))
+        if a.get("done"):
+            entry["progress"], entry["done"] = 100, True
+        goals.add(entry)
+        g = next(x for x in _goals() if x["goal"].lower() == goal.lower())
+        return ToolResult(True, f"Goal: {g['goal']}, {g.get('progress', 0)}% done" + (f", by {g['by']}" if g.get("by") else "")
+                          + (" (done!)" if g.get("done") else "") + ".")
+
+    async def goal_board(a):
+        gs = _goals()
+        if not gs:
+            return ToolResult(True, "No goals yet. Say one, for example: my goal is to pass CSEC Maths by June.")
+        return ToolResult(True, "\n".join(f"- {'✓' if g.get('done') else '·'} {g['goal']}: {g.get('progress', 0)}%"
+                                          + (f", by {g['by']}" if g.get("by") else "") for g in gs))
+
+    async def weekly_review(a):
+        week = time.time() - 7 * 86400
+        def load(name: str) -> list[dict[str, Any]]:
+            try:
+                return json.loads((data / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return []
+        done_todos = [t["text"] for t in load("todos.json") if t.get("done") and t.get("finished", 0) >= week]
+        open_todos = [t["text"] for t in load("todos.json") if not t.get("done")]
+        missions = []
+        for f in sorted((data / "missions").glob("*.json")) if (data / "missions").is_dir() else []:
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if m.get("updated", 0) >= week:
+                missions.append(f"{m.get('objective', '?')[:80]} ({m.get('status')})")
+        lines = [f"Your week, {datetime.fromtimestamp(week):%d %b} to {datetime.now():%d %b}:",
+                 f"- Done: {len(done_todos)} to-do(s)" + (f" ({'; '.join(done_todos[:6])})" if done_todos else ""),
+                 f"- Still open: {len(open_todos)} to-do(s)" + (f" ({'; '.join(open_todos[:6])})" if open_todos else ""),
+                 "- Missions: " + ("; ".join(missions[:6]) if missions else "none"),
+                 "- " + spend_report(spending.all(), 7).replace("\n", "\n  ")]
+        habit_names = sorted({h["habit"] for h in habits.all()})
+        if habit_names:
+            lines.append("- Habits: " + "; ".join(
+                f"{n} {sum(1 for h in habits.all() if h['habit'] == n and date.fromisoformat(h['day']) > date.today() - timedelta(days=7))}/7"
+                for n in habit_names))
+        gs = _goals()
+        if gs:
+            lines.append("- Goals: " + "; ".join(f"{g['goal']} {g.get('progress', 0)}%" for g in gs))
+        notes = [j for j in journal.all() if j["at"] >= week]
+        lines.append(f"- Journal: {len(notes)} entr{'y' if len(notes) == 1 else 'ies'} this week")
+        return ToolResult(True, "\n".join(lines))
+
     async def summarize(a):
         src = str(a.get("source") or "").strip()
         if not src:
@@ -213,6 +294,17 @@ def build_life_tools(data: Path, ask_ai: Callable[[str, str], Awaitable[str]]) -
         return Risk.EXTERNAL if str(a.get("source", "")).startswith(("http://", "https://")) else Risk.READ
 
     return {
+        "journal_add": Tool("journal_add", "Write in the user's private journal (a day's notes, thoughts, how it went).",
+                            _obj({"entry": s}, ["entry"]), lambda a: Risk.PERSONAL, journal_add),
+        "journal_read": Tool("journal_read", "Read the user's journal for the last days.", _obj({"days": {"type": "integer"}}, []),
+                             lambda a: Risk.READ, journal_read),
+        "goal_set": Tool("goal_set", "Set a goal, or update its progress (0-100) or deadline, or mark it done.",
+                         _obj({"goal": s, "by": s, "progress": {"type": "integer"}, "done": {"type": "boolean"}}, ["goal"]),
+                         lambda a: Risk.PERSONAL, goal_set),
+        "goal_board": Tool("goal_board", "The user's goals and how far along each is.", _obj({}, []), lambda a: Risk.READ,
+                           goal_board),
+        "weekly_review": Tool("weekly_review", "The user's week: to-dos done and open, missions, spending, habits, goals, "
+                              "journal.", _obj({}, []), lambda a: Risk.READ, weekly_review),
         "summarize": Tool("summarize", "Summarise a document in Atlas's folder (Word, PDF, text...) or a web page.",
                           _obj({"source": s, "focus": s}, ["source"]), summarize_risk, summarize),
         "spend_add": Tool("spend_add", "Note money the user spent ('I spent 120 on groceries'). currency: a code, TTD "
