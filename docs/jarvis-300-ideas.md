@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 85 |
-| 🆕 New this session | 14 |
+| 🆕 New this session | 18 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 126 |
+| ⏳ Not yet (free to build) | 122 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
