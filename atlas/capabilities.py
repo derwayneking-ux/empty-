@@ -82,6 +82,13 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
      "but no tool runs, reading included; it lasts through a restart until you unlock.",
      "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
+    {"group": "Missions", "name": "Trust, narrowly: lookups that only read public information can run without asking",
+     "status": "tested", "note": "Weather, rates, dictionary, encyclopedia, holidays, news, service status, web search "
+     "and reading a page, one by one, in Settings or 'Always allow' on the permission card. Saving, changing, sending "
+     "or controlling anything always asks.", "test": "test_trust.py::test_only_public_lookups_can_be_trusted"},
+    {"group": "Missions", "name": "Trust ladder: after five yeses and no no, Atlas offers to stop asking; it never decides itself",
+     "status": "tested", "note": "The offer waits on Home; one no and it is not offered again.",
+     "test": "test_trust.py::test_trusting_a_lookup_and_the_ladder"},
     {"group": "Missions", "name": "Tripwire: Atlas stops itself when permission is asked again and again",
      "status": "tested", "note": "9 requests within a minute: everything stops, an alert says why, you unlock.",
      "test": "test_app.py::test_a_tripwire_stops_everything_when_permission_is_asked_again_and_again"},

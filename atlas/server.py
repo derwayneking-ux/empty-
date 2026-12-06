@@ -43,7 +43,7 @@ from .local_models import build_local_model_tools, installed as local_installed
 from .watch import Watches, build_watch_tools
 from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, build_knowledge_tools, knowledge_graph,
                         proposals, vault_search)
-from .security import Risk
+from .security import LADDER, Risk, TRUSTABLE
 from .tools import Tool, ToolResult, _obj
 from .config import PROVIDERS, Settings, data_dir, quiet_now, write_private
 from .llm import LLMError
@@ -74,7 +74,7 @@ ERASABLE = {
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
     "story_bible": ["story.json"],
-    "ai_usage": ["usage.json"],
+    "ai_usage": ["usage.json", "trust.json"],
 }
 
 
@@ -163,6 +163,11 @@ class SettingsBody(BaseModel):
         if any(k not in PROVIDERS for k in v) or any(not (0 <= x <= 1_000_000) for x in v.values()):
             raise ValueError("Known AI brains only, with a number from 0 to 1,000,000.")
         return {k: x for k, x in v.items() if x > 0}
+
+
+class TrustBody(BaseModel):
+    tool: str = Field(max_length=40)
+    trusted: bool
 
 
 class FeedbackBody(BaseModel):
@@ -502,6 +507,53 @@ def create_app(port: int = 8765) -> FastAPI:
     async def approvals() -> list[dict[str, Any]]:
         return assistant.pending()
 
+    # The trust ladder: how often each lookup was allowed or refused. After LADDER yeses and no no, Atlas offers
+    # (on Home) to stop asking about it; only the user can say yes, here or in Settings.
+    trust_file = data_dir() / "trust.json"
+
+    def trust_counts() -> dict[str, dict[str, int]]:
+        try:
+            d = json.loads(trust_file.read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def count_decision(tool: str, allow: bool) -> None:
+        if tool not in TRUSTABLE:
+            return
+        d = trust_counts()
+        c = d.setdefault(tool, {"allowed": 0, "denied": 0})
+        c["allowed" if allow else "denied"] += 1
+        write_private(trust_file, json.dumps(d, indent=1))
+
+    assistant.on_decision = count_decision
+
+    def ladder_offers() -> list[dict[str, str]]:
+        trusted = set(settings().trusted_lookups)
+        return [{"kind": "trust", "tool": t,
+                 "text": f"You have allowed \"{TRUSTABLE[t]}\" {c['allowed']} times and never refused it. Atlas can "
+                         "stop asking about it (it only reads public information).", "ask": ""}
+                for t, c in trust_counts().items()
+                if t in TRUSTABLE and t not in trusted and c.get("allowed", 0) >= LADDER and not c.get("denied")]
+
+    @app.get("/api/trust")
+    async def trust_view() -> dict[str, Any]:
+        counts = trust_counts()
+        trusted = set(settings().trusted_lookups)
+        return {"lookups": [{"tool": t, "label": label, "trusted": t in trusted, **counts.get(t, {"allowed": 0, "denied": 0})}
+                            for t, label in TRUSTABLE.items()], "offers": ladder_offers()}
+
+    @app.post("/api/trust")
+    async def trust_set(body: TrustBody) -> dict[str, Any]:
+        if body.tool not in TRUSTABLE:
+            raise HTTPException(400, "Only lookups that read public information can run without asking.")
+        s = settings()
+        s.trusted_lookups = sorted((set(s.trusted_lookups) | {body.tool}) if body.trusted
+                                   else (set(s.trusted_lookups) - {body.tool}))
+        audit("trust.changed", {"tool": body.tool, "trusted": body.trusted})
+        save(s)
+        return await trust_view()
+
     @app.post("/api/approvals/{approval_id}")
     async def decide(approval_id: str, body: DecideBody) -> dict[str, Any]:
         if not assistant.decide(approval_id, body.allow):
@@ -592,7 +644,7 @@ def create_app(port: int = 8765) -> FastAPI:
         s = settings()
         if s.proactivity == "quiet" or s.guest:  # a guest is not shown the owner's things
             return {"level": s.proactivity, "items": []}
-        return {"level": s.proactivity, "items": suggestions(data_dir(), todos.all(), calendar)}
+        return {"level": s.proactivity, "items": suggestions(data_dir(), todos.all(), calendar) + ladder_offers()}
 
     @app.get("/api/usage")
     async def usage_report() -> dict[str, Any]:

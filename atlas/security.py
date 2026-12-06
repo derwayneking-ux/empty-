@@ -17,12 +17,24 @@ class Risk(str, Enum):
     EXTERNAL = "external"          # act through another app or service
 
 
-# Everything except plain reading asks the user first. There is no setting that turns this off.
+# Everything except plain reading asks the user first. There is no setting that turns this off, with one narrow
+# exception the user chooses tool by tool: lookups that only read public information (TRUSTABLE). Nothing that
+# changes a file, drives the computer, runs a program, sends anything or goes through another app can be trusted.
 ASK = {Risk.WRITE, Risk.CONTROL, Risk.EXECUTE, Risk.EXTERNAL}
+TRUSTABLE = {"weather": "Weather", "currency_convert": "Exchange rates", "word_define": "Dictionary",
+             "encyclopedia": "Encyclopedia (Wikipedia)", "public_holidays": "Public holidays",
+             "news_headlines": "News headlines", "service_status": "Is a service down?", "web_search": "Web search",
+             "web_read": "Reading a web page"}
+LADDER = 5  # after this many yeses (and no no), Atlas offers to stop asking about that lookup; it never decides itself
 
 
 def needs_approval(risk: Risk) -> bool:
     return risk in ASK
+
+
+def must_ask(tool: str, risk: Risk, trusted: list[str] | set[str] | tuple[str, ...] = ()) -> bool:
+    """Whether this call waits for the user: everything in ASK, except a lookup the user chose to trust."""
+    return needs_approval(risk) and not (tool in TRUSTABLE and tool in trusted)
 
 
 _KEY_PATTERNS = [

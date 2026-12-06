@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 48 |
+| 🆕 New this session | 50 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 91 |
+| ⏳ Not yet (free to build) | 89 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -254,7 +254,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A132 | Tripwires. | 🆕 New this session |  |
 | A133 | An independent watchdog. | ◐ Partly |  |
 | A134 | Only the tools a job needs. | ✅ In Atlas, tested |  |
-| A135 | Autonomy by category. | ⏳ Not yet (free to build) |  |
+| A135 | Autonomy by category. | 🆕 New this session | only read-only public lookups, one by one; everything else always asks |
 | A136 | Attack tests before every release. | ✅ In Atlas, tested | prompt-injection tests |
 | A137 | Explain before high-risk actions. | ✅ In Atlas, tested |  |
 | A138 | No hidden self-installs. | ✅ In Atlas, tested |  |
@@ -315,7 +315,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A193 | Personality settings. | ✅ In Atlas, tested |  |
 | A194 | Honest pushback. | 🆕 New this session |  |
 | A195 | Goals board. | 🆕 New this session |  |
-| A196 | A trust ladder. | ⏳ Not yet (free to build) |  |
+| A196 | A trust ladder. | 🆕 New this session | offers after 5 yeses and no no; only you decide |
 | A197 | "While you were away" | 🆕 New this session | on Home |
 | A198 | Guest mode. | 🆕 New this session |  |
 | A199 | Clear about its limits. | ✅ In Atlas, tested | the Capabilities page |

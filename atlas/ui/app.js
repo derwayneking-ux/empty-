@@ -133,7 +133,9 @@ async function loadSuggestions() {
   $("suggest").classList.toggle("hidden", r.items.length === 0);
   $("suggest-list").replaceChildren(...r.items.map((x) => el("li", {},
     el("span", { text: x.text + " " }),
-    el("button", { class: "link", text: "Ask Atlas", onclick: () => { show("chat"); send(x.ask); } }))));
+    x.kind === "trust"
+      ? el("button", { class: "link", text: "Stop asking", onclick: async () => { await api("/api/trust", { method: "POST", body: { tool: x.tool, trusted: true } }); loadSuggestions(); } })
+      : el("button", { class: "link", text: "Ask Atlas", onclick: () => { show("chat"); send(x.ask); } }))));
   const day = new Date().toDateString();
   if (r.level === "eager" && r.items.length && store.get("atlas.suggested", "") !== day) {
     store.set("atlas.suggested", day);
@@ -435,6 +437,8 @@ function approvalCard(a) {
     el("pre", { text: JSON.stringify(a.arguments, null, 2) }),
     el("div", { class: "row" },
       el("button", { class: "primary", text: "Allow once", onclick: () => decide(true) }),
+      a.trustable ? el("button", { text: "Always allow " + a.trustable, title: "Only reads public information; you can undo this in Settings",
+        onclick: async () => { await decide(true); try { await api("/api/trust", { method: "POST", body: { tool: a.tool, trusted: true } }); } catch { /* shown in Settings */ } } }) : null,
       el("button", { class: "danger", text: "Don't allow", onclick: () => decide(false) }),
       el("span", { class: "muted small", text: `Risk: ${a.risk}. Waits up to 5 minutes, then counts as no.` })));
 }
@@ -866,6 +870,18 @@ function loadSettings() {
   $("s-groq-limit").value = (settings.daily_limits || {}).groq || "";
   for (const p of ["anthropic", "openai", "openrouter"]) $("s-price-" + p).value = (settings.prices || {})[p] || "";
   loadUsage();
+  loadTrust();
+}
+async function loadTrust() {
+  try {
+    const t = await api("/api/trust");
+    $("trust-list").replaceChildren(...t.lookups.map((x) => el("label", { class: "check small" },
+      el("input", { type: "checkbox", ...(x.trusted ? { checked: "" } : {}), onchange: async (e) => {
+        try { await api("/api/trust", { method: "POST", body: { tool: x.tool, trusted: e.target.checked } }); settingsMsg(e.target.checked ? x.label + ": no longer asks." : x.label + ": asks again."); }
+        catch (err) { settingsMsg(err.message, true); }
+      } }),
+      " " + x.label + (x.allowed || x.denied ? " (allowed " + x.allowed + ", refused " + x.denied + ")" : ""))));
+  } catch { /* offline */ }
 }
 async function loadUsage() {
   try {

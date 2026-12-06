@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from . import brains, llm, talkstyle
 from .config import PROVIDERS, Settings
-from .security import Risk, needs_approval, redact
+from .security import TRUSTABLE, Risk, must_ask, needs_approval, redact
 from .tools import Tool, ToolError
 
 MAX_STEPS = 12
@@ -88,7 +88,8 @@ class Approval:
 
     def public(self) -> dict[str, Any]:
         return {"id": self.id, "tool": self.tool, "arguments": self.arguments, "risk": self.risk,
-                "explain": explain(self.tool, self.arguments), "created": self.created}
+                "explain": explain(self.tool, self.arguments), "created": self.created,
+                "trustable": TRUSTABLE.get(self.tool, "")}
 
 
 def explain(tool: str, args: dict[str, Any]) -> str:
@@ -190,6 +191,7 @@ class Assistant:
     def __init__(self, settings: Callable[[], Settings], tools: dict[str, Tool], audit: Callable[[str, dict], None],
                  memory_note: Callable[..., str] = lambda text="": "", store: Any = None):
         self.memory_note = memory_note
+        self.on_decision: Callable[[str, bool], None] | None = None  # the trust ladder counts yeses and nos
         self.record = None  # a knowledge.ToolRecord, set by the server
         self.store = store  # where the conversation is kept between restarts (a Path), or None
         self.settings = settings
@@ -240,6 +242,8 @@ class Assistant:
             return False
         a.future.set_result(allow)
         self.audit("approval.allowed" if allow else "approval.denied", {"tool": a.tool, "arguments": a.arguments})
+        if self.on_decision is not None:
+            self.on_decision(a.tool, allow)
         return True
 
     TRIPWIRE = (8, 60.0)  # this many permission requests within this many seconds: something is wrong, stop
@@ -281,7 +285,7 @@ class Assistant:
         def asks(c: Any) -> bool:
             t = self.tools.get(c.name)
             try:
-                return t is None or needs_approval(t.risk(c.arguments))
+                return t is None or must_ask(c.name, t.risk(c.arguments), self.settings().trusted_lookups)
             except Exception:  # noqa: BLE001 - when in doubt, one by one
                 return True
         if len(calls) > 1 and not any(asks(c) for c in calls):
@@ -300,15 +304,17 @@ class Assistant:
             risk = tool.risk(args)
         except Exception as exc:  # noqa: BLE001 - a broken risk check must never let the call through
             return f"Could not check this tool call: {exc}", True
-        if needs_approval(risk) and self.settings().simulate:
+        ask = must_ask(name, risk, self.settings().trusted_lookups)
+        if ask and self.settings().simulate:
             self.audit("tool.simulated", {"tool": name, "arguments": args})
             return (f"SIMULATION (nothing was done): this would {explain(name, args)[0].lower()}{explain(name, args)[1:]} "
                     "Simulation mode is on in Settings."), False
-        if needs_approval(risk):
+        if ask:
             allowed = await self._ask(name, args, risk)
             if not allowed:
                 return DENIED + " Do not try it again unless they ask.", True
-        self.audit("tool.run", {"tool": name, "arguments": args})
+        self.audit("tool.run", {"tool": name, "arguments": args,
+                                **({"trusted": True} if needs_approval(risk) and not ask else {})})
         try:
             res = await tool.run(args)
             out, failed = res.output, not res.ok
