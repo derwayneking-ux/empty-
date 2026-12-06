@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 99 |
+| 🆕 New this session | 100 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 40 |
+| ⏳ Not yet (free to build) | 39 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -48,7 +48,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 30 | "Why is my laptop slow?" | ✅ In Atlas, tested | system_diagnose |
 | 31 | Memory review screen. | ✅ In Atlas, tested |  |
 | 32 | "Remember this" | ✅ In Atlas, tested |  |
-| 33 | Search memory by meaning, not just words. | ⏳ Not yet (free to build) |  |
+| 33 | Search memory by meaning, not just words. | 🆕 New this session | local embedding model (nomic-embed-text); words as fallback; real check in CI |
 | 34 | People cards. | ✅ In Atlas, tested | contacts |
 | 35 | Project memory. | ◐ Partly |  |
 | 36 | Quiet daily journal. | 🆕 New this session |  |

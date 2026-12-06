@@ -43,6 +43,7 @@ from .audiobook import build_audio_tools
 from .clipboard import ClipboardHistory, build_clipboard_tools
 from .pictures import Pictures, build_picture_tools
 from .telegram import Telegram
+from .meaning import Meaning
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -76,7 +77,7 @@ class EraseBody(BaseModel):
 
 
 ERASABLE = {
-    "memory": ["memory.json"], "conversations": ["conversation.json", "conversations"],
+    "memory": ["memory.json", "memory_vectors.json"], "conversations": ["conversation.json", "conversations"],
     "file_versions": ["versions"], "screenshots": ["screenshots"], "reminders": ["reminders.json"],
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
@@ -428,6 +429,8 @@ def create_app(port: int = 8765) -> FastAPI:
     tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
     pictures = Pictures(data_dir() / "pictures.json", {"camera": data_dir() / "camera", "screen": data_dir() / "screenshots"})
+    meaning = Meaning(data_dir() / "memory_vectors.json")
+    assistant.related = lambda text: meaning.related(text, memory.for_ai())
     tools.update(build_computer_tools(assistant.look, pictures.add))
     tools.update(build_picture_tools(pictures))
     reminders = Reminders(data_dir() / "reminders.json")

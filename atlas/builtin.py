@@ -206,10 +206,12 @@ class Memory:
         scored.sort(key=lambda x: (-x[0], -x[1]))
         return [i for _, _, i in scored[:n]]
 
-    def prompt(self, text: str = "") -> str:
+    def prompt(self, text: str = "", related: list[str] | tuple[str, ...] = ()) -> str:
+        """related: ids found by meaning (atlas.meaning), when a local embedding model is installed."""
         everything = self.for_ai()
+        allowed = {i["id"] for i in everything}
         picked = ({i["id"] for i in everything[-self.RECENT:]} | {i["id"] for i in self.relevant(text)}
-                  | {i["id"] for i in everything if i.get("important")})
+                  | {i["id"] for i in everything if i.get("important")} | (set(related) & allowed))
         items = [i for i in everything if i["id"] in picked]  # in the order they were learnt
         if not items:
             return ""

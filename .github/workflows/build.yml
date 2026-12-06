@@ -73,6 +73,10 @@ jobs:
           OLLAMA_MODELS=$HOME/ollama-models ollama pull gemma3:4b  # for Atlas Vision, about 3.3 GB (moondream misread colours)
       - name: Real AI checks (answer, tool use, memory, permissions, a mission)
         run: python tests/real_ai_check.py llama3.2
+      - name: Memory by meaning with a real local embedding model
+        run: |
+          OLLAMA_MODELS=$HOME/ollama-models ollama pull nomic-embed-text
+          python tests/meaning_check.py
 
   windows-control:
     needs: tests

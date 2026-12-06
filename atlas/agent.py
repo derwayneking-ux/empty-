@@ -8,7 +8,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
 from . import brains, builtin, llm, talkstyle
 from .config import PROVIDERS, Settings
@@ -247,6 +247,7 @@ class Assistant:
                  memory_note: Callable[..., str] = lambda text="": "", store: Any = None):
         self.memory_note = memory_note
         self.on_decision: Callable[[str, bool], None] | None = None  # the trust ladder counts yeses and nos
+        self.related: Callable[[str], Awaitable[list[str]]] | None = None  # memory by meaning (atlas.meaning)
         self.record = None  # a knowledge.ToolRecord, set by the server
         self.store = store  # where the conversation is kept between restarts (a Path), or None
         self.settings = settings
@@ -445,7 +446,14 @@ class Assistant:
         kind = PROVIDERS[provider]["kind"]
         key, model = s.key_for(provider), brains.model_for(s, provider)
         specs = [t.spec() for t in self.tools.values()]
-        system = system_prompt(s, "" if s.guest else self.memory_note(text))  # a guest is not told the owner's notes
+        related: list[str] = []
+        if not s.guest and self.related is not None:  # memory by meaning, with a local embedding model
+            try:
+                related = await self.related(text)
+            except Exception:  # noqa: BLE001 - meaning is a bonus; words still work
+                related = []
+        note = self.memory_note(text, related) if related else self.memory_note(text)
+        system = system_prompt(s, "" if s.guest else note)  # a guest is not told the owner's notes
         if provider in brains.SMALL_CONTEXT:
             last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
             specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])

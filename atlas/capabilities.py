@@ -281,6 +281,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_app.py::test_private_notes_never_reach_an_online_brain"},
     {"group": "Memory", "name": "Pin what matters: important facts are always given to the AI, however old",
      "status": "tested", "note": "Within their privacy level.", "test": "test_builtin.py::test_three_privacy_levels_and_pinned_facts"},
+    {"group": "Memory", "name": "Memory by meaning: with a local embedding model, facts are found even with no word in common",
+     "status": "tested", "note": "'My car's registration' finds 'the vehicle's plate'. Runs in the local AI (install "
+     "nomic-embed-text); without one, memory works by words.", "test": "test_meaning.py::test_facts_found_by_meaning_not_words; meaning_check.py (a real embedding model, in CI)"},
     {"group": "Memory", "name": "Old facts come back when they matter: the newest 30 plus the 20 that best match the message",
      "status": "tested", "note": "Rare words count most. Checked by a recall test in the self-benchmark: 10 facts "
      "under 150 newer ones must all reach the AI when asked about.", "test": "test_builtin.py::test_old_facts_are_recalled_when_they_matter"},
