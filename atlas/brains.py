@@ -70,6 +70,8 @@ INTENTS = [
     ({"journ", "diary", "dear"}, ["journal_add", "journal_read"]),
     ({"goal", "goals", "aim", "targe", "progr"}, ["goal_set", "goal_board"]),
     ({"week", "weekl", "revie", "recap"}, ["weekly_review"]),
+    ({"story", "chara", "plot", "chapt", "novel", "bible", "conti", "timel", "villa", "hero", "fanta", "world"},
+     ["story_add", "story_event", "story_show", "story_timeline", "story_check"]),
     ({"study", "flash", "exam", "cxc", "cape", "revis", "quiz", "pract"}, ["study_cards", "doc_read"]),
 ]
 

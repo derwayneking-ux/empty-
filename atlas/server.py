@@ -31,6 +31,7 @@ from .missions import Missions
 from . import backup
 from .backup import Todos, build_todo_tools
 from .life import Store, build_life_tools
+from .story import Bible, build_story_tools
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
@@ -70,6 +71,7 @@ ERASABLE = {
     "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
+    "story_bible": ["story.json"],
 }
 
 
@@ -342,6 +344,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_source_tools())
     tools.update(build_todo_tools(todos))
     tools.update(build_life_tools(data_dir(), assistant.ask_ai))
+    tools.update(build_story_tools(Bible(data_dir() / "story.json")))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:

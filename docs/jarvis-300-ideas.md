@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 39 |
+| 🆕 New this session | 41 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 100 |
+| ⏳ Not yet (free to build) | 98 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -76,7 +76,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 58 | Habit tracker. | 🆕 New this session |  |
 | 59 | Lecture and meeting notes. | ⏳ Not yet (free to build) |  |
 | 60 | Web chores on autopilot. | ◐ Partly |  |
-| 61 | Story bible for your fictional universe. | ⏳ Not yet (free to build) |  |
+| 61 | Story bible for your fictional universe. | 🆕 New this session | story_add, story_event, story_show, story_timeline; one bible per world |
 | 62 | Writing room. | ◐ Partly |  |
 | 63 | Ebook builder. | ◐ Partly |  |
 | 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
@@ -280,7 +280,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A158 | Notes apps. | ⏳ Not yet (free to build) |  |
 | A159 | Social media drafts. | ⏳ Not yet (free to build) |  |
 | A160 | Triggers from other services. | ⏳ Not yet (free to build) |  |
-| A161 | Continuity engine for your universe. | ⏳ Not yet (free to build) |  |
+| A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
 | A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
 | A163 | A cast of character voices. | ⏳ Not yet (free to build) |  |
 | A164 | Audiobook production. | ⏳ Not yet (free to build) |  |

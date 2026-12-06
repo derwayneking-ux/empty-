@@ -42,7 +42,8 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
-                 "reminder_list", "undo_last", "files_restore"}
+                 "reminder_list", "undo_last", "files_restore", "story_add", "story_event", "story_show",
+                 "story_timeline", "story_check"}
 SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
 

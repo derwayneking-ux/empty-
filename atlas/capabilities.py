@@ -186,6 +186,13 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
+    {"group": "Creative", "name": "Story bible: characters, places and things with their facts, and a timeline of events",
+     "status": "tested", "note": "One bible per story world; people named in an event join it; kept in Atlas's data "
+     "folder, backed up, and erasable on its own.", "test": "test_story.py::test_a_bible_with_facts_notes_aliases_and_worlds"},
+    {"group": "Creative", "name": "Continuity check: contradictions in the bible, and a new chapter checked against it",
+     "status": "tested", "note": "Plain rules, not the AI: a fact changed between chapters, someone at an event after "
+     "dying or before being born, ages that don't add up, eye or hair colour that differs from the bible, the dead "
+     "turning up in a later chapter.", "test": "test_story.py::test_a_new_chapter_is_checked_against_the_bible"},
     {"group": "Research", "name": "Summarise any document in Atlas's folder or a web page", "status": "tested",
      "note": "A web page asks first.", "test": "test_life.py::test_summarise_a_document_or_a_web_page"},
     {"group": "Memory", "name": "Memories with dates, your own categories, where they came from, and end dates",
