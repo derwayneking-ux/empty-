@@ -127,8 +127,23 @@ async function loadAway() {
 }
 $("away-ok").addEventListener("click", () => { store.set("atlas.seen", String(Date.now() / 1000)); $("away").classList.add("hidden"); });
 
+async function loadSuggestions() {
+  let r;
+  try { r = await api("/api/suggestions"); } catch { return; }
+  $("suggest").classList.toggle("hidden", r.items.length === 0);
+  $("suggest-list").replaceChildren(...r.items.map((x) => el("li", {},
+    el("span", { text: x.text + " " }),
+    el("button", { class: "link", text: "Ask Atlas", onclick: () => { show("chat"); send(x.ask); } }))));
+  const day = new Date().toDateString();
+  if (r.level === "eager" && r.items.length && store.get("atlas.suggested", "") !== day) {
+    store.set("atlas.suggested", day);
+    toast("Suggestions for today: " + r.items.map((x) => x.text).join(" "));
+  }
+}
+
 async function loadHome() {
   loadAway();
+  loadSuggestions();
   $("greeting").textContent = greetingWord();
   $("greet-name").textContent = settings && settings.call_me ? `, ${settings.call_me}.` : ".";
   try {
@@ -840,6 +855,7 @@ function loadSettings() {
   $("s-home").value = settings.home_place || "";
   $("s-light").checked = store.get("atlas.theme", "dark") === "light";
   $("s-guest").checked = !!settings.guest;
+  $("s-proactivity").value = settings.proactivity || "normal";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -879,6 +895,8 @@ $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
   $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
+$("s-proactivity").addEventListener("change", () => saveSettings({ proactivity: $("s-proactivity").value },
+  { quiet: "Atlas will keep quiet.", normal: "Suggestions will wait on Home.", eager: "Atlas will speak up once a day." }[$("s-proactivity").value]));
 $("s-guest").addEventListener("change", () => saveSettings({ guest: $("s-guest").checked },
   $("s-guest").checked ? "Guest mode on: your personal things are off limits." : "Guest mode off."));
 $("s-quiet-save").addEventListener("click", () => {

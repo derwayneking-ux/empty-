@@ -32,6 +32,7 @@ from . import backup
 from .backup import Todos, build_todo_tools
 from .life import Store, build_life_tools
 from .story import Bible, build_story_tools
+from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
@@ -149,6 +150,7 @@ class SettingsBody(BaseModel):
     quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     home_place: str | None = Field(default=None, max_length=120)
     guest: bool | None = None
+    proactivity: str | None = Field(default=None, pattern="^(quiet|normal|eager)$")
     daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
     daily_limits: dict[str, int] | None = None
     prices: dict[str, float] | None = None
@@ -364,11 +366,13 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_story_tools(Bible(data_dir() / "story.json")))
     alerts: list[dict[str, Any]] = []
 
-    def alert(msg: str) -> None:
-        alerts.append({"at": time.time(), "text": msg})
-        audit("guardian.alert", {"text": msg})
+    def alert(msg: str, kind: str = "safety") -> None:
+        shown = kind != "health" or health_alert_shown(settings().proactivity)  # quiet: health alerts are only logged
+        if shown:
+            alerts.append({"at": time.time(), "text": msg})
+        audit("guardian.alert", {"text": msg, "kind": kind, **({} if shown else {"shown": False})})
 
-    app.state.guardian = Guardian(alert)
+    app.state.guardian = Guardian(lambda msg: alert(msg, "health"))
     decisions = Decisions(data_dir() / "decisions.json")
     contacts = Contacts(data_dir() / "contacts.json")
     calendar = Calendar(data_dir() / "calendar.json")
@@ -582,6 +586,13 @@ def create_app(port: int = 8765) -> FastAPI:
         return {"good": sum(f["good"] for f in items), "bad": sum(not f["good"] for f in items),
                 "week_good": sum(f["good"] for f in week), "week_bad": sum(not f["good"] for f in week),
                 "recent_bad": [f["answer"][:160] for f in items if not f["good"]][-5:]}
+
+    @app.get("/api/suggestions")
+    async def suggestions_now() -> dict[str, Any]:
+        s = settings()
+        if s.proactivity == "quiet" or s.guest:  # a guest is not shown the owner's things
+            return {"level": s.proactivity, "items": []}
+        return {"level": s.proactivity, "items": suggestions(data_dir(), todos.all(), calendar)}
 
     @app.get("/api/usage")
     async def usage_report() -> dict[str, Any]:

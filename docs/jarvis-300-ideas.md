@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 46 |
+| 🆕 New this session | 48 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 93 |
+| ⏳ Not yet (free to build) | 91 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -191,7 +191,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
 | A70 | Voice shortcuts with no thinking delay. | ⏳ Not yet (free to build) |  |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
-| A72 | Morning suggestions, waiting silently. | ⏳ Not yet (free to build) |  |
+| A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |
 | A73 | Guesses your next step. | ⏳ Not yet (free to build) |  |
 | A74 | Deadline guardian. | ◐ Partly |  |
 | A75 | Spots routines worth automating. | ⏳ Not yet (free to build) |  |
@@ -199,7 +199,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A77 | Weekly review on request. | 🆕 New this session |  |
 | A78 | PC health in one daytime message. | ✅ In Atlas, tested |  |
 | A79 | Follow-ups you asked for. | ✅ In Atlas, tested |  |
-| A80 | A proactivity dial. | ⏳ Not yet (free to build) |  |
+| A80 | A proactivity dial. | 🆕 New this session | quiet, normal or eager in Settings |
 | A81 | Offline brain with Ollama. | ✅ In Atlas, tested | Ollama |
 | A82 | Offline speech-to-text. | ⏳ Not yet (free to build) |  |
 | A83 | Offline voice. | ✅ In Atlas, tested |  |

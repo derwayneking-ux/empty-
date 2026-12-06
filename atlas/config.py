@@ -116,6 +116,7 @@ class Settings:
     quiet_end: str = ""
     home_place: str = ""          # for the weather in the daily briefing (looked up online); "" = none
     guest: bool = False           # guest mode: someone else uses the computer; personal things are off limits
+    proactivity: str = "normal"   # quiet, normal or eager: how forward Atlas is with suggestions and alerts
     daily_token_cap: int = 0      # tokens a day the paid brains may use (Claude, OpenAI, OpenRouter); 0 = no cap
     daily_limits: dict[str, int] = field(default_factory=dict)  # requests a day per brain, e.g. {"groq": 1000}
     prices: dict[str, float] = field(default_factory=dict)      # the user's price per million tokens, per brain
@@ -144,6 +145,7 @@ class Settings:
         s.prices = {k: float(v) for k, v in (s.prices or {}).items()
                     if k in PROVIDERS and isinstance(v, (int, float)) and v >= 0} if isinstance(s.prices, dict) else {}
         s.daily_token_cap = max(0, int(s.daily_token_cap)) if isinstance(s.daily_token_cap, (int, float)) else 0
+        s.proactivity = s.proactivity if s.proactivity in ("quiet", "normal", "eager") else "normal"
         s.mail_password = unprotect_key(s.mail_password) if isinstance(s.mail_password, str) and s.mail_password else ""
         return s
 
@@ -179,7 +181,8 @@ class Settings:
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
             "verify_answers": self.verify_answers, "simulate": self.simulate,
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
-            "home_place": self.home_place, "guest": self.guest, "daily_token_cap": self.daily_token_cap,
+            "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
+            "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),
             "active_provider": active, "active_model": self.active_model(),

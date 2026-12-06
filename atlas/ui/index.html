@@ -75,6 +75,10 @@
         <div class="row"><h3>While you were away</h3><button id="away-ok" class="small-btn">Got it</button></div>
         <ul id="away-list"></ul>
       </div>
+      <div class="card hidden" id="suggest">
+        <h3>Suggestions</h3>
+        <ul class="plain" id="suggest-list"></ul>
+      </div>
       <form class="askbar" id="home-ask">
         <span class="spark">✦</span>
         <input id="home-input" placeholder="Ask Atlas anything…" aria-label="Ask Atlas" autocomplete="off">
@@ -353,6 +357,12 @@
         </div>
         <p class="muted small">Atlas looks the weather up online (Open-Meteo) for this place only. Leave empty for none.</p>
         <label class="check small"><input type="checkbox" id="s-light"> Light theme</label>
+        <label class="field">How forward should Atlas be?
+          <select id="s-proactivity">
+            <option value="quiet">Quiet: no suggestions, computer-health alerts only in the log</option>
+            <option value="normal">Normal: suggestions wait on Home</option>
+            <option value="eager">Eager: suggestions also pop up once a day</option>
+          </select></label>
         <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
           Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>

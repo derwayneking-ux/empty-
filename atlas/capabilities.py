@@ -176,6 +176,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
+    {"group": "Daily", "name": "Suggestions waiting on Home: today's calendar, to-dos that waited, a streak at risk, an idle goal, the journal",
+     "status": "tested", "note": "Plain rules over what Atlas keeps, not the AI; each has an 'Ask Atlas' button. Not "
+     "shown to a guest.", "test": "test_suggest.py::test_suggestions_from_calendar_todos_habits_goals_and_journal"},
+    {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
+     "note": "Quiet: no suggestions, computer-health alerts only in the log. Eager: suggestions also pop up once a day. "
+     "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
     {"group": "Daily", "name": "First-time tour: seven short stops after the welcome", "status": "tested",
      "note": "Points at each part of Atlas; skip any time; Ctrl+K, 'Show the tour again'.", "test": "robot: first-time tour"},
     {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",
