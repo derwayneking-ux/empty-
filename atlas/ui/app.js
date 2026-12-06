@@ -473,7 +473,7 @@ function listen() {
   }
   stopSpeaking();  // speaking to Atlas interrupts it
   rec = new Recognition();
-  rec.lang = navigator.language || "en-US";
+  rec.lang = (settings && settings.reply_language && (settings.languages || {})[settings.reply_language]) || navigator.language || "en-US";
   // Hands-free and the mic button wait for a real pause before sending (not the first breath); push to talk sends
   // when you let go.
   rec.continuous = !pushToTalk;
@@ -1018,6 +1018,9 @@ function loadSettings() {
   $("s-offline").checked = !!settings.offline;
   $("s-private").checked = !!settings.private_chat;
   $("s-speed").value = settings.speed || "balanced";
+  $("s-language").replaceChildren(el("option", { value: "", text: "The language I write in" }),
+    ...Object.keys(settings.languages || {}).map((l) => el("option", { value: l, text: l })));
+  $("s-language").value = settings.reply_language || "";
   $("s-home-url").value = settings.home_url || "";
   $("s-home-state").textContent = settings.home_url ? (settings.home_token_set ? "Set up, with a token." : "No token yet.") : "Not set up.";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
@@ -1122,6 +1125,8 @@ $("s-private").addEventListener("change", async () => {
     $("s-private").checked ? "Private conversation: nothing is kept." : "Private conversation ended; nothing was kept.");
   $("messages").replaceChildren();
 });
+$("s-language").addEventListener("change", () => saveSettings({ reply_language: $("s-language").value },
+  $("s-language").value ? "Atlas will reply in " + $("s-language").value + "." : "Atlas will reply in your language."));
 $("s-speed").addEventListener("change", () => saveSettings({ speed: $("s-speed").value }));
 $("s-clipboard").addEventListener("change", () => saveSettings({ clipboard_history: $("s-clipboard").checked },
   $("s-clipboard").checked ? "Clipboard history on (in memory only)." : "Clipboard history off and forgotten."));

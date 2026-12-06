@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 119 |
-| ◐ Partly | 40 |
+| 🆕 New this session | 121 |
+| ◐ Partly | 38 |
 | ⏳ Not yet (free to build) | 33 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -85,7 +85,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 67 | Covers and thumbnails. | 🆕 New this session | cover_make: book, thumbnail, square, podcast, story |
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
 | 69 | Idea inbox. | 🆕 New this session |  |
-| 70 | Pre-publish checklist. | ◐ Partly |  |
+| 70 | Pre-publish checklist. | 🆕 New this session | prepublish_check: plain rules, with line numbers |
 | 71 | Lock your API keys away. | ✅ In Atlas, tested | keys are encrypted for your Windows account (DPAPI) |
 | 72 | Activity log you can read. | ✅ In Atlas, tested |  |
 | 73 | Panic button. | 🆕 New this session | Stop everything, Ctrl+Alt+X |
@@ -105,7 +105,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 87 | Accessibility. | ◐ Partly |  |
 | 88 | First-time tour. | 🆕 New this session | a seven-stop tour after the welcome; again from Ctrl+K |
 | 89 | Tray icon with status. | 🆕 New this session | tray icon with state and menu; real check in CI |
-| 90 | Other languages. | ◐ Partly |  |
+| 90 | Other languages. | 🆕 New this session | Settings: reply in 15 languages; speech input follows |
 | 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |
 | 92 | Code signing. | 💲 Paid: not without your OK | needs a certificate |
 | 93 | Auto-update with rollback. | ⏳ Not yet (free to build) |  |

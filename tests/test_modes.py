@@ -58,3 +58,18 @@ def test_offline_and_private_in_the_app(tmp_path, monkeypatch):
         archived = " ".join(f.read_text(encoding="utf-8") for f in (tmp_path / "data" / "conversations").glob("*.json"))
         assert "weather in Arima" in archived and "secret plan" not in archived  # the private one is not archived
         assert c.post("/api/settings", headers=H, json={"speed": "turbo"}).status_code == 422
+
+
+def test_reply_language(tmp_path, monkeypatch):
+    from atlas.agent import system_prompt
+    from atlas.server import create_app
+
+    assert "Always reply in" not in system_prompt(Settings())
+    assert "Always reply in Spanish" in system_prompt(Settings(reply_language="Spanish"))
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert c.post("/api/settings", headers=H, json={"reply_language": "Klingon"}).status_code == 422
+        r = c.post("/api/settings", headers=H, json={"reply_language": "Haitian Creole"}).json()
+        assert r["reply_language"] == "Haitian Creole" and r["languages"]["Haitian Creole"] == "ht-HT"
+        assert c.post("/api/settings", headers=H, json={"reply_language": ""}).json()["reply_language"] == ""

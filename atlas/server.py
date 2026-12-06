@@ -46,7 +46,8 @@ from .pictures import Pictures, build_picture_tools
 from .telegram import Telegram
 from .meaning import Meaning
 from .stt import build_stt_tools
-from .ebook import build_ebook_tools
+from .ebook import build_ebook_tools, build_prepublish_tools
+from .ocr import build_ocr_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -171,6 +172,16 @@ class SettingsBody(BaseModel):
     speed: str | None = Field(default=None, pattern="^(fast|balanced|best)$")
     private_chat: bool | None = None
     mission_budget: int | None = Field(default=None, ge=0, le=100_000_000)
+    reply_language: str | None = Field(default=None, max_length=30)
+
+    @field_validator("reply_language")
+    @classmethod
+    def _known_language(cls, v):
+        from .config import LANGUAGES
+
+        if v not in (None, "") and v not in LANGUAGES:
+            raise ValueError("Choose one of: " + ", ".join(LANGUAGES))
+        return v
     daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
     daily_limits: dict[str, int] | None = None
     prices: dict[str, float] | None = None
@@ -523,6 +534,8 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_audio_tools())
     tools.update(build_stt_tools())
     tools.update(build_ebook_tools())
+    tools.update(build_prepublish_tools())
+    tools.update(build_ocr_tools())
     clip = ClipboardHistory(lambda: bool(state["settings"].clipboard_history) and not state["settings"].guest)
     app.state.clipboard = clip
     tools.update(build_clipboard_tools(clip))

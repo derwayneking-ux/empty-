@@ -17,6 +17,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+# Languages Atlas can be told to answer in, with the code speech input listens for
+LANGUAGES = {"English": "en-US", "Spanish": "es-ES", "French": "fr-FR", "Portuguese": "pt-BR", "Dutch": "nl-NL",
+             "Haitian Creole": "ht-HT", "Papiamento": "nl-NL", "Hindi": "hi-IN", "Chinese": "zh-CN", "Arabic": "ar-SA",
+             "German": "de-DE", "Italian": "it-IT", "Japanese": "ja-JP", "Korean": "ko-KR", "Russian": "ru-RU"}
+
 PROVIDERS: dict[str, dict[str, str]] = {
     "groq": {"label": "Groq (free tier)", "kind": "openai", "base_url": "https://api.groq.com/openai/v1",
              "model": "llama-3.3-70b-versatile", "env": "GROQ_API_KEY", "key_url": "https://console.groq.com/keys"},
@@ -123,6 +128,7 @@ class Settings:
     speed: str = "balanced"       # fast (quickest brain first), balanced (by the question) or best (strongest first)
     private_chat: bool = False    # private conversation: nothing from it is kept on disk or remembered
     mission_budget: int = 0       # tokens each mission may use before it stops and asks; 0 = no budget
+    reply_language: str = ""      # "" = the language you write in; or one of LANGUAGES
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
@@ -156,6 +162,7 @@ class Settings:
         s.daily_token_cap = max(0, int(s.daily_token_cap)) if isinstance(s.daily_token_cap, (int, float)) else 0
         s.proactivity = s.proactivity if s.proactivity in ("quiet", "normal", "eager") else "normal"
         s.speed = s.speed if s.speed in ("fast", "balanced", "best") else "balanced"
+        s.reply_language = s.reply_language if s.reply_language in LANGUAGES else ""
         from .security import TRUSTABLE
 
         s.trusted_lookups = [t for t in s.trusted_lookups if t in TRUSTABLE] if isinstance(s.trusted_lookups, list) else []
@@ -201,7 +208,8 @@ class Settings:
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
             "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
-            "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
+            "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget,
+            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

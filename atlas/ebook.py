@@ -141,3 +141,64 @@ def build_ebook_tools() -> dict[str, Tool]:
                            _obj({"source": s, "text": s, "title": s, "author": s, "cover": s, "language": s,
                                  "palette": s}, []), lambda a: Risk.WRITE, make),
     }
+
+
+# --------------------------------------------------------------------------- the pre-publish checklist
+
+PLACEHOLDERS = re.compile(r"\[(?:[^\]]{0,40})\]|\b(?:TODO|TK|TBD|FIXME|XXX)\b|lorem ipsum", re.I)
+
+
+def prepublish(text: str) -> dict:
+    """Plain checks before a manuscript goes out: what is left to fill in, doubled words, numbering, quotes, long
+    sentences. Each problem with its line number."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    problems: list[str] = []
+    for n, line in enumerate(lines, 1):
+        for m in PLACEHOLDERS.finditer(line):
+            if not re.fullmatch(r"\[\d+\]", m.group()):  # [1] citations are fine
+                problems.append(f"line {n}: left to fill in: {m.group()!r}")
+        for m in re.finditer(r"\b(\w+)\s+\1\b", line, re.I):
+            if m.group(1).lower() not in ("had", "that", "is", "do", "no", "very", "so", "bye", "ha", "knock"):
+                problems.append(f"line {n}: a doubled word: {m.group()!r}")
+        if re.search(r"\s[,.;:!?](?!\.)", line) and not line.lstrip().startswith(("-", "*", ".")):
+            problems.append(f"line {n}: a space before punctuation")
+    numbers = [int(m.group(1)) for ln in lines if (m := re.match(r"^\s*(?:#+\s*)?chapter\s+(\d+)\b", ln, re.I))]
+    for a, b in zip(numbers, numbers[1:]):
+        if b != a + 1:
+            problems.append(f"chapter numbering jumps from {a} to {b}")
+    straight, curly = text.count('"'), text.count("“") + text.count("”")
+    if straight and curly:
+        problems.append(f"mixed quotation marks: {straight} straight and {curly} curly")
+    sentences = re.split(r"(?<=[.!?])\s+", " ".join(lines))
+    long = [s for s in sentences if len(s.split()) > 60]
+    if long:
+        problems.append(f"{len(long)} sentence(s) over 60 words, the first: {long[0][:80]!r}…")
+    words = len(text.split())
+    return {"words": words, "chapters": len(chapters(text)), "minutes_to_read": max(1, round(words / 230)),
+            "problems": problems}
+
+
+def build_prepublish_tools() -> dict[str, Tool]:
+    async def check(a):
+        src = str(a.get("source") or "").strip()
+        if src:
+            from .productivity import read_document
+
+            text = read_document(src, 3_000_000)
+        else:
+            text = str(a.get("text") or "")
+        if not text.strip():
+            raise ToolError("Give the manuscript: a document in Atlas's folder, or its text.")
+        r = prepublish(text)
+        head = f"{r['words']:,} words, {r['chapters']} chapter(s), about {r['minutes_to_read']} minutes to read."
+        if not r["problems"]:
+            return ToolResult(True, head + "\nNothing to fix found by the checklist (read it once more yourself).")
+        return ToolResult(True, head + f"\n{len(r['problems'])} thing(s) to look at:\n"
+                          + "\n".join(f"- {p}" for p in r["problems"][:60]))
+
+    return {
+        "prepublish_check": Tool("prepublish_check", "Check a manuscript before publishing: placeholders left, doubled "
+                                 "words, chapter numbering, mixed quotes, very long sentences, word count.",
+                                 _obj({"source": {"type": "string"}, "text": {"type": "string"}}, []),
+                                 lambda a: Risk.READ, check),
+    }

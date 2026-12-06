@@ -98,6 +98,8 @@ jobs:
         run: python tests/windows_clipboard_check.py
       - name: Real offline speech-to-text (a Windows voice speaks, the Windows recogniser listens)
         run: python tests/windows_stt_check.py
+      - name: Real offline text reading (OCR) of a receipt drawn on the runner
+        run: python tests/windows_ocr_check.py
 
   windows-installer:
     needs: tests

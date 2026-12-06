@@ -72,3 +72,17 @@ def test_the_tool_with_a_cover(tmp_path, monkeypatch):
     assert book["cover"] and book["spine"][0] == "cover"
     with pytest.raises(ToolError, match="must be a .png"):
         asyncio.run(tool.run({"text": BOOK, "title": "X", "cover": "manuscript.md"}))
+
+
+def test_the_prepublish_checklist():
+    from atlas.ebook import prepublish
+
+    text = ("# Chapter 1\nIt was was early [character name here]. TODO: fix the ending .\n"
+            "\"Morning,\" she said. “Morning,” he said.\n# Chapter 3\nThe end, as cited [1].\n")
+    r = prepublish(text)
+    joined = "\n".join(r["problems"])
+    assert "line 2: left to fill in: '[character name here]'" in joined and "'TODO'" in joined
+    assert "line 2: a doubled word: 'was was'" in joined and "line 2: a space before punctuation" in joined
+    assert "chapter numbering jumps from 1 to 3" in joined and "mixed quotation marks" in joined
+    assert "[1]" not in joined  # a citation is not a placeholder
+    assert prepublish("# Chapter 1\nA clean page. It reads well.\n")["problems"] == []

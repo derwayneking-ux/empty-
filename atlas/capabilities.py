@@ -340,6 +340,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Saving, changing, sending or controlling still needs a click.", "test": "robot: push to talk and mini mode"},
     {"group": "Voice", "name": "Push to talk: hold Ctrl+Space to speak, let go to send", "status": "tested",
      "note": "Uses the same speech input and privacy notice as the microphone button.", "test": "robot: push to talk and mini mode"},
+    {"group": "Voice", "name": "Reply in another language: Spanish, French, Portuguese, Dutch, Haitian Creole, Papiamento and more",
+     "status": "tested", "note": "Speech input listens in that language too.", "test": "test_modes.py::test_reply_language"},
     {"group": "Voice", "name": "Teach-me talk style: explains how and why, and how to do it yourself next time",
      "status": "tested", "note": "Settings, Talk style.", "test": "test_suggest.py::test_the_teach_me_style"},
     {"group": "Creative", "name": "An honest critic for stories, poems, scripts, songs, pitches and essays",
@@ -366,6 +368,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Creative", "name": "Writing room: a quiet editor saved as you type, word count, Continue in your style, honest critique, read aloud",
      "status": "tested", "note": "Pieces in Studio/Writing; the AI's continuation is only a suggestion you keep or discard.",
      "test": "test_studio.py::test_the_writing_room_routes; robot: writing room"},
+    {"group": "Creative", "name": "Pre-publish checklist: placeholders left, doubled words, chapter numbering, mixed quotes, long sentences",
+     "status": "tested", "note": "Each with its line; plain rules, the same every time.", "test": "test_ebook.py::test_the_prepublish_checklist"},
     {"group": "Creative", "name": "Ebook builder: a manuscript becomes an EPUB with chapters, a table of contents, the author and a cover",
      "status": "tested", "note": "Opens in Apple Books, Google Play Books and Kobo; Send to Kindle takes it. Made on "
      "the computer; the cover can be made by Atlas.", "test": "test_ebook.py::test_a_valid_epub_with_chapters_and_safe_text; test_ebook.py::test_the_tool_with_a_cover"},
