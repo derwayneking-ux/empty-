@@ -217,7 +217,7 @@ try:
           f"tools {used}, watches {[w['target'] for w in ws]}, answer {r['answer'][:120]!r}")
 
     r, asked, used = fresh("Make a PowerPoint presentation called solar.pptx with three slides about solar power.", allow=True)
-    decks = sorted(work.rglob("solar*.pptx"), key=lambda x: -x.stat().st_mtime)
+    decks = sorted((x for x in work.rglob("*.pptx") if "solar" in x.name.lower()), key=lambda x: -x.stat().st_mtime)
     slides, text = 0, ""
     if decks:
         from pptx import Presentation
