@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "first-time tour", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,6 +50,19 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
   const page = await browser.newPage();
   // Record what Atlas hands to the browser's speech, and whether a real voice started and finished it
   await page.addInitScript(() => {
+    // a stand-in for speech recognition when the robot asks for it (?fakemic=1): hears "push to talk works"
+    if (new URLSearchParams(location.search).get("fakemic") === "1") {
+      window.__mic = { started: 0, stopped: 0 };
+      class FakeRec {
+        start() { window.__mic.started++; }
+        stop() {
+          window.__mic.stopped++;
+          setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: "push to talk works" }]] }); this.onend && this.onend(); }, 10);
+        }
+      }
+      window.SpeechRecognition = FakeRec;
+      window.webkitSpeechRecognition = FakeRec;
+    }
     window.__spoken = [];
     if (!("speechSynthesis" in window)) return;
     const real = speechSynthesis.speak.bind(speechSynthesis);
@@ -376,6 +389,32 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       if (!dialogs.some((d) => d.includes("online speech service"))) throw new Error("no privacy notice before speech input");
       if (await page.locator("#mic.listening").count()) throw new Error("listening although the user said no");
     });
+    await step("push to talk and mini mode", async () => {
+      await page.goto(URL + "/?fakemic=1");
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+      if (await page.locator("#tour").isVisible()) await page.click("#tour-skip");
+      await page.evaluate(() => localStorage.setItem("atlas.voice.consent", "1"));
+      await page.keyboard.down("Control");
+      await page.keyboard.down("Space");
+      await page.locator("#mic.listening").waitFor();
+      await page.keyboard.up("Space");
+      await page.keyboard.up("Control");
+      await page.locator(".msg.user", { hasText: "push to talk works" }).last().waitFor();
+      await lastAnswer().filter({ hasText: "You said: push to talk works" }).waitFor();
+      if (await page.locator("#mic.listening").count()) throw new Error("still listening after the keys were let go");
+      // mini mode, from the command palette
+      await page.keyboard.press("Control+k");
+      await page.fill("#palette-input", "mini mode");
+      await page.keyboard.press("Enter");
+      await page.locator("body.mini").waitFor();
+      if (await page.locator("nav").isVisible()) throw new Error("the side bar shows in mini mode");
+      await page.reload();
+      await page.locator("body.mini").waitFor();  // it stays mini until you leave it
+      await page.click("#mini-exit");
+      await page.locator("nav").waitFor();
+      await page.goto(URL);
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+    });
     await step("spoken reply", async () => {
       await tab("Chat");
       await page.check("#speak");
@@ -472,6 +511,14 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Activity");
       await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
       await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+      await page.selectOption("#activity-filter", "tools");  // the developer view: each call and its result
+      await page.locator("#activity tr", { hasText: "tool.done" }).first().waitFor();
+      await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor({ state: "detached", timeout: 10000 })
+        .catch(() => { throw new Error("the tools filter let other rows through"); });
+      await page.fill("#activity-search", "calculate");
+      await page.locator("#activity tr", { hasText: "calculate" }).first().waitFor();
+      await page.fill("#activity-search", "");
+      await page.selectOption("#activity-filter", "all");
     });
     await step("formatted answers", async () => {
       const r = await page.evaluate(() => {

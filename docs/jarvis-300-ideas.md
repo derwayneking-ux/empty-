@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 70 |
+| 🆕 New this session | 74 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 69 |
+| ⏳ Not yet (free to build) | 65 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -32,7 +32,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 14 | Streaming speech. | ⏳ Not yet (free to build) |  |
 | 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
 | 16 | Free backup voice. | ✅ In Atlas, tested | Windows voices work offline |
-| 17 | Push-to-talk hotkey. | ⏳ Not yet (free to build) |  |
+| 17 | Push-to-talk hotkey. | 🆕 New this session | hold Ctrl+Space, let go to send |
 | 18 | Spoken approvals for low-risk steps. | ⏳ Not yet (free to build) |  |
 | 19 | Call history. | ◐ Partly |  |
 | 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
@@ -97,7 +97,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 79 | Keys never appear in logs. | ✅ In Atlas, tested | keys are redacted from logs |
 | 80 | Restore point before big changes. | ◐ Partly |  |
 | 81 | Orb that reacts to your voice. | ⏳ Not yet (free to build) |  |
-| 82 | Mini mode. | ⏳ Not yet (free to build) |  |
+| 82 | Mini mode. | 🆕 New this session | from Ctrl+K; stays until Full window |
 | 83 | Command palette. | 🆕 New this session |  |
 | 84 | Themes. | 🆕 New this session |  |
 | 85 | Properly formatted answers. | 🆕 New this session |  |
@@ -114,7 +114,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 96 | Speed profile. | ◐ Partly |  |
 | 97 | Smaller installer. | ⏳ Not yet (free to build) |  |
 | 98 | Sync settings between PCs. | ◐ Partly |  |
-| 99 | Developer console. | ⏳ Not yet (free to build) |  |
+| 99 | Developer console. | 🆕 New this session | Activity: tool calls with results, filters, search |
 | 100 | One-command release. | ✅ In Atlas, tested | CI builds the installer |
 ## Part 2
 
@@ -307,7 +307,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A185 | Stable plugin interface. | ✅ In Atlas, tested |  |
 | A186 | Settings that upgrade safely. | ✅ In Atlas, tested |  |
 | A187 | Trace every mission end to end. | ✅ In Atlas, tested |  |
-| A188 | Hot and cold storage. | ⏳ Not yet (free to build) |  |
+| A188 | Hot and cold storage. | 🆕 New this session | conversations over 90 days compressed, still searched |
 | A189 | Ready for Mac and Linux later. | ◐ Partly |  |
 | A190 | Disaster recovery. | 🆕 New this session | daily backups, export |
 | A191 | "Why did you do that?" | ✅ In Atlas, tested |  |

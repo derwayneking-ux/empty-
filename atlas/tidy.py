@@ -7,14 +7,17 @@ the user down. It only touches Atlas's own data folder, never the user's files:
 - half-written temporary files left by a crash;
 - screenshots and camera pictures older than 30 days (they are private and big);
 - saved versions of files that are gone from Atlas's folder, after 30 days;
-- memories past their end date ("until Sunday"), which were already hidden, are removed for good.
+- memories past their end date ("until Sunday"), which were already hidden, are removed for good;
+- conversations older than 90 days are compressed (cold storage); they are still searched.
 
 What it did goes in the activity log.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -25,6 +28,7 @@ LOG_KEEP_LINES = 20_000
 PICTURES_DAYS = 30
 VERSIONS_DAYS = 30
 IDLE_SECONDS = 30 * 60
+COLD_DAYS = 90
 EVERY_SECONDS = 20 * 3600
 
 
@@ -81,6 +85,19 @@ def tidy(root: Path, workspace: Path, now: float | None = None) -> dict[str, Any
                 gone += 1
     if gone:
         done["versions_of_removed_files"] = gone
+
+    conv = root / "conversations"  # hot and cold: conversations older than 90 days are kept compressed
+    cooled = 0
+    if conv.is_dir():
+        for f in conv.glob("*.json"):
+            if now - f.stat().st_mtime > COLD_DAYS * 86400:
+                gz = f.with_name(f.name + ".gz")
+                gz.write_bytes(gzip.compress(f.read_bytes()))
+                os.utime(gz, (f.stat().st_atime, f.stat().st_mtime))
+                f.unlink()
+                cooled += 1
+    if cooled:
+        done["conversations_compressed"] = cooled
 
     mem = root / "memory.json"
     try:

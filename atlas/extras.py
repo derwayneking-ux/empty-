@@ -5,6 +5,7 @@ Windows Settings pages, and the Guardian (a background health watch).
 from __future__ import annotations
 
 import difflib
+import gzip
 import json
 import time
 from datetime import datetime
@@ -40,10 +41,11 @@ def search_conversations(query: str, current: list[dict[str, Any]], limit: int =
     if not words:
         raise ToolError("What should I look for?")
     convs = [("this conversation", current)]
-    for p in sorted(archive_dir().glob("*.json"), reverse=True)[:500]:
-        try:
-            convs.append((p.stem, json.loads(p.read_text(encoding="utf-8"))))
-        except (OSError, ValueError):
+    for p in sorted(archive_dir().glob("*.json*"), key=lambda p: p.name, reverse=True)[:1000]:
+        try:  # old conversations are kept compressed ("cold"), and searched all the same
+            raw = gzip.decompress(p.read_bytes()).decode("utf-8") if p.suffix == ".gz" else p.read_text(encoding="utf-8")
+            convs.append((p.name.split(".")[0], json.loads(raw)))
+        except (OSError, ValueError, EOFError):
             continue
     hits = []
     for name, msgs in convs:

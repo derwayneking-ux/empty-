@@ -196,6 +196,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Weekly check-up: the self-checks run once a week while Atlas is idle",
      "status": "tested", "note": "Anything that worked before and does not now is raised as an alert.",
      "test": "test_suggest.py::test_the_idle_jobs_run_once_a_day_with_a_weekly_check"},
+    {"group": "System", "name": "Developer view of the activity log: each tool call with its result; filters and search",
+     "status": "tested", "note": "Activity page: tool calls, permissions, or only what went wrong.", "test": "robot: activity log"},
+    {"group": "Memory", "name": "Hot and cold storage: conversations older than 90 days are compressed, still searched and backed up",
+     "status": "tested", "note": "By the overnight tidy-up.", "test": "test_tidy.py::test_old_conversations_go_cold_and_are_still_found"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
@@ -215,6 +219,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
      "note": "Quiet: no suggestions, computer-health alerts only in the log. Eager: suggestions also pop up once a day. "
      "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
+    {"group": "Daily", "name": "Mini mode: only the conversation, for a small window at the side", "status": "tested",
+     "note": "From the command palette (Ctrl+K); it stays until you press Full window.", "test": "robot: push to talk and mini mode"},
     {"group": "Daily", "name": "First-time tour: seven short stops after the welcome", "status": "tested",
      "note": "Points at each part of Atlas; skip any time; Ctrl+K, 'Show the tour again'.", "test": "robot: first-time tour"},
     {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",
@@ -246,6 +252,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},
+    {"group": "Voice", "name": "Push to talk: hold Ctrl+Space to speak, let go to send", "status": "tested",
+     "note": "Uses the same speech input and privacy notice as the microphone button.", "test": "robot: push to talk and mini mode"},
     {"group": "Voice", "name": "Teach-me talk style: explains how and why, and how to do it yourself next time",
      "status": "tested", "note": "Settings, Talk style.", "test": "test_suggest.py::test_the_teach_me_style"},
     {"group": "Creative", "name": "An honest critic for stories, poems, scripts, songs, pitches and essays",

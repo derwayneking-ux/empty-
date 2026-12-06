@@ -37,6 +37,7 @@
 
   <main>
     <div class="toasts" id="toasts" aria-live="assertive"></div>
+    <button class="mini-exit" id="mini-exit" title="Back to the full window">⤢ Full window</button>
     <div class="palette hidden" id="palette" role="dialog" aria-label="Command palette">
       <div class="palette-box">
         <input id="palette-input" placeholder="Type a command, or anything to ask Atlas… (Esc to close)" autocomplete="off">
@@ -278,6 +279,16 @@
         <p class="muted small" id="undo-msg">Undo puts back the earlier version, removes a file Atlas created or moves a file back. It never overwrites, and what it replaces is kept.</p>
       </div>
       <p class="muted">What Atlas did, newest first. Keys are removed before anything is written.</p>
+      <div class="row">
+        <label class="field">Show
+          <select id="activity-filter">
+            <option value="all">Everything</option>
+            <option value="tools">Tool calls and their results (developer view)</option>
+            <option value="permissions">Permissions asked and answered</option>
+            <option value="problems">Only what went wrong</option>
+          </select></label>
+        <input id="activity-search" placeholder="Search the log…" aria-label="Search the activity log">
+      </div>
       <table class="activity" id="activity"></table>
     </section>
 

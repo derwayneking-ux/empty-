@@ -58,3 +58,29 @@ def test_what_it_tidies(tmp_path):
     assert [i["id"] for i in json.loads((root / "memory.json").read_text(encoding="utf-8"))] == ["b"]
     assert (ws / "Notes" / "here.txt").read_text() == "still here"  # the user's own files are never touched
     assert tidy(root, ws) == {}  # nothing left to do
+
+
+def test_old_conversations_go_cold_and_are_still_found(tmp_path, monkeypatch):
+    import gzip
+
+    from atlas import backup
+    from atlas.extras import search_conversations
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    conv = tmp_path / "data" / "conversations"
+    conv.mkdir(parents=True)
+    old, new = conv / "20260101-090000.json", conv / "20261201-090000.json"
+    old.write_text(json.dumps([{"role": "user", "text": "the steelpan tuner in Laventille", "at": 1}]), encoding="utf-8")
+    new.write_text(json.dumps([{"role": "user", "text": "lunch plans", "at": 2}]), encoding="utf-8")
+    age(old, 120)
+    assert tidy(tmp_path / "data", tmp_path / "ws")["conversations_compressed"] == 1
+    cold = conv / "20260101-090000.json.gz"
+    assert cold.exists() and not old.exists() and new.exists()
+    assert json.loads(gzip.decompress(cold.read_bytes()))[0]["text"].startswith("the steelpan")
+    hits = search_conversations("steelpan", [])
+    assert hits and hits[0]["where"] == "20260101-090000"
+    # backups and moving computers carry the cold ones too
+    z = backup.make_zip()
+    cold.unlink()
+    r = backup.import_zip(z)
+    assert "conversations/20260101-090000.json.gz" in r["imported"] and cold.exists()

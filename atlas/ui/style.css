@@ -210,3 +210,13 @@ input, textarea, select { color: inherit; }
 .tour h3 { margin: 4px 0 6px; }
 .tour .row { display: flex; gap: 8px; justify-content: flex-end; }
 .tour-spot { outline: 2px solid var(--blue) !important; outline-offset: 2px; border-radius: 8px; }
+
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; white-space: pre-wrap; word-break: break-word; }
+
+/* mini mode: only the conversation, for a small window at the side of the screen */
+.mini-exit { display: none; }
+body.mini { grid-template-columns: 1fr !important; }
+body.mini nav, body.mini .stop-all + .off { display: none !important; }
+body.mini main { padding: 8px !important; }
+body.mini .mini-exit { display: inline-block; position: fixed; top: 6px; right: 8px; z-index: 30; padding: 4px 10px; font-size: 0.85em; }
+body.mini #page-chat h2 { display: none; }

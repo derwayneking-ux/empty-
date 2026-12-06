@@ -413,6 +413,30 @@ function listen() {
   rec.start();
 }
 $("mic").addEventListener("click", listen);
+// Push to talk: hold Ctrl+Space to speak, let go to send
+let pushToTalk = false;
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && e.ctrlKey && !e.repeat && !pushToTalk && Recognition) {
+    e.preventDefault();
+    pushToTalk = true;
+    if (page !== "chat") show("chat");
+    if (!rec) listen();
+  }
+});
+document.addEventListener("keyup", (e) => {
+  if (pushToTalk && (e.code === "Space" || e.key === "Control")) {
+    pushToTalk = false;
+    if (rec) rec.stop();  // the words heard so far are sent
+  }
+});
+// Mini mode: a small window with only the conversation, for keeping Atlas at the side of the screen
+function setMini(on) {
+  document.body.classList.toggle("mini", on);
+  store.set("atlas.mini", on ? "1" : "");
+  if (on) show("chat");
+}
+if (store.get("atlas.mini", "") === "1" || new URLSearchParams(location.search).get("mini") === "1") setMini(true);
+$("mini-exit").addEventListener("click", () => setMini(false));
 function voices() { return "speechSynthesis" in window ? window.speechSynthesis.getVoices() : []; }
 function stopSpeaking() { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
 function speak(text, done) {
@@ -459,6 +483,7 @@ const COMMANDS = [
   ["New conversation", () => { show("chat"); $("new-chat")?.click(); }],
   ["Stop everything", () => stopEverything()],
   ["Show the tour again", () => startTour()],
+  ["Mini mode (only the conversation)", () => setMini(!document.body.classList.contains("mini"))],
   ["Switch light or dark theme", () => { store.set("atlas.theme", store.get("atlas.theme", "dark") === "light" ? "dark" : "light"); applyTheme(); }],
   ["Read answers aloud on or off", () => { $("speak").checked = !$("speak").checked; $("speak").dispatchEvent(new Event("change")); }],
   ["Back up now", () => { show("settings"); $("backup-now").click(); }],
@@ -1005,14 +1030,30 @@ $("undo-last").addEventListener("click", async () => {
   } catch (e) { $("undo-msg").textContent = e.message; $("undo-msg").className = "small fail"; }
   loadActivity();
 });
+$("activity-filter").addEventListener("change", () => loadActivity());
+$("activity-search").addEventListener("input", () => loadActivity());
 async function loadActivity() {
   try {
     await loadUndo();
     const rows = await api("/api/activity");
-    $("activity").replaceChildren(...rows.map((r) => el("tr", {},
-      el("td", { class: "muted", text: new Date(r.at * 1000).toLocaleString() }),
-      el("td", { text: r.action }),
-      el("td", { class: "muted", text: JSON.stringify(r.detail) }))));
+    const kind = $("activity-filter").value, q = $("activity-search").value.trim().toLowerCase();
+    const keep = (r) => {
+      const d = r.detail || {};
+      if (kind === "tools" && !r.action.startsWith("tool.")) return false;
+      if (kind === "permissions" && !r.action.startsWith("approval.") && !r.action.startsWith("trust.")) return false;
+      if (kind === "problems" && !(d.ok === false || /denied|error|alert|tripwire|stopped|failed/.test(r.action))) return false;
+      return !q || (r.action + " " + JSON.stringify(d)).toLowerCase().includes(q);
+    };
+    $("activity").replaceChildren(...rows.filter(keep).map((r) => {
+      const d = r.detail || {};
+      const text = r.action === "tool.done" ? (d.ok ? "✓ " : "✗ ") + d.tool + " → " + (d.output || "")
+        : r.action === "tool.run" ? d.tool + "(" + JSON.stringify(d.arguments || {}) + ")" + (d.trusted ? " · trusted lookup" : "")
+        : JSON.stringify(d);
+      return el("tr", { class: d.ok === false ? "warn" : "" },
+        el("td", { class: "muted", text: new Date(r.at * 1000).toLocaleString() }),
+        el("td", { text: r.action }),
+        el("td", { class: r.action.startsWith("tool.") ? "mono" : "muted", text }));
+    }));
   } catch { /* offline */ }
 }
 

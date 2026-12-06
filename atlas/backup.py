@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import re
@@ -38,7 +39,8 @@ def _members(root: Path) -> list[tuple[Path, str]]:
     out = [(root / f, f) for f in FILES if (root / f).is_file()]
     for d in FOLDERS:
         if (root / d).is_dir():
-            out += [(p, f"{d}/{p.name}") for p in sorted((root / d).iterdir()) if p.is_file() and p.suffix == ".json"]
+            out += [(p, f"{d}/{p.name}") for p in sorted((root / d).iterdir())
+                    if p.is_file() and (p.suffix == ".json" or p.name.endswith(".json.gz"))]
     return out
 
 
@@ -84,7 +86,7 @@ def list_backups() -> list[dict[str, Any]]:
             for p in sorted(backups_dir().glob("*.zip"), reverse=True)]
 
 
-_SAFE = re.compile(r"(?:%s)|(?:%s)/[\w.-]{1,120}\.json" % ("|".join(map(re.escape, FILES)), "|".join(FOLDERS)))
+_SAFE = re.compile(r"(?:%s)|(?:%s)/[\w.-]{1,120}\.json(?:\.gz)?" % ("|".join(map(re.escape, FILES)), "|".join(FOLDERS)))
 
 
 def import_zip(raw: bytes) -> dict[str, Any]:
@@ -119,8 +121,8 @@ def import_zip(raw: bytes) -> dict[str, Any]:
             data = json.dumps(new, indent=1).encode()
         else:
             try:
-                json.loads(data)
-            except ValueError:
+                json.loads(gzip.decompress(data) if n.endswith(".gz") else data)
+            except (ValueError, OSError, EOFError):
                 skipped.append(n)
                 continue
         (root / n).parent.mkdir(parents=True, exist_ok=True)
