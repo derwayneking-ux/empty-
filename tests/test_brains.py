@@ -157,3 +157,68 @@ def test_the_approval_card_says_how_much_will_be_saved():
 
     assert explain("files_write", {"path": "a.txt", "content": "hello"}) == 'Save the file "a.txt" in Atlas\'s folder (5 characters).'
     assert explain("files_write", {"path": "f.txt", "lines": ["apple", "pear"]}) == 'Save the file "f.txt" in Atlas\'s folder (2 lines).'
+
+
+def test_a_backup_brain_answers_when_one_does_not(tmp_path, monkeypatch):
+    import asyncio
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from atlas import llm
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    calls = []
+    plan = {"groq": "busy"}
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        calls.append(provider)
+        if provider == "groq" and plan["groq"] == "busy":
+            raise llm.LLMError("Groq answered with an error (429): rate limit reached")
+        if provider == "groq" and plan["groq"] == "tool then fail":
+            if history[-1].get("role") == "tool" or isinstance(history[-1].get("content"), list):
+                raise llm.LLMError("Groq answered with an error (500)")
+            args = {"expression": "2+2"}
+            return llm.Reply("", [llm.ToolCall("c1", "calculate", args)], {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]})
+        return llm.Reply(f"Answer from {provider}.", [], {"role": "assistant", "content": f"Answer from {provider}."})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        r = c.post("/api/chat", json={"text": "hello"}, headers=h).json()
+        assert calls == ["groq", "ollama"] and r["answer"].startswith("Answer from ollama.")
+        assert "Groq" in r["answer"] and "did not answer (busy or over its limit)" in r["answer"]
+        assert r["brain"]["provider"] == "ollama" and r["brain"]["backup_for"] == ["groq"]
+        # a brain that already ran a tool is not replaced: the tool would run twice
+        calls.clear()
+        plan["groq"] = "tool then fail"
+        r = c.post("/api/chat", json={"text": "what is 2+2"}, headers=h)
+        assert r.status_code == 502 and calls == ["groq", "groq"]
+        # all well: no note
+        plan["groq"] = "fine"
+        r = c.post("/api/chat", json={"text": "hi"}, headers=h).json()
+        assert r["answer"] == "Answer from groq." and "backup_for" not in r["brain"]
+
+    # planning and reports: the strongest brain that answers
+    app = create_app()
+    plan["groq"] = "busy"
+    calls.clear()
+    assert asyncio.run(app.state.assistant.ask_ai("sys", "plan this")) == "Answer from ollama."
+    assert calls == ["groq", "ollama"]
+
+
+def test_reasons_are_said_plainly():
+    from atlas.brains import short_reason
+
+    assert short_reason("Groq answered with an error (429): rate limit") == "busy or over its limit"
+    assert short_reason("Invalid API key (401)") == "its key was refused"
+    assert short_reason("The local AI did not answer (ReadTimeout).") == "it took too long"
+    assert short_reason("The local AI (Ollama) is not running.") == "it could not be reached"
+    assert short_reason("weird") == "an error"

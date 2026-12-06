@@ -274,66 +274,88 @@ class Assistant:
     async def chat(self, text: str, council: bool = False, debate: bool = False) -> dict[str, Any]:
         async with self.lock:
             s = self.settings()
-            provider = brains.route(s, text)
-            if not provider:
+            first = brains.route(s, text)
+            if not first:
                 raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier; Local AI needs no key).")
             if council or debate:
                 return await self._council(s, text, debate)
-            if provider != self.history_provider:
-                self._rebuild(provider)
-            kind = PROVIDERS[provider]["kind"]
-            key, model = s.key_for(provider), brains.model_for(s, provider)
-            specs = [t.spec() for t in self.tools.values()]
-            system = system_prompt(s, self.memory_note())
-            if provider in brains.SMALL_CONTEXT:
-                last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
-                specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
-                fit = [n for n in brains.intended_tools(text) if any(t["name"] == n for t in specs)]
-                if fit:  # small brains pick better with a pointer
-                    system += f"\n\nTools that fit this request: {', '.join(fit)}."
-            start = len(self.history)
-            self.history.append(llm.user_message(text))
-            self.transcript.append({"role": "user", "text": text, "at": time.time()})
-            used: list[dict[str, Any]] = []
-            outcomes: list[dict[str, Any]] = []  # with why a tool did not work, for Atlas's own note
-            checked = None
-            try:
-                for _ in range(MAX_STEPS):
-                    reply = await llm.complete(provider, key, model, system, self.history, specs)
-                    self.history.append(reply.assistant_message)
-                    if not reply.tool_calls:
-                        break
-                    results = []
-                    for call in reply.tool_calls:
-                        out, err = await self.run_tool(call.name, call.arguments)
-                        used.append({"tool": call.name, "ok": not err})
-                        outcomes.append({"tool": call.name, "ok": not err, "denied": out.startswith(DENIED), "why": out[:160]})
-                        results.append((call, out, err))
-                    self.history.extend(llm.tool_results_messages(kind, results))
-                else:
-                    reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
-                answer = (reply.text or "(no answer)") + atlas_note(outcomes) + exact_results(reply.text or "", outcomes)
-                if s.verify_answers and reply.text and not reply.stopped:
-                    answer, corrected = await brains.self_check(s, provider, text, answer)
-                    checked = "corrected" if corrected else "ok"
-                    if corrected:
-                        self.history.append({"role": "user", "content": "(Atlas self-check corrected your answer to:)"})
-                        self.history.append({"role": "assistant", "content": answer})
-            except Exception:
-                del self.history[start:]  # leave the conversation as it was, so the next message works
-                self.transcript.pop()
-                raise
-            if reply.stopped == "max_tokens":
-                answer += "\n\n(The answer was cut off at the length limit.)"
-            brain = {"provider": provider, "label": brains.label(provider), "model": model, "checked": checked}
-            self.transcript.append({"role": "assistant", "text": answer, "tools": used, "brain": brain, "at": time.time()})
-            self.history = self.history[-60:] if len(self.history) > 80 else self.history
-            while self.history and self.history[0].get("role") != "user" or (
-                    self.history and isinstance(self.history[0].get("content"), list)
-                    and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
-                self.history.pop(0)  # history must start with a plain user message
-            self._save()
-            return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
+            # Backup brains: when a brain does not answer (offline, busy, rate-limited, a key that stopped working),
+            # the next one you have answers instead, and Atlas says so. Only before any tool ran, so nothing is done
+            # twice.
+            missed: list[tuple[str, str]] = []
+            order = brains.backups(s, text, first)
+            for provider in order:
+                try:
+                    return await self._turn(s, provider, text, missed)
+                except llm.LLMError as exc:
+                    if getattr(exc, "after_tools", False) or provider == order[-1]:
+                        raise
+                    missed.append((provider, str(exc)))
+            raise llm.LLMError("No AI brain answered.")
+
+    async def _turn(self, s: Settings, provider: str, text: str, missed: list[tuple[str, str]]) -> dict[str, Any]:
+        """One message, answered by one brain (with its tools)."""
+        if provider != self.history_provider:
+            self._rebuild(provider)
+        kind = PROVIDERS[provider]["kind"]
+        key, model = s.key_for(provider), brains.model_for(s, provider)
+        specs = [t.spec() for t in self.tools.values()]
+        system = system_prompt(s, self.memory_note())
+        if provider in brains.SMALL_CONTEXT:
+            last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
+            specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
+            fit = [n for n in brains.intended_tools(text) if any(t["name"] == n for t in specs)]
+            if fit:  # small brains pick better with a pointer
+                system += f"\n\nTools that fit this request: {', '.join(fit)}."
+        start = len(self.history)
+        self.history.append(llm.user_message(text))
+        self.transcript.append({"role": "user", "text": text, "at": time.time()})
+        used: list[dict[str, Any]] = []
+        outcomes: list[dict[str, Any]] = []  # with why a tool did not work, for Atlas's own note
+        checked = None
+        try:
+            for _ in range(MAX_STEPS):
+                reply = await llm.complete(provider, key, model, system, self.history, specs)
+                self.history.append(reply.assistant_message)
+                if not reply.tool_calls:
+                    break
+                results = []
+                for call in reply.tool_calls:
+                    out, err = await self.run_tool(call.name, call.arguments)
+                    used.append({"tool": call.name, "ok": not err})
+                    outcomes.append({"tool": call.name, "ok": not err, "denied": out.startswith(DENIED), "why": out[:160]})
+                    results.append((call, out, err))
+                self.history.extend(llm.tool_results_messages(kind, results))
+            else:
+                reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
+            answer = (reply.text or "(no answer)") + atlas_note(outcomes) + exact_results(reply.text or "", outcomes)
+            if s.verify_answers and reply.text and not reply.stopped:
+                answer, corrected = await brains.self_check(s, provider, text, answer)
+                checked = "corrected" if corrected else "ok"
+                if corrected:
+                    self.history.append({"role": "user", "content": "(Atlas self-check corrected your answer to:)"})
+                    self.history.append({"role": "assistant", "content": answer})
+        except Exception as exc:
+            del self.history[start:]  # leave the conversation as it was, so the next message works
+            self.transcript.pop()
+            if used:
+                exc.after_tools = True  # type: ignore[attr-defined]  # too late to hand over to another brain
+            raise
+        if reply.stopped == "max_tokens":
+            answer += "\n\n(The answer was cut off at the length limit.)"
+        if missed:
+            answer += "\n\n— Atlas: " + "; ".join(f"{brains.label(p)} did not answer ({brains.short_reason(e)})"
+                                                 for p, e in missed) + f", so {brains.label(provider)} answered."
+        brain = {"provider": provider, "label": brains.label(provider), "model": model, "checked": checked,
+                 **({"backup_for": [p for p, _ in missed]} if missed else {})}
+        self.transcript.append({"role": "assistant", "text": answer, "tools": used, "brain": brain, "at": time.time()})
+        self.history = self.history[-60:] if len(self.history) > 80 else self.history
+        while self.history and self.history[0].get("role") != "user" or (
+                self.history and isinstance(self.history[0].get("content"), list)
+                and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
+            self.history.pop(0)  # history must start with a plain user message
+        self._save()
+        return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
 
     async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
@@ -352,9 +374,21 @@ class Assistant:
     async def work(self, instruction: str, role: str = "generalist") -> tuple[str, list[dict[str, Any]]]:
         """Do one task with all the tools, in its own conversation (mission steps). Sensitive tools still ask."""
         s = self.settings()
-        provider = brains.route(s, "plan " + instruction)  # missions are complex: the strongest brain
-        if not provider:
+        first = brains.route(s, "plan " + instruction)  # missions are complex: the strongest brain
+        if not first:
             raise llm.LLMError("No AI key yet. Add one in Settings.")
+        order = brains.backups(s, "plan " + instruction, first)
+        for provider in order:  # a backup brain takes over when one does not answer, before any tool ran
+            used: list[dict[str, Any]] = []
+            try:
+                return await self._work_with(s, provider, instruction, role, used)
+            except llm.LLMError:
+                if used or provider == order[-1]:
+                    raise
+        raise llm.LLMError("No AI brain answered.")
+
+    async def _work_with(self, s: Settings, provider: str, instruction: str, role: str,
+                         used: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
         kind, key, model = PROVIDERS[provider]["kind"], s.key_for(provider), brains.model_for(s, provider)
         if role in ROLE_BRIEF:
             instruction = ROLE_BRIEF[role] + "\n\n" + instruction
@@ -364,7 +398,6 @@ class Assistant:
                  if n != "mission_start" and (allowed is None or n in allowed or n.startswith("mcp_"))]
         if provider in brains.SMALL_CONTEXT:
             specs = brains.pick_tools(specs, instruction)
-        used: list[dict[str, Any]] = []
         for _ in range(MAX_STEPS):
             reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), history, specs)
             history.append(reply.assistant_message)
@@ -382,19 +415,32 @@ class Assistant:
     async def ask_ai(self, system: str, prompt: str) -> str:
         """One answer from the strongest brain you have (used for research reports and mission planning)."""
         s = self.settings()
-        have = brains.available(s)
+        have = [p for p in brains.STRONGEST_FIRST if p in brains.available(s)]
         if not have:
             raise llm.LLMError("No AI key yet. Add one in Settings.")
-        provider = next(p for p in brains.STRONGEST_FIRST if p in have)
-        return await brains.ask(s, provider, system, prompt)
+        for provider in have:  # the strongest that answers
+            try:
+                return await brains.ask(s, provider, system, prompt)
+            except llm.LLMError:
+                if provider == have[-1]:
+                    raise
+        raise llm.LLMError("No AI brain answered.")
 
     async def look(self, png: bytes, question: str) -> str:
-        """Ask the best vision-capable brain you have about an image."""
+        """Ask the best vision-capable brain you have about an image; the next one if it does not answer."""
         s = self.settings()
-        have = brains.available(s)
+        have = [p for p in brains.STRONGEST_FIRST if p in brains.available(s)]
         if not have:
             raise llm.LLMError("No AI key yet, so nothing can look at the screen.")
-        provider = next(p for p in brains.STRONGEST_FIRST if p in have)
+        for provider in have:
+            try:
+                return await self._look_with(s, provider, png, question)
+            except llm.LLMError:
+                if provider == have[-1]:
+                    raise
+        raise llm.LLMError("No AI brain could look at the picture.")
+
+    async def _look_with(self, s: Settings, provider: str, png: bytes, question: str) -> str:
         model = brains.model_for(s, provider)
         if provider == "ollama":  # a local model that can see, whichever is installed
             from . import local_models

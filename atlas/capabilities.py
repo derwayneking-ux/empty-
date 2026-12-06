@@ -28,6 +28,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_ollama.py"},
     {"group": "Intelligence", "name": "Automatic brain choice: fast for quick questions, strongest for complex ones", "status": "tested",
      "note": "", "test": "test_brains.py::test_routing_picks_fast_or_strong"},
+    {"group": "Intelligence", "name": "Backup brains: when one does not answer, the next one you have does",
+     "status": "tested", "note": "Offline, busy, rate-limited or a key that stopped working: the next brain answers "
+     "and Atlas says which and why. Only before any tool ran, so nothing is done twice. Chat, missions, reports and "
+     "pictures.", "test": "test_brains.py::test_a_backup_brain_answers_when_one_does_not"},
     {"group": "Intelligence", "name": "Council: several brains answer independently, the strongest compares and merges", "status": "tested",
      "note": "Needs keys for two or more brains.", "test": "test_brains.py::test_council_*"},
     {"group": "Intelligence", "name": "Self-check: a second pass corrects factual and arithmetic mistakes", "status": "tested",

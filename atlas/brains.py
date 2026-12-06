@@ -109,6 +109,25 @@ def route(s: Settings, text: str) -> str | None:
     return next(p for p in order if p in have)
 
 
+def backups(s: Settings, text: str, first: str) -> list[str]:
+    """The brain for this message, then the others you have, in the order that suits it: who answers when a brain
+    does not."""
+    order = STRONGEST_FIRST if kind_of(text) == "deep" else FASTEST_FIRST
+    return [first] + [p for p in order if p in available(s) and p != first]
+
+
+def short_reason(error: str) -> str:
+    e = error.lower()
+    for words, said in ((("429", "rate", "quota", "too many"), "busy or over its limit"),
+                        (("401", "403", "key", "unauthor", "forbidden"), "its key was refused"),
+                        (("timeout", "timed out", "readtimeout"), "it took too long"),
+                        (("not running", "connect", "offline", "network"), "it could not be reached"),
+                        (("not have the model", "not found", "404"), "the model is missing")):
+        if any(w in e for w in words):
+            return said
+    return "an error"
+
+
 def label(provider: str) -> str:
     return PROVIDERS[provider]["label"]
 
