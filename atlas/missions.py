@@ -61,8 +61,9 @@ VERIFY_PROMPT = (
     "every requirement is met. "
     "The real files are the truth about the files: if a file the objective asks for exists with the right contents, "
     "that part is achieved, whatever any step said; if it is missing or wrong, it is not achieved, whatever any step "
-    "claimed. For the rest, say complete only if the results show it was achieved; a step that only claims success "
-    "without a tool doing the work does not count.")
+    "claimed. Judge the result, not the process: attempts that failed along the way do not matter when the result "
+    "meets the objective. For the rest, say complete only if the results show it was achieved; a step that only "
+    "claims success without a tool doing the work does not count.")
 
 MAX_RETRIES = 2
 MAX_REPLANS = 2  # new plans after a step fails every attempt, or after the check finds work missing
@@ -415,20 +416,20 @@ class Missions:
         self._log(m, "Verifying the result.")
 
         def describe(s: dict[str, Any]) -> str:
-            return (f"Step {s['n']}: {s['title']}\nResult: {s['result']}\nTools: "
-                    + (", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none"))
+            return (f"Step {s['n']}: {s['title']}\nResult: {s['result']}\nTools that succeeded: "
+                    + (", ".join(dict.fromkeys(u["tool"] for u in s["tools"] if u.get("ok"))) or "none"))
 
-        final = [describe(s) for s in m["steps"] if s["status"] not in ("replaced", "pending", "skipped")]
-        earlier = [describe(s) for s in m["steps"] if s["status"] == "replaced"]
+        # The result, not the process: only finished steps, with the tools that succeeded. Failed attempts and
+        # replaced steps do not change whether the objective is met, and they mislead a small model (a real one
+        # failed a correct fruits.txt because "the step to type the fruits failed").
+        final = [describe(s) for s in m["steps"] if s["status"] == "done"]
         text = f"Objective: {m['objective']}"
         evidence = self._file_evidence(m)
         if evidence:  # first, so a small model reads the facts before the claims
             text += ("\n\nEvidence checked by Atlas itself, not claimed by any step: the files the tools wrote, as they "
                      "are now (this is the truth about them):\n\n" + evidence)
-        text += "\n\nWhat the steps reported (claims, which can be wrong either way):\n\n" + "\n\n".join(final)
-        if earlier:
-            text += ("\n\nEarlier attempts that failed and were replaced by a new plan (judge the work above, not "
-                     "these):\n\n" + "\n\n".join(earlier))
+        text += ("\n\nWhat the finished steps reported (claims, which can be wrong either way):\n\n"
+                 + ("\n\n".join(final) or "(no step finished)"))
         raw = await self.ask_ai(VERIFY_PROMPT, text)
         try:
             v = _json(raw)

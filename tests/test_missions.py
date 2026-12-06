@@ -494,15 +494,15 @@ def test_the_check_sees_the_real_files_not_just_claims(dirs):
         return await finish(d, d.start("Write the files"))
 
     asyncio.run(go())
-    evidence, claims = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")
-    assert seen[0].index("Evidence checked") < seen[0].index("What the steps reported")  # facts before claims
+    evidence, claims = seen[0].split("Evidence checked by Atlas itself")[1].split("What the finished steps reported")
+    assert seen[0].index("Evidence checked") < seen[0].index("What the finished steps reported")  # facts before claims
     assert "ghost.txt saved" in claims
     assert "fruits.txt: exists (3 non-empty lines, counted by Atlas), it contains:\napple\npear\nplum" in evidence
     assert "report.docx: exists, it contains:" in evidence and "All good" in evidence
     assert "ghost.txt: does not exist" in evidence
 
 
-def test_replaced_steps_are_shown_apart_to_the_check(dirs):
+def test_the_check_judges_the_result_not_the_failed_attempts(dirs):
     seen = []
     plans = [json.dumps({"steps": [{"title": "Open Notepad", "check": "open"}]}),
              json.dumps({"steps": [{"title": "Save it", "check": "saved"}]})]
@@ -523,8 +523,10 @@ def test_replaced_steps_are_shown_apart_to_the_check(dirs):
         return await finish(d, d.start("Save it"))
 
     asyncio.run(go())
-    work_part, earlier = seen[0].split("Earlier attempts that failed and were replaced")
-    assert "Save it" in work_part and "Open Notepad" not in work_part and "Open Notepad" in earlier
+    # a real small model failed a correct file because "the step to type the fruits failed": failed and replaced
+    # steps are not shown to the check, only the finished ones with the tools that succeeded
+    assert "Save it" in seen[0] and "Open Notepad" not in seen[0] and "no Notepad" not in seen[0]
+    assert "Tools that succeeded: files_write" in seen[0] and "(failed)" not in seen[0]
 
 
 def test_a_tool_call_written_as_text_is_not_a_result(dirs):
@@ -609,7 +611,7 @@ def test_the_check_sees_the_files_the_objective_names(dirs):
         return await finish(d, d.start("Create fruits.txt and plums.md"))
 
     asyncio.run(go())
-    evidence = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")[0]
+    evidence = seen[0].split("Evidence checked by Atlas itself")[1].split("What the finished steps reported")[0]
     assert "Lists/fruits.txt: exists (3 non-empty lines, counted by Atlas), it contains:\nkiwi\nfig\nlime" in evidence
     assert "plums.md: does not exist" in evidence
 
