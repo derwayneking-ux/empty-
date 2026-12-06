@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 79 |
+| 🆕 New this session | 84 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 60 |
+| ⏳ Not yet (free to build) | 55 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -82,7 +82,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
 | 65 | Edit video by voice. | ⏳ Not yet (free to build) |  |
 | 66 | Automatic captions. | ⏳ Not yet (free to build) |  |
-| 67 | Covers and thumbnails. | ⏳ Not yet (free to build) |  |
+| 67 | Covers and thumbnails. | 🆕 New this session | cover_make: book, thumbnail, square, podcast, story |
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
 | 69 | Idea inbox. | 🆕 New this session |  |
 | 70 | Pre-publish checklist. | ◐ Partly |  |
@@ -96,7 +96,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 78 | Offline switch. | ◐ Partly |  |
 | 79 | Keys never appear in logs. | ✅ In Atlas, tested | keys are redacted from logs |
 | 80 | Restore point before big changes. | ◐ Partly |  |
-| 81 | Orb that reacts to your voice. | ⏳ Not yet (free to build) |  |
+| 81 | Orb that reacts to your voice. | 🆕 New this session | an orb for listening, thinking, speaking |
 | 82 | Mini mode. | 🆕 New this session | from Ctrl+K; stays until Full window |
 | 83 | Command palette. | 🆕 New this session |  |
 | 84 | Themes. | 🆕 New this session |  |
@@ -183,13 +183,13 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
 | A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
 | A63 | Doesn't cut you off mid-thought. | ⏳ Not yet (free to build) |  |
-| A64 | Small acknowledgements (optional). | ⏳ Not yet (free to build) |  |
-| A65 | Instant voice commands for control. | ⏳ Not yet (free to build) |  |
+| A64 | Small acknowledgements (optional). | 🆕 New this session | optional spoken On it |
+| A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |
 | A66 | A different voice for each agent. | ⏳ Not yet (free to build) |  |
 | A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
 | A68 | JARVIS in meetings. | ⏳ Not yet (free to build) |  |
 | A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
-| A70 | Voice shortcuts with no thinking delay. | ⏳ Not yet (free to build) |  |
+| A70 | Voice shortcuts with no thinking delay. | 🆕 New this session | instant commands, no AI asked |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
 | A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |
 | A73 | Guesses your next step. | 🆕 New this session | next-step buttons under answers, never done by themselves |

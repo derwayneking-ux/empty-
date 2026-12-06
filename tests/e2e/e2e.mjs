@@ -395,14 +395,18 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.goto(URL + "/?fakemic=1");
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
       if (await page.locator("#tour").isVisible()) await page.click("#tour-skip");
-      await page.evaluate(() => localStorage.setItem("atlas.voice.consent", "1"));
+      await page.evaluate(() => { localStorage.setItem("atlas.voice.consent", "1"); localStorage.setItem("atlas.ack", "1"); window.__spoken = []; });
       await page.keyboard.down("Control");
       await page.keyboard.down("Space");
       await page.locator("#mic.listening").waitFor();
+      await page.locator("#orb.listening").waitFor();  // the orb shows Atlas is listening
       await page.keyboard.up("Space");
       await page.keyboard.up("Control");
       await page.locator(".msg.user", { hasText: "push to talk works" }).last().waitFor();
       await lastAnswer().filter({ hasText: "You said: push to talk works" }).waitFor();
+      if (!(await page.evaluate(() => window.__spoken.some((x) => x.text === "On it.")))) throw new Error("no acknowledgement was spoken");
+      await page.locator("#orb.idle").waitFor();
+      await page.evaluate(() => localStorage.setItem("atlas.ack", ""));
       if (await page.locator("#mic.listening").count()) throw new Error("still listening after the keys were let go");
       // mini mode, from the command palette
       await page.keyboard.press("Control+k");

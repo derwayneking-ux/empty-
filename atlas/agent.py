@@ -204,6 +204,7 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "social_drafts": lambda: f"Draft posts for {', '.join(args.get('platforms') or ['x', 'instagram', 'facebook']) if isinstance(args.get('platforms'), list) else args.get('platforms')} and save them in Studio/Social (nothing is posted).",
         "trigger_add": lambda: f"From now on, when {args.get('event', '?')} happens" + (f" (with \"{args.get('match')}\")" if args.get('match') else "") + f", run the workflow \"{args.get('workflow', '?')}\" by itself (its steps still ask you).",
         "meeting_notes": lambda: f"Write {args.get('kind') or 'meeting'} notes from {args.get('source') or 'the transcript'} and save them in Notes.",
+        "cover_make": lambda: f"Make a {args.get('kind') or 'book'} cover titled \"{args.get('title', '?')}\" and save it in Studio/Covers.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."
@@ -314,6 +315,14 @@ class Assistant:
 
     # ------------------------------------------------------------------ tools
     STOPPED = "Atlas is stopped: the user pressed Stop everything. Nothing runs until they unlock Atlas."
+
+    def note_exchange(self, text: str, answer: str) -> None:
+        """An exchange Atlas answered by itself (an instant command): it shows in the conversation like any other."""
+        now = time.time()
+        self.transcript += [{"role": "user", "text": text, "at": now},
+                            {"role": "assistant", "text": answer, "tools": [], "at": now,
+                             "brain": {"provider": "atlas", "label": "Atlas (instant, no AI)", "model": ""}}]
+        self._save()
 
     def deny_all(self) -> int:
         """Answer every waiting permission request with no (Stop everything)."""

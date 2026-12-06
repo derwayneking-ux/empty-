@@ -36,6 +36,7 @@ from .triggers import Triggers, build_trigger_tools, event_of
 from .studio import build_studio_tools
 from .notes import build_notes_tools
 from .library import build_library_tools
+from .covers import build_cover_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -446,6 +447,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_studio_tools(data_dir(), assistant.ask_ai))
     tools.update(build_notes_tools(assistant.ask_ai))
     tools.update(build_library_tools())
+    tools.update(build_cover_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:
@@ -610,6 +612,20 @@ def create_app(port: int = 8765) -> FastAPI:
     # ------------------------------------------------------------------ chat
     @app.post("/api/chat")
     async def chat(body: ChatBody) -> dict[str, Any]:
+        from .instant import command
+
+        quick = None if (body.council or body.debate) else command(body.text)
+        if quick:  # an instant command: done at once, no AI asked (no delay, works offline)
+            if quick["kind"] == "stop":
+                await stop_everything()
+            elif quick["kind"] == "reset":
+                assistant.reset()
+            else:
+                assistant.note_exchange(body.text, quick["answer"])
+            audit("instant.command", {"kind": quick["kind"]})
+            brain = {"provider": "atlas", "label": "Atlas (instant, no AI)", "model": "", "checked": False}
+            return {"answer": quick["answer"], "tools": [], "provider": "atlas", "model": "", "brain": brain,
+                    "next": [], "instant": quick["kind"], **({"page": quick["page"]} if "page" in quick else {})}
         try:
             return await assistant.chat(body.text, council=body.council, debate=body.debate)
         except LLMError as exc:

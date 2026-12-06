@@ -361,9 +361,22 @@ async function loadTranscript() {
   } catch { /* offline */ }
 }
 let busy = false;
+// The orb: listening, thinking, speaking or ready
+const ORB = { idle: "Ready", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking…" };
+function setOrb(state) {
+  $("orb").className = "orb " + state;
+  $("orb").title = "Atlas: " + ORB[state];
+  $("orb-label").textContent = ORB[state];
+}
+let spokenRequest = false;  // the next message came from the microphone
 async function send(text) {
   if (!text.trim() || busy) return;
   busy = true;
+  setOrb("thinking");
+  if (spokenRequest && store.get("atlas.ack", "") === "1" && "speechSynthesis" in window) {
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance("On it."));  // the small acknowledgement
+  }
+  spokenRequest = false;
   $("send").disabled = true;
   stopSpeaking();
   addMessage("user", text);
@@ -373,6 +386,8 @@ async function send(text) {
     const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked, debate: $("debate").checked } });
     wait.remove();
     addMessage("assistant", r.answer, r.tools, r.brain);
+    if (r.instant === "page" && r.page) show(r.page);
+    if (r.instant === "stop") pollStopped();
     if (r.next && r.next.length) {  // a guess at the next step: a button, never done by itself
       $("messages").append(el("div", { class: "chips next-steps" }, ...r.next.map((t) =>
         el("button", { class: "chip", text: t, onclick: (e) => { e.target.parentElement.remove(); send(t); } }))));
@@ -386,6 +401,7 @@ async function send(text) {
     busy = false;
     $("send").disabled = false;
     $("pending-inline").replaceChildren();
+    if ($("orb").classList.contains("thinking")) setOrb("idle");
   }
 }
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); const t = $("input").value; $("input").value = ""; send(t); });
@@ -410,10 +426,11 @@ function listen() {
   rec = new Recognition();
   rec.lang = navigator.language || "en-US";
   rec.interimResults = false;
-  rec.onresult = (e) => { const said = Array.from(e.results).map((r) => r[0].transcript).join(" "); send(said); };
-  rec.onend = () => { rec = null; $("mic").classList.remove("listening"); };
-  rec.onerror = () => { rec = null; $("mic").classList.remove("listening"); };
+  rec.onresult = (e) => { const said = Array.from(e.results).map((r) => r[0].transcript).join(" "); spokenRequest = true; send(said); };
+  rec.onend = () => { rec = null; $("mic").classList.remove("listening"); if ($("orb").classList.contains("listening")) setOrb("idle"); };
+  rec.onerror = () => { rec = null; $("mic").classList.remove("listening"); setOrb("idle"); };
   $("mic").classList.add("listening");
+  setOrb("listening");
   rec.start();
 }
 $("mic").addEventListener("click", listen);
@@ -450,7 +467,9 @@ function speak(text, done) {
   const v = voices().find((x) => x.name === store.get("atlas.voice", ""));
   if (v) u.voice = v;
   u.rate = Number(store.get("atlas.rate", "1")) || 1;
-  u.onend = () => done?.();
+  u.onstart = () => setOrb("speaking");
+  u.onend = () => { setOrb("idle"); done?.(); };
+  u.onerror = () => setOrb("idle");
   window.speechSynthesis.speak(u);
 }
 $("speak").addEventListener("change", () => {
@@ -911,6 +930,7 @@ function loadSettings() {
   $("s-light").checked = store.get("atlas.theme", "dark") === "light";
   $("s-guest").checked = !!settings.guest;
   $("s-proactivity").value = settings.proactivity || "normal";
+  $("s-ack").checked = store.get("atlas.ack", "") === "1";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -974,6 +994,7 @@ $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
   $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
+$("s-ack").addEventListener("change", () => { store.set("atlas.ack", $("s-ack").checked ? "1" : ""); settingsMsg("Saved."); });
 $("s-proactivity").addEventListener("change", () => saveSettings({ proactivity: $("s-proactivity").value },
   { quiet: "Atlas will keep quiet.", normal: "Suggestions will wait on Home.", eager: "Atlas will speak up once a day." }[$("s-proactivity").value]));
 $("s-guest").addEventListener("change", () => saveSettings({ guest: $("s-guest").checked },

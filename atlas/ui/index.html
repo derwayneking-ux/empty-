@@ -27,6 +27,8 @@
     <button class="tab" data-page="settings"><span class="ico">⚙</span>Settings</button>
     <div class="grow"></div>
     <div class="status-card">
+      <div class="orb-row"><span class="orb idle" id="orb" title="Atlas is waiting" aria-hidden="true"></span>
+        <span class="muted small" id="orb-label">Ready</span></div>
       <div><span class="dot" id="status-dot"></span> <span id="brand-status">Starting…</span></div>
       <div class="muted small hidden" id="guest-tag">👤 Guest mode</div>
       <div class="muted small" id="status-brain"></div>
@@ -381,6 +383,8 @@
             <option value="normal">Normal: suggestions wait on Home</option>
             <option value="eager">Eager: suggestions also pop up once a day</option>
           </select></label>
+        <label class="check small"><input type="checkbox" id="s-ack"> When I speak to Atlas, say "On it" at once
+          (a short acknowledgement before the answer)</label>
         <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
           Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>

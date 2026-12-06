@@ -262,6 +262,11 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},
+    {"group": "Voice", "name": "Instant commands with no AI delay: the time, the date, stop everything, new conversation, open a page",
+     "status": "tested", "note": "Short exact phrasings only, so ordinary requests are never mistaken; they work offline "
+     "and with no AI key.", "test": "test_instant.py::test_instant_commands_do_not_ask_an_ai"},
+    {"group": "Voice", "name": "An orb that shows Atlas listening, thinking or speaking; an optional spoken 'On it'",
+     "status": "tested", "note": "The acknowledgement is off unless you turn it on (Settings).", "test": "robot: push to talk and mini mode"},
     {"group": "Voice", "name": "Push to talk: hold Ctrl+Space to speak, let go to send", "status": "tested",
      "note": "Uses the same speech input and privacy notice as the microphone button.", "test": "robot: push to talk and mini mode"},
     {"group": "Voice", "name": "Teach-me talk style: explains how and why, and how to do it yourself next time",
@@ -278,6 +283,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Creative", "name": "Launch kit for a release: blurb, tagline, announcement email, press note, posts, checklist",
      "status": "tested", "note": "As files in Studio/Launch; anything to fill in is marked [like this].",
      "test": "test_studio.py::test_studio_tools_write_files_and_never_post"},
+    {"group": "Creative", "name": "Covers and thumbnails made on the computer: book, YouTube thumbnail, square post, podcast, story",
+     "status": "tested", "note": "A palette gradient with the title fitted to the space; no paid image service. "
+     "Saved in Studio/Covers.", "test": "test_studio.py::test_covers_and_thumbnails"},
     {"group": "Creative", "name": "Story bible: characters, places and things with their facts, and a timeline of events",
      "status": "tested", "note": "One bible per story world; people named in an event join it; kept in Atlas's data "
      "folder, backed up, and erasable on its own.", "test": "test_story.py::test_a_bible_with_facts_notes_aliases_and_worlds"},

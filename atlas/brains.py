@@ -80,6 +80,7 @@ INTENTS = [
     ({"post", "posts", "tweet", "insta", "faceb", "linke", "socia", "tikto", "threa", "blues", "capti", "hasht"},
      ["social_drafts"]),
     ({"launc", "relea", "promo", "blurb", "press", "premi"}, ["launch_kit", "social_drafts"]),
+    ({"cover", "thumb", "artwo", "poste", "image", "pictu", "graph"}, ["cover_make"]),
     ({"story", "chara", "plot", "chapt", "novel", "bible", "conti", "timel", "villa", "hero", "fanta", "world"},
      ["story_add", "story_event", "story_show", "story_timeline", "story_check"]),
     ({"study", "flash", "exam", "cxc", "cape", "revis", "quiz", "pract"}, ["study_cards", "doc_read"]),

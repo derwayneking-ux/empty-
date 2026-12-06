@@ -85,3 +85,24 @@ def test_studio_tools_write_files_and_never_post(ws):
                                                         "Posts.md", "Press note.md", "Tagline.md"]
     assert "- [ ] Book the studio" in (folder / "Checklist.md").read_text(encoding="utf-8")
     assert "Tagline: Morning belongs to you" in out
+
+
+def test_covers_and_thumbnails(ws):
+    from PIL import Image
+
+    from atlas.covers import build_cover_tools, make_cover
+
+    tool = build_cover_tools()["cover_make"]
+    assert tool.risk({}).value == "write"
+    out = asyncio.run(tool.run({"title": "The Salt Road", "subtitle": "A novel", "author": "D. King", "kind": "book",
+                                "palette": "ocean"})).output
+    assert out.startswith("Saved as Studio/Covers/") and "(1600×2560, book)" in out
+    f = next((builtin.workspace() / "Studio" / "Covers").glob("*.png"))
+    img = Image.open(f)
+    assert img.size == (1600, 2560) and len(img.resize((40, 64)).getcolors(maxcolors=5000) or []) > 20  # a gradient and text
+    thumb = make_cover("Doubles taste test: 10 vendors in one day!", "thumbnail", palette="carnival")
+    assert thumb.size == (1280, 720)
+    long = make_cover("word " * 60, "square")  # a very long title still fits
+    assert long.size == (1080, 1080)
+    with pytest.raises(ToolError, match="title"):
+        make_cover("  ")
