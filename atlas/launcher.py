@@ -22,6 +22,7 @@ import time
 import traceback
 import urllib.request
 import webbrowser
+from typing import Any
 from pathlib import Path
 
 from .config import data_dir
@@ -253,11 +254,33 @@ def serve(port: int, show: bool) -> None:
 
     if not os.environ.get("ATLAS_NO_WATCHDOG"):
         threading.Thread(target=watch, daemon=True).start()
+    tray: dict[str, Any] = {}
+
+    def tray_later() -> None:  # the icon in the notification area, once Atlas answers
+        for _ in range(240):
+            if server.started:
+                break
+            time.sleep(0.25)
+        if not server.started or server.should_exit:
+            return
+        try:
+            from .tray import start as start_tray
+
+            tray["icon"] = start_tray(url, lambda: open_window(url))
+        except Exception as exc:  # noqa: BLE001 - Atlas works without its tray icon
+            print(f"No tray icon: {type(exc).__name__}: {exc}", flush=True)
+
+    threading.Thread(target=tray_later, daemon=True).start()
     _port_file().write_text(str(port), encoding="utf-8")
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Atlas is running at {url} (data: {data_dir()})", flush=True)
     try:
         server.run()
     finally:
+        if tray.get("icon") is not None:  # its thread must not keep Atlas from ending
+            try:
+                tray["icon"].stop()
+            except Exception:  # noqa: BLE001
+                pass
         try:
             _port_file().unlink()
         except OSError:

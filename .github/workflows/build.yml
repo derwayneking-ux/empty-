@@ -135,6 +135,7 @@ jobs:
           & dist\Atlas\Atlas.exe --stop
           if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force; throw "Atlas.exe --stop did not stop it" }
           if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "Traceback" -Quiet -ErrorAction SilentlyContinue) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log"; throw "Atlas logged an error" }
+          if (Select-String -Path "$env:ATLAS_DATA_DIR\atlas.log" -Pattern "No tray icon" -Quiet -ErrorAction SilentlyContinue) { Get-Content "$env:ATLAS_DATA_DIR\atlas.log"; throw "The frozen app could not show its tray icon" }
 
       - name: Busy port test (another program already uses 8765)
         shell: pwsh

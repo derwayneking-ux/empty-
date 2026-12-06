@@ -27,6 +27,15 @@ def step(name, fn):
     return r
 
 
+def wait_for_window_free(cond, seconds=10):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.25)
+    raise AssertionError("it did not happen in time")
+
+
 def wait_for_window(text, seconds=20):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -95,4 +104,10 @@ import psutil  # noqa: E402
 if any((p.info["name"] or "").lower() == "notepad.exe" for p in psutil.process_iter(["name"])):
     print("FAIL Notepad is still running after app_end")
     sys.exit(1)
+# the tray icon: it appears in the notification area, and stops cleanly
+from atlas import tray  # noqa: E402
+
+icon = step("the tray icon starts", lambda: tray.start("http://127.0.0.1:9", lambda: None))
+step("it is shown in the notification area", lambda: wait_for_window_free(lambda: icon.visible, 10))
+step("it stops cleanly", lambda: icon.stop())
 print("WINDOWS CONTROL CHECK PASSED")
