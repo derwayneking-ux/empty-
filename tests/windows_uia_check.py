@@ -131,4 +131,21 @@ finally:
                 p.kill()
         except psutil.Error:
             pass
+# ------------------------------------------------------------------ Windows Settings, opened and read for real
+from atlas import extras  # noqa: E402
+
+step("open the Settings page 'about'", lambda: extras.open_settings("about"))
+try:
+    def about_page():
+        names = " ".join(i["name"] for i in uia.run("list", "Settings"))
+        return names if any(k in names for k in ("Device specifications", "Windows specifications", "About")) else None
+    shown = step("the real Settings window shows the About page", lambda: wait_for(about_page, "the About page", 90))
+    print("     ", shown[:200])
+finally:
+    for p in psutil.process_iter(["name"]):
+        try:
+            if (p.info["name"] or "").lower() == "systemsettings.exe":
+                p.kill()
+        except psutil.Error:
+            pass
 print("WINDOWS UI AUTOMATION CHECK PASSED")
