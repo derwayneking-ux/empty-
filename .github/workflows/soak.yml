@@ -139,14 +139,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/ollama-models
-          key: ollama-llama3.2-moondream-v1
+          key: ollama-llama3.2-gemma3-v1
       - name: Start Ollama and pull the model
         run: |
           mkdir -p ~/ollama-models
           OLLAMA_MODELS=$HOME/ollama-models nohup ollama serve > ollama.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:11434/api/version && break; sleep 1; done
           OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
-          OLLAMA_MODELS=$HOME/ollama-models ollama pull moondream  # for Atlas Vision, about 1.7 GB
+          OLLAMA_MODELS=$HOME/ollama-models ollama pull gemma3:4b  # for Atlas Vision, about 3.3 GB (moondream misread colours)
       - name: Real-AI checks, 10 runs
         shell: bash  # -eo pipefail, so a failing run is counted as failing
         env:
@@ -190,4 +190,4 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat survey.txt sources.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat survey.txt; [ -f sources.txt ] && cat sources.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true

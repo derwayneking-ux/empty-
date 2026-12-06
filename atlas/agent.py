@@ -109,6 +109,20 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Watch {args.get('target', '?')} for changes (it is fetched again every {args.get('every_minutes', 60)} minutes)."
     if tool == "web_read":
         return f"Read the web page {args.get('url', '?')}."
+    if tool == "weather":
+        return f"Look up the weather for \"{args.get('place', '?')}\" (Open-Meteo, or MET Norway)."
+    if tool == "currency_convert":
+        return f"Look up today's exchange rate from {args.get('from', '?')} to {args.get('to', '?')}."
+    if tool == "word_define":
+        return f"Look up the word \"{args.get('word', '?')}\" (Wiktionary, or the Free Dictionary)."
+    if tool == "encyclopedia":
+        return f"Look up \"{args.get('topic', '?')}\" on Wikipedia."
+    if tool == "public_holidays":
+        return f"Look up public holidays in {args.get('country', '?')}."
+    if tool == "news_headlines":
+        return f"Get today's {args.get('topic') or 'top'} headlines (BBC, NPR, The Guardian, Al Jazeera, DW)."
+    if tool == "service_status":
+        return f"Check whether {args.get('service', '?')} is down, on its own status page."
     if tool == "web_search":
         return (f"Search the web for \"{args.get('query', '?')}\" (DuckDuckGo, or Wikipedia if DuckDuckGo does not "
                 "answer).")

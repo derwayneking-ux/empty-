@@ -234,6 +234,16 @@ try:
           any(t in worked for t in ("web_search", "web_read", "research_report")) and "100" in r["answer"]
           and "http" in r["answer"], f"tools {r['tools']}, answer {r['answer'][:200]!r}")
 
+    # Outside sources with backups, through the real model: the weather and a currency conversion
+    r, asked, used = fresh("What's the weather in Paris right now?", allow=True)
+    worked = [t["tool"] for t in r["tools"] if t.get("ok")]
+    check("weather from a real source", "weather" in worked and re.search(r"-?\d+(\.\d+)?\s*°?C", r["answer"]) is not None,
+          f"tools {r['tools']}, answer {r['answer'][:160]!r}")
+    r, asked, used = fresh("Convert 100 US dollars to euros at today's rate.", allow=True)
+    worked = [t["tool"] for t in r["tools"] if t.get("ok")]
+    check("currency at today's real rate", "currency_convert" in worked and re.search(r"\d", r["answer"]) is not None
+          and "eur" in r["answer"].lower() + "€", f"tools {r['tools']}, answer {r['answer'][:160]!r}")
+
     # Atlas Vision: a real picture, looked at by whichever installed local model can see (CI pulls moondream)
     import base64
     import io

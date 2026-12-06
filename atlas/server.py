@@ -27,6 +27,7 @@ from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, parse_when, when_text
 from .missions import Missions
 from .extras import Guardian, build_extra_tools
+from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
 from .software import build_software_tools
 from .uia import build_uia_tools
@@ -278,6 +279,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_software_tools())
     tools.update(build_uia_tools())
     tools.update(build_local_model_tools())
+    tools.update(build_source_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:

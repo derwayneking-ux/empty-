@@ -19,7 +19,8 @@ _NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}(/[a-z0-9][a-z0-9._-]{0,80})?(:[a-
 SUGGESTED = {
     "llama3.2": "General chat and tools, about 2 GB (the default)",
     "qwen2.5:7b": "Stronger reasoning and tools, about 4.7 GB",
-    "moondream": "Small model that can look at pictures and screenshots, about 1.7 GB",
+    "gemma3:4b": "Chat and can look at pictures and screenshots, about 3.3 GB",
+    "moondream": "Smallest model that can look at pictures (reads text well, colours less so), about 1.7 GB",
     "llava": "Can look at pictures and screenshots, about 4.7 GB",
 }
 # Models that can see, by name, for an Ollama too old to say so itself

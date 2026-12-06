@@ -116,6 +116,26 @@ CAPABILITIES: list[dict[str, str]] = [
      "pictures can be erased. Needs a camera and a vision-capable brain.",
      "test": "test_camera.py, test_local_models.py::test_the_camera_uses_the_local_model_that_can_see; robot: camera "
      "(fake camera device); real-AI check: a real picture through the camera path, read by moondream"},
+    # Outside sources, each with backups
+    {"group": "Sources", "name": "Weather and forecast for any place (Open-Meteo; MET Norway as backup)", "status": "tested",
+     "note": "Place names through Open-Meteo, OpenStreetMap Nominatim or Photon. Asks before looking up.",
+     "test": "test_sources.py::test_weather_with_its_backups; live: sources_check.py; real-AI check"},
+    {"group": "Sources", "name": "Currency at today's rate (European Central Bank via Frankfurter; ExchangeRate-API)",
+     "status": "tested", "note": "", "test": "test_sources.py::test_currency_with_its_backups; live: sources_check.py; real-AI check"},
+    {"group": "Sources", "name": "Word definitions (Wiktionary; Free Dictionary API)", "status": "tested", "note": "",
+     "test": "test_sources.py::test_definitions_with_a_backup; live: sources_check.py"},
+    {"group": "Sources", "name": "Encyclopedia summaries with the source link (Wikipedia in any language; Wikidata)",
+     "status": "tested", "note": "", "test": "test_sources.py::test_encyclopedia_with_a_backup; live: sources_check.py"},
+    {"group": "Sources", "name": "Public holidays by country (Nager.Date; OpenHolidays; GOV.UK)", "status": "tested",
+     "note": "", "test": "test_sources.py::test_public_holidays_with_backups; live: sources_check.py"},
+    {"group": "Sources", "name": "News headlines by topic (BBC; NPR; The Guardian; Al Jazeera; DW)", "status": "tested",
+     "note": "Read from the publishers' own RSS feeds, with links.", "test": "test_sources.py::test_news_headlines_with_backups; live"},
+    {"group": "Sources", "name": "Is a service down? (the company's own status page: Claude, OpenAI, Groq, GitHub...)",
+     "status": "tested", "note": "", "test": "test_sources.py::test_is_it_down; live: sources_check.py"},
+    {"group": "Sources", "name": "Every source has backups; a failed one rests and the next answers, named in the answer",
+     "status": "tested", "note": "Chosen from a live survey of 202 free public APIs (142 judged safe): HTTPS, no key, a "
+     "trusted operator, nothing privacy-sensitive sent. The survey and a live check of every source run in CI.",
+     "test": "test_sources.py::test_the_first_source_that_answers_wins_and_a_failed_one_rests; api_survey.py"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "

@@ -28,4 +28,4 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat survey.txt sources.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat survey.txt; [ -f sources.txt ] && cat sources.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true

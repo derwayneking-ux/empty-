@@ -54,6 +54,14 @@ INTENTS = [
     ({"conta", "addre", "numbe"}, ["contact_save", "contact_find"]),
     ({"watch", "monit", "track", "chang", "alert", "notif"}, ["watch_add", "watch_list", "watch_remove"]),
     ({"remin", "remem", "alarm"}, ["reminder_add", "reminder_list"]),
+    ({"weath", "rain", "tempe", "forec", "sunny", "snow", "wind", "umbre", "cold", "hot", "warm"}, ["weather"]),
+    ({"curre", "excha", "dolla", "euro", "euros", "pound", "pounds", "yen", "rupee", "conve", "usd", "eur", "gbp"},
+     ["currency_convert", "calculate"]),
+    ({"defin", "meani", "mean", "means", "word", "synon"}, ["word_define"]),
+    ({"wiki", "encyc", "biogr", "histo", "who", "facts", "tell"}, ["encyclopedia", "web_search"]),
+    ({"holid", "bank"}, ["public_holidays"]),
+    ({"news", "headl", "happe", "lates"}, ["news_headlines"]),
+    ({"down", "outag", "status", "worki"}, ["service_status"]),
 ]
 
 

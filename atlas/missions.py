@@ -74,6 +74,8 @@ OTHER_LANGUAGE = re.compile(
     r"translat|language|alphabet|unicode|emoji|\b(arabic|chinese|mandarin|cantonese|japanese|korean|thai|hindi|hebrew|"
     r"greek|russian|ukrainian|bulgarian|serbian|cyrillic|bengali|tamil|telugu|urdu|persian|farsi|amharic|georgian|"
     r"armenian|khmer|lao|burmese|sinhala|nepali|punjabi|gujarati|marathi|kannada|malayalam)\b", re.I)
+TOOL_CALL_TEXT = re.compile(r"\b(calculate|files_write|files_read|files_move|web_search|web_read|memory_save|doc_word|"
+                            r"doc_slides|doc_sheet|doc_pdf|reminder_add|calendar_add|keyboard_type|app_open)\s*\(\s*\w+\s*=")
 RARE_BUT_FINE = set("ȘșȚțǍǎǏǐǑǒǓǔǕǖǗǘǙǚǛǜ")
 TYPOGRAPHY = set("–—‘’‚“”„•…°©®™€£¥¢×÷±·§¶†‡′″¿¡")  # marks English text uses; anything else stuck to letters is junk
 # The check's own words saying the objective was not reached, whatever its "complete" field says.
@@ -90,6 +92,10 @@ def _garbled(text: str, objective: str) -> bool:
         return True  # invisible control characters, such as a stray \x11 before each line
     if "untrusted_content" in text:
         return True  # Atlas's own wrapper around tool results, copied into the file instead of the content
+    if TOOL_CALL_TEXT.search(text):
+        return True  # a tool call written into the file ('calculate(expression="apple'), not the content
+    if re.search(r"\\u[0-9a-fA-F]{4}", text) and not re.search(r"\.(json|html?)\b", objective, re.I):
+        return True  # an escape written out as text ("\u00a4pple"): a line break or letter the model garbled
     for word in re.findall(r"[^\W\d_]{2,}", text):  # one word in two alphabets, such as "Аpple" with a Cyrillic А
         scripts = {unicodedata.name(c, "?").split(" ")[0] for c in word}
         if "LATIN" in scripts and scripts & {"CYRILLIC", "GREEK", "ARMENIAN", "THAI", "ARABIC", "HEBREW"}:
