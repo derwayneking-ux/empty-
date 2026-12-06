@@ -284,7 +284,7 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
 # --------------------------------------------------------------------------- vision
 
 VISION_MODELS = {"anthropic": None, "openai": None, "openrouter": None,
-                 "groq": "meta-llama/llama-4-scout-17b-16e-instruct", "ollama": "llava"}
+                 "groq": "meta-llama/llama-4-scout-17b-16e-instruct", "ollama": None}  # local: the installed one that can see
 
 
 async def look(provider: str, key: str, model: str, prompt: str, png: bytes, timeout: float = 120.0) -> str:

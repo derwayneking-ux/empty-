@@ -62,13 +62,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/ollama-models
-          key: ollama-llama3.2-v1
+          key: ollama-llama3.2-moondream-v1
       - name: Start Ollama and pull the model
         run: |
           mkdir -p ~/ollama-models
           OLLAMA_MODELS=$HOME/ollama-models nohup ollama serve > ollama.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:11434/api/version && break; sleep 1; done
           OLLAMA_MODELS=$HOME/ollama-models ollama pull llama3.2
+          OLLAMA_MODELS=$HOME/ollama-models ollama pull moondream  # for Atlas Vision, about 1.7 GB
       - name: Real AI checks (answer, tool use, memory, permissions, a mission)
         run: python tests/real_ai_check.py llama3.2
 

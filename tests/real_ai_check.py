@@ -3,7 +3,8 @@
 Starts Atlas the way a user does, chooses the local brain, and checks each answer against what really happened:
 the calculator's run is in the tool record, the memory holds the fact, the file is on disk, a refused write left no
 file, a mission planned and worked by the model produced its file and a report, and ten real-world requests
-were done for real (undo, reminder, calendar, contact and call, duplicates, watch, presentation, web research).
+were done for real (undo, reminder, calendar, contact and call, duplicates, watch, presentation, web research),
+and a real picture was read by a real vision model (Atlas Vision).
 
     python tests/real_ai_check.py [model]       (Ollama must be running with the model pulled)
 """
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -230,6 +232,28 @@ try:
     check("\"research this\" answers from the real web with a source",
           any(t in worked for t in ("web_search", "web_read", "research_report")) and "100" in r["answer"]
           and "http" in r["answer"], f"tools {r['tools']}, answer {r['answer'][:200]!r}")
+
+    # Atlas Vision: a real picture, looked at by whichever installed local model can see (CI pulls moondream)
+    import base64
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (640, 360), "white")
+    d = ImageDraw.Draw(img)
+    d.ellipse((40, 60, 280, 300), fill=(220, 20, 20))
+    d.text((330, 120), "STOP", fill="black", font=ImageFont.load_default(size=110))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    seen = []
+    for question in ("What colour is the circle in this picture?", "What word is written in this picture?"):
+        try:
+            seen.append(call("POST", "/api/camera/look", {"image": pic, "question": question})["answer"])
+        except urllib.error.HTTPError as exc:
+            seen.append(f"error {exc.code}: {exc.read().decode()[:200]}")
+    check("Atlas Vision reads a real picture (colour and word)", "red" in seen[0].lower() and "stop" in seen[1].lower(),
+          f"answers {seen}")
 
     print(f"\nReal AI ({MODEL} via Ollama): {sum(ok for _, ok, _ in results)} of {len(results)} checks passed "
           f"in {time.time() - t0:.0f} s")

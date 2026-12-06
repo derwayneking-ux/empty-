@@ -19,8 +19,11 @@ _NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}(/[a-z0-9][a-z0-9._-]{0,80})?(:[a-
 SUGGESTED = {
     "llama3.2": "General chat and tools, about 2 GB (the default)",
     "qwen2.5:7b": "Stronger reasoning and tools, about 4.7 GB",
+    "moondream": "Small model that can look at pictures and screenshots, about 1.7 GB",
     "llava": "Can look at pictures and screenshots, about 4.7 GB",
 }
+# Models that can see, by name, for an Ollama too old to say so itself
+VISION_NAMES = ("llava", "vision", "moondream", "minicpm-v", "qwen2.5vl", "qwen2.5-vl", "granite3.2-vision")
 
 
 def base_url() -> str:
@@ -53,6 +56,28 @@ async def installed() -> list[dict[str, Any]]:
                     "parameters": d.get("parameter_size", ""), "family": d.get("family", ""),
                     "modified": (m.get("modified_at") or "")[:10]})
     return sorted(out, key=lambda m: m["name"])
+
+
+async def vision_model() -> str | None:
+    """The first installed local model that can look at pictures, or None. Ollama says which can ("vision" among a
+    model's capabilities); an older Ollama that does not say is judged by the model's name."""
+    try:
+        models = await installed()
+    except ToolError:
+        return None
+    async with _client(20) as c:
+        for m in models:
+            try:
+                r = await c.post("/api/show", json={"model": m["name"]})
+                caps = r.json().get("capabilities") if r.status_code == 200 else None
+            except (httpx.HTTPError, ValueError, AttributeError):
+                caps = None
+            if isinstance(caps, list):
+                if "vision" in caps:
+                    return m["name"]
+            elif any(v in m["name"].lower() for v in VISION_NAMES):
+                return m["name"]
+    return None
 
 
 async def pull(name: str, timeout: float = 3600) -> str:

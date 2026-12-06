@@ -392,7 +392,15 @@ class Assistant:
         if not have:
             raise llm.LLMError("No AI key yet, so nothing can look at the screen.")
         provider = next(p for p in brains.STRONGEST_FIRST if p in have)
-        return await llm.look(provider, s.key_for(provider), brains.model_for(s, provider), question, png)
+        model = brains.model_for(s, provider)
+        if provider == "ollama":  # a local model that can see, whichever is installed
+            from . import local_models
+
+            model = await local_models.vision_model()
+            if not model:
+                raise llm.LLMError("None of your local AI models can look at pictures. Get one in Settings, under "
+                                   "local AI: moondream (about 1.7 GB) or llava (about 4.7 GB).")
+        return await llm.look(provider, s.key_for(provider), model, question, png)
 
     def redact(self, text: str) -> str:
         return redact(text, self.settings().secrets())

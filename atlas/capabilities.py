@@ -102,11 +102,15 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Vision", "name": "Compare screenshots to verify an action changed the screen", "status": "real", "note": "",
      "test": "windows_control_check.py, test_computer.py"},
     {"group": "Vision", "name": "Understand the screen: read text, find buttons, spot errors", "status": "needs",
-     "note": "Needs a vision-capable brain (Claude, OpenAI, Groq Llama 4 or Ollama llava).", "test": "test_computer.py::test_looking_*"},
+     "note": "Needs a vision-capable brain: Claude, OpenAI, Groq Llama 4, or a local model that can see (Atlas uses "
+     "whichever installed one can, for example moondream at 1.7 GB or llava).",
+     "test": "test_computer.py::test_looking_*, test_local_models.py::test_atlas_finds_the_local_model_that_can_see; "
+     "real-AI check: a real picture read by moondream"},
     {"group": "Vision", "name": "Camera input, only when you press the camera button", "status": "tested",
      "note": "Asks every time, takes one picture, turns the camera off at once; metadata such as location is removed; "
      "pictures can be erased. Needs a camera and a vision-capable brain.",
-     "test": "test_camera.py; robot: camera (fake camera device)"},
+     "test": "test_camera.py, test_local_models.py::test_the_camera_uses_the_local_model_that_can_see; robot: camera "
+     "(fake camera device); real-AI check: a real picture through the camera path, read by moondream"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. Live search could not be run from the build machine.",

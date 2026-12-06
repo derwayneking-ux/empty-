@@ -13,6 +13,7 @@ from atlas.tools import ToolError
 class FakeOllama:
     def __init__(self):
         self.models = {"llama3.2:latest": 2_019_393_189}
+        self.caps = {"llama3.2:latest": ["completion", "tools"]}  # what /api/show says; absent: an older Ollama
         self.calls = []
         outer = self
 
@@ -38,6 +39,12 @@ class FakeOllama:
             def do_POST(self):
                 b = self._body()
                 outer.calls.append(("POST", self.path, b))
+                if self.path == "/api/show":
+                    c = outer.caps.get(b["model"])
+                    return self._send(200, {"capabilities": c} if c is not None else {"details": {}})
+                if self.path == "/api/chat":
+                    return self._send(200, {"message": {"role": "assistant", "content": "A red circle on white."},
+                                            "done_reason": "stop"})
                 if b["model"] == "nope":
                     return self._send(500, {"error": "pull model manifest: file does not exist"})
                 outer.models[b["model"] + ("" if ":" in b["model"] else ":latest")] = 4_700_000_000
@@ -96,3 +103,42 @@ def test_ollama_not_running_is_explained(monkeypatch):
     monkeypatch.setitem(llm.PROVIDERS, "ollama", {**llm.PROVIDERS["ollama"], "base_url": "http://127.0.0.1:9/v1"})
     with pytest.raises(ToolError, match="not running"):
         asyncio.run(local_models.installed())
+
+
+def test_atlas_finds_the_local_model_that_can_see(fake):
+    assert asyncio.run(local_models.vision_model()) is None  # llama3.2 cannot
+    fake.models["moondream:latest"] = 1_700_000_000
+    fake.caps["moondream:latest"] = ["completion", "vision"]
+    assert asyncio.run(local_models.vision_model()) == "moondream:latest"
+    del fake.models["moondream:latest"]
+    fake.models["llava:7b"] = 4_700_000_000  # an older Ollama that does not say: judged by name
+    assert asyncio.run(local_models.vision_model()) == "llava:7b"
+
+
+def test_the_camera_uses_the_local_model_that_can_see(fake, tmp_path, monkeypatch):
+    import base64
+    import io
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(buf, "PNG")
+    pic = {"image": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), "question": "What is it?"}
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        r = c.post("/api/camera/look", json=pic, headers=h)
+        assert r.status_code == 502 and "moondream" in r.json()["detail"]  # none can see: says how to get one
+        fake.models["moondream:latest"] = 1_700_000_000
+        fake.caps["moondream:latest"] = ["completion", "vision"]
+        r = c.post("/api/camera/look", json=pic, headers=h)
+        assert r.status_code == 200 and r.json()["answer"] == "A red circle on white."
+    sent = [b for m, path, b in fake.calls if path == "/api/chat"][-1]
+    assert sent["model"] == "moondream:latest" and sent["messages"][-1]["images"]
