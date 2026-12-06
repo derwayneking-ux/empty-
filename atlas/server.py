@@ -29,6 +29,7 @@ from .productivity import Reminders, build_productivity_tools, parse_when, when_
 from .missions import Missions
 from . import backup
 from .backup import Todos, build_todo_tools
+from .life import build_life_tools
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
@@ -66,6 +67,7 @@ ERASABLE = {
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
     "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
     "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
+    "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
 }
 
 
@@ -322,6 +324,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_local_model_tools())
     tools.update(build_source_tools())
     tools.update(build_todo_tools(todos))
+    tools.update(build_life_tools(data_dir(), assistant.ask_ai))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:

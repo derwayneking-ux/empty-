@@ -71,9 +71,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 53 | To-do list by voice. | 🆕 New this session |  |
 | 54 | Calendar. | ✅ In Atlas, tested |  |
 | 55 | Email triage. | ◐ Partly |  |
-| 56 | Study helper. | ⏳ Not yet (free to build) |  |
-| 57 | Spending tracker. | ⏳ Not yet (free to build) |  |
-| 58 | Habit tracker. | ⏳ Not yet (free to build) |  |
+| 56 | Study helper. | 🆕 New this session |  |
+| 57 | Spending tracker. | 🆕 New this session |  |
+| 58 | Habit tracker. | 🆕 New this session |  |
 | 59 | Lecture and meeting notes. | ⏳ Not yet (free to build) |  |
 | 60 | Web chores on autopilot. | ◐ Partly |  |
 | 61 | Story bible for your fictional universe. | ⏳ Not yet (free to build) |  |
@@ -84,7 +84,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 66 | Automatic captions. | ⏳ Not yet (free to build) |  |
 | 67 | Covers and thumbnails. | ⏳ Not yet (free to build) |  |
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
-| 69 | Idea inbox. | ⏳ Not yet (free to build) |  |
+| 69 | Idea inbox. | 🆕 New this session |  |
 | 70 | Pre-publish checklist. | ◐ Partly |  |
 | 71 | Lock your API keys away. | ⏳ Not yet (free to build) |  |
 | 72 | Activity log you can read. | ✅ In Atlas, tested |  |

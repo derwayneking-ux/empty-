@@ -121,6 +121,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Look up public holidays in {args.get('country', '?')}."
     if tool == "news_headlines":
         return f"Get today's {args.get('topic') or 'top'} headlines (BBC, NPR, The Guardian, Al Jazeera, DW)."
+    if tool == "study_cards":
+        return f"Make flashcards and practice questions from {args.get('source') or 'your notes'} and save them in Study."
     if tool == "service_status":
         return f"Check whether {args.get('service', '?')} is down, on its own status page."
     if tool == "web_search":

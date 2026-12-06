@@ -161,6 +161,13 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",
      "note": "Missions finished or failed, alerts, watch changes, reminders that came due, Stop everything; from the "
      "activity log, not written by the AI.", "test": "test_app.py::test_while_you_were_away"},
+    {"group": "Daily", "name": "Spending tracker (TT dollars unless you say otherwise), by category", "status": "tested",
+     "note": "", "test": "test_life.py::test_spending_in_tt_dollars_by_default"},
+    {"group": "Daily", "name": "Habit tracker with streaks; an idea inbox", "status": "tested", "note": "",
+     "test": "test_life.py::test_habits_and_streaks, test_idea_inbox"},
+    {"group": "Daily", "name": "Study helper: flashcards and practice questions (CXC, CAPE or any course)", "status": "tested",
+     "note": "From notes or a document; saved in Study as a page and an Anki-ready CSV. Quality depends on the brain.",
+     "test": "test_life.py::test_study_cards_from_notes_or_a_document"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
