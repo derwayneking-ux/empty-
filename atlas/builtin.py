@@ -193,6 +193,35 @@ def inside(rel: str) -> Path:
     return p
 
 
+def did_you_mean(rel: str) -> str:
+    """For a file that does not exist: the file in Atlas's folder it was most likely meant to be, or ""."""
+    import difflib
+
+    def norm(x: str) -> str:
+        return re.sub(r"[\\/_\s.-]+", "", x.lower())
+
+    root = workspace()
+    names = []
+    for i, f in enumerate(root.rglob("*")):
+        if i > 3000:
+            break
+        if f.is_file() and not any(part.startswith(".") for part in f.relative_to(root).parts):
+            names.append(f.relative_to(root).as_posix())
+    want = norm(str(rel).strip().lstrip("/\\"))
+    same = [n for n in names if norm(n) == want]
+    if len(same) == 1:
+        return same[0]
+    close = difflib.get_close_matches(want, [norm(n) for n in names], n=1, cutoff=0.85)
+    return next((n for n in names if close and norm(n) == close[0]), "")
+
+
+def missing(rel: str, what: str = "file") -> ToolError:
+    """The error for a file that is not there, naming the likely one, so the AI can try again with it."""
+    guess = did_you_mean(rel)
+    return ToolError(f"{rel} does not exist." + (f" Did you mean \"{guess}\"?" if guess else
+                                                 f" Use files_list to see what is in Atlas's folder."))
+
+
 MAX_READ = 200_000
 
 
@@ -522,12 +551,17 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         return ToolResult(True, f"{a.get('expression')} = {v}")
 
     async def remember(a):
-        until = None
-        if a.get("until"):
+        until, note = None, ""
+        if a.get("until") and str(a["until"]).strip().lower() not in ("forever", "always", "never", "none", "null",
+                                                                         "permanent", "lasting", "n/a", "-"):
             from .productivity import parse_when  # "until Sunday", "until 2027-01-31"
-            until = parse_when(str(a["until"])).timestamp()
-        item = memory.add(str(a.get("fact", "")), str(a.get("category") or ""), until, "a conversation")
-        return ToolResult(True, f"Remembered (id {item['id']}): {memory.line(item)}")
+            try:
+                until = parse_when(str(a["until"])).timestamp()
+            except ToolError:  # a date Atlas cannot read must not lose the fact: it is kept for good
+                note = f" (kept for good: Atlas could not read the end date \"{str(a['until'])[:40]}\")"
+        fact = a.get("fact") or a.get("text") or a.get("memory") or a.get("note") or a.get("content") or ""
+        item = memory.add(str(fact), str(a.get("category") or ""), until, "a conversation")
+        return ToolResult(True, f"Remembered (id {item['id']}): {memory.line(item)}{note}")
 
     async def recall(a):
         cat = " ".join(str(a.get("category") or "").lower().split())
@@ -553,7 +587,7 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
     async def read(a):
         p = inside(str(a.get("path", "")))
         if not p.is_file():
-            raise ToolError("That file does not exist.")
+            raise missing(str(a.get("path") or ""))
         data = p.read_bytes()[:MAX_READ]
         if b"\x00" in data[:4096]:
             raise ToolError("That is not a text file.")

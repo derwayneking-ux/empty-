@@ -316,7 +316,7 @@ def duplicates(folder: str = "") -> list[list[str]]:
 def move(src: str, dst: str) -> str:
     a, b = builtin.inside(src), builtin.inside(dst)
     if not a.exists():
-        raise ToolError(f"{src} does not exist.")
+        raise builtin.missing(src)
     if b.is_dir() or dst.rstrip().endswith(("/", "\\")):
         b = b / a.name
     elif a.is_file() and a.suffix and not b.suffix and not b.exists():

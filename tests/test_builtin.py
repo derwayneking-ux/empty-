@@ -311,3 +311,27 @@ def test_old_facts_are_recalled_when_they_matter(tmp_path):
     assert shown.count("\n- ") <= builtin.Memory.RECENT + builtin.Memory.RELEVANT  # still a short note
     assert "Anya" not in shown  # an unrelated old fact stays out
     assert "Note 149" in shown and "Note 100" not in m.prompt("")  # the newest are always shown
+
+
+def test_a_wrong_file_name_gets_a_did_you_mean(tmp_path, monkeypatch):
+    from atlas import productivity
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    (tmp_path / "ws" / "Project").mkdir(parents=True)
+    (tmp_path / "ws" / "Project" / "notes copy.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "ws" / "Project" / "plan.txt").write_text("y", encoding="utf-8")
+    with pytest.raises(ToolError, match=r'Project/notes/copy.txt does not exist. Did you mean "Project/notes copy.txt"\?'):
+        productivity.move("Project/notes/copy.txt", "Project/Duplicates")
+    with pytest.raises(ToolError, match=r'Did you mean "Project/plan.txt"'):
+        productivity.move("project/plann.txt", "x")
+    with pytest.raises(ToolError, match="Use files_list to see"):
+        productivity.move("nothing/like/it.docx", "x")
+
+
+def test_memory_save_keeps_the_fact_even_with_an_odd_end_date(tmp_path):
+    m = Memory(tmp_path / "m.json")
+    tools = build_builtin_tools(m)
+    out = asyncio.run(tools["memory_save"].run({"fact": "Favourite colour is teal", "until": "forever"})).output
+    assert out.startswith("Remembered") and m.all()[0].get("until") is None
+    out = asyncio.run(tools["memory_save"].run({"text": "Likes doubles", "until": "whenever I say so"})).output
+    assert "kept for good: Atlas could not read the end date" in out and m.all()[-1]["fact"] == "Likes doubles"
