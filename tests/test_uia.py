@@ -154,3 +154,12 @@ def test_popups_are_read_with_their_message_and_buttons():
                       "buttons": ["Save", "Don't Save", "Cancel"]}]
     assert uia.run("press", "Save changes", "Don't Save", backend=b)["did"] == "pressed"
     assert uia.run("popups", "", backend=Fake({"Untitled - Notepad": []})) == []
+
+    class Grumpy(WithDialogs):  # a window that raises when asked (a real COM error on a Windows runner)
+        def window_class(self, w):
+            if w == "Broken":
+                raise OSError("An event was unable to invoke any of the subscribers")
+            return super().window_class(w)
+
+    g = Grumpy({"Broken": [], **b.wins})
+    assert [p["title"] for p in uia.run("popups", "", backend=g)] == ["Save changes?"]

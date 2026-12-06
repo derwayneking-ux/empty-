@@ -262,13 +262,16 @@ def run(mode: str, window: str, target: str = "", text: str = "", kind: str = ""
         if mode == "popups":  # standard dialog boxes (Windows class #32770): their message and buttons
             out = []
             for w in wins:
-                cls = getattr(b, "window_class", lambda _w: "")(w)
-                if cls != "#32770":
+                try:  # some windows refuse to answer (a COM error): skip them, keep looking
+                    cls = getattr(b, "window_class", lambda _w: "")(w)
+                    if cls != "#32770":
+                        continue
+                    kids = b.descendants(w, "")
+                    out.append({"title": b.window_name(w),
+                                "text": " ".join(e.name for e in kids if e.type == "Text" and e.name).strip(),
+                                "buttons": [e.name for e in kids if e.type == "Button" and e.name and e.enabled]})
+                except Exception:  # noqa: BLE001
                     continue
-                kids = b.descendants(w, "")
-                out.append({"title": b.window_name(w),
-                            "text": " ".join(e.name for e in kids if e.type == "Text" and e.name).strip(),
-                            "buttons": [e.name for e in kids if e.type == "Button" and e.name and e.enabled]})
             return out
         items = _items(b, wins, kind)
         n = re.fullmatch(r"#?(\d{1,3})", target.strip())
