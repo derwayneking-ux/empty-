@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 66 |
+| 🆕 New this session | 70 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 73 |
+| ⏳ Not yet (free to build) | 69 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -137,7 +137,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A15 | Failure log. | ✅ In Atlas, tested | tool record |
 | A16 | Learn your preferences in the open. | ✅ In Atlas, tested |  |
 | A17 | Train a small model on your own data. | 💻 Needs your laptop or hardware |  |
-| A18 | Turn mistakes into training examples. | ⏳ Not yet (free to build) |  |
+| A18 | Turn mistakes into training examples. | 🆕 New this session | thumbs become downloadable training examples |
 | A19 | Version everything, roll back anything. | ◐ Partly |  |
 | A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
 | A21 | Knowledge graph. | ✅ In Atlas, tested |  |
@@ -217,7 +217,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A95 | Tools that document themselves. | ✅ In Atlas, tested |  |
 | A96 | Tool report card. | ✅ In Atlas, tested |  |
 | A97 | Combined tools. | ◐ Partly |  |
-| A98 | Tool contracts. | ⏳ Not yet (free to build) |  |
+| A98 | Tool contracts. | 🆕 New this session | saved files, events, memories and contacts are looked for after each tool |
 | A99 | Predictable tool output. | ◐ Partly |  |
 | A100 | Safety tiers for tools. | ✅ In Atlas, tested |  |
 | A101 | Deep research mode. | ✅ In Atlas, tested |  |
@@ -227,7 +227,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A105 | Paper reader. | ✅ In Atlas, tested |  |
 | A106 | Data analyst. | ◐ Partly |  |
 | A107 | Watchlists. | ✅ In Atlas, tested |  |
-| A108 | Business research templates. | ⏳ Not yet (free to build) |  |
+| A108 | Business research templates. | 🆕 New this session | research templates: competitors, swot, market, pricing, suppliers, customers |
 | A109 | Citations in any style. | 🆕 New this session |  |
 | A110 | Long-report writer. | ✅ In Atlas, tested |  |
 | A111 | "Watch me do this." | ⏳ Not yet (free to build) |  |
@@ -319,4 +319,4 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A197 | "While you were away" | 🆕 New this session | on Home |
 | A198 | Guest mode. | 🆕 New this session |  |
 | A199 | Clear about its limits. | ✅ In Atlas, tested | the Capabilities page |
-| A200 | Yearly roadmap review. | ⏳ Not yet (free to build) |  |
+| A200 | Yearly roadmap review. | 🆕 New this session | yearly_review |

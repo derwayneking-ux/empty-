@@ -128,3 +128,28 @@ def test_thumbs_up_or_down_on_answers(tmp_path, monkeypatch):
         assert (r["good"], r["bad"], r["week_bad"], r["recent_bad"]) == (1, 1, 1, ["The sum is 12"])
         c.post("/api/privacy/erase", json={"what": ["feedback"]}, headers=h)
         assert c.get("/api/feedback", headers=h).json()["bad"] == 0
+
+
+def test_the_year_in_review(tmp_path):
+    import json as _json
+    from datetime import datetime as _dt
+
+    data = tmp_path / "data"
+    data.mkdir()
+    jan, jun = _dt(2026, 1, 15).timestamp(), _dt(2026, 6, 10).timestamp()
+    (data / "todos.json").write_text(_json.dumps([{"text": "a", "done": True, "finished": jan},
+                                                  {"text": "b", "done": True, "finished": _dt(2025, 5, 1).timestamp()}]))
+    (data / "spending.json").write_text(_json.dumps([{"at": jan, "amount": 100, "currency": "TTD", "what": "x", "category": "food"},
+                                                     {"at": jun, "amount": 900, "currency": "TTD", "what": "y", "category": "fun"}]))
+    (data / "habits.json").write_text(_json.dumps([{"habit": "exercise", "day": "2026-03-0" + str(d), "at": jan} for d in range(1, 6)]))
+    (data / "journal.json").write_text(_json.dumps([{"entry": "hi", "at": jun}]))
+    (data / "missions").mkdir()
+    (data / "missions" / "m1.json").write_text(_json.dumps({"objective": "x", "status": "done", "created": jun}))
+    from atlas.life import build_life_tools
+
+    async def ai(s, p):
+        return ""
+    out = asyncio.run(build_life_tools(data, ai)["yearly_review"].run({"year": 2026})).output
+    assert out.splitlines()[:3] == ["Your 2026 with Atlas:", "- To-dos done: 1", "- Missions: 1 (1 done)"]
+    assert "- Spent: 1,000.00 TTD" in out and "- The month you spent most: June" in out
+    assert "- Habits: exercise on 5 days" in out and "- Journal: 1 entries" in out

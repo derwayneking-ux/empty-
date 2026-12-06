@@ -301,7 +301,10 @@ function addMessage(role, text, tools, brain) {
   if (meta.length) m.append(el("div", { class: "meta", text: meta.join("  ·  ") }));
   if (role === "assistant" && brain) {  // thumbs up or down, kept on this computer
     const rate = (good) => async () => {
-      try { await api("/api/feedback", { method: "POST", body: { good, answer: String(text).slice(0, 2000) } }); }
+      let q = m.previousElementSibling;  // the question this answer was for
+      while (q && !q.classList.contains("user")) q = q.previousElementSibling;
+      const asked = q ? q.textContent : "";
+      try { await api("/api/feedback", { method: "POST", body: { good, answer: String(text).slice(0, 2000), question: asked.slice(0, 2000) } }); }
       catch { return; }
       m.querySelector(".rate").replaceChildren(el("span", { class: "muted small", text: good ? "Thanks." : "Noted: Atlas will count this." }));
     };

@@ -173,6 +173,20 @@ _LOW = ("reddit.com", "quora.com", "facebook.com", "x.com", "twitter.com", "tikt
         "medium.com", "blogspot.", "wordpress.com", "fandom.com")
 
 
+RESEARCH_TEMPLATES = {
+    "competitors": "'## Competitors': a table (name, what they sell, price, strengths, weaknesses), then '## Where there "
+                   "is room' for a newcomer.",
+    "swot": "'## SWOT': four short lists, Strengths, Weaknesses, Opportunities, Threats, each point cited.",
+    "market": "'## Market': who the customers are, how many, how much they spend, how it is changing, each with a "
+              "number and its source where there is one.",
+    "pricing": "'## Pricing': a table of what similar offers cost (who, what, price, currency), then a suggested range "
+               "with the reasons.",
+    "suppliers": "'## Suppliers': a table (name, where, what they supply, minimum order, contact if public).",
+    "customers": "'## Customers': the groups of customers, what each needs, where to reach them, and what they "
+                 "complain about.",
+}
+
+
 def source_quality(url: str) -> int:
     """How much to trust a kind of site: 3 official, academic or reference; 2 established publisher; 1 unknown;
     0 forum or social media. A rough guide for ordering and for the report, not a verdict on any page."""
@@ -537,6 +551,9 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
         question = " ".join(str(a.get("question", "")).split())[:300]
         if not question:
             raise ToolError("What should I research?")
+        template = str(a.get("template") or "").lower().strip()
+        if template and template not in RESEARCH_TEMPLATES:
+            raise ToolError("Templates: " + ", ".join(RESEARCH_TEMPLATES) + ".")
         results = sorted(await builtin.search(question), key=lambda r: -source_quality(r["url"]))  # better sources first
         sources, notes = [], []
         picked = results[: max(1, min(int(a.get("sources") or 5), 10))]
@@ -568,7 +585,10 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
             "the sources do not answer. Prefer claims that two sources agree on; mark a claim only one source makes as "
             "'(one source)'. Structure: '# <title>', a short summary, '## Findings' with bullets, "
             "'## Disagreements and gaps', '## Sources' listing [n] title - url"
-            + (f", each written as a {cite} reference" if cite else "") + ".",
+            + (f", each written as a {cite} reference" if cite else "") + "."
+            + (" This is a " + template + " report: between the summary and '## Findings', add "
+               + RESEARCH_TEMPLATES[template] + " Leave a part empty with 'Not found in the sources' rather than "
+               "guessing." if template else ""),
             f"Question: {question}\n\nSources (with how much Atlas trusts each kind of site):\n{material}")
         if len(sources) < 2:  # the two-source rule
             report = ("> Only one source could be read for this question, so nothing in this report is confirmed by a "
@@ -612,7 +632,9 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
         "research_report": Tool("research_report", "Deep research: search the web, read several sources and write a report "
                                 "with numbered citations, saved in Atlas's folder. The user approves the whole run once.",
                                 _obj({"question": s, "sources": {"type": "integer"}, "citation_style": {
-                                    "type": "string", "description": "numbered (default), apa, mla, chicago or harvard"}},
+                                    "type": "string", "description": "numbered (default), apa, mla, chicago or harvard"},
+                                    "template": {"type": "string", "enum": list(RESEARCH_TEMPLATES),
+                                                 "description": "a business report shape, if the user wants one"}},
                                      ["question"]),
                                 lambda a: Risk.EXTERNAL, research),
     }

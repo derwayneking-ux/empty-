@@ -327,6 +327,13 @@ class Assistant:
             out, failed = str(exc), True
         except Exception as exc:  # noqa: BLE001
             out, failed = f"The tool failed: {type(exc).__name__}: {exc}", True
+        if not failed:
+            from .contracts import check
+
+            broken = check(name, args, str(out))  # a tool's word is not enough: what it says it saved must be there
+            if broken:
+                failed = True
+                out = f"{out}\n(Atlas checked and {broken}: treat this as NOT done.)"
         self.audit("tool.done", {"tool": name, "ok": not failed, "output": str(out)[:300]})
         if self.record is not None:
             self.record.note(name, not failed)  # learning which tools work

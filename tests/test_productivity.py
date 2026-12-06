@@ -284,3 +284,25 @@ def test_research_reads_its_sources_at_the_same_time(monkeypatch):
     out = run(tools(ask)["research_report"].run({"question": "speed?", "sources": 5}))
     assert t.perf_counter() - start < 1.0  # five slow pages in about the time of one
     assert "5 sources read" in out.output
+
+
+def test_business_research_templates(monkeypatch):
+    async def search(q, client=None):
+        return [{"title": "A", "url": "https://a.example/x", "snippet": "s"}, {"title": "B", "url": "https://b.example/y", "snippet": "s"}]
+
+    async def read_page(url, client=None):
+        return url, "T", "Doubles vendors in San Juan charge 6 to 8 TTD."
+
+    seen = {}
+
+    async def ask(system, prompt):
+        seen["system"] = system
+        return "# Doubles pricing\n## Pricing\n| who | price |"
+
+    monkeypatch.setattr(builtin, "search", search)
+    monkeypatch.setattr(builtin, "read_page", read_page)
+    run(tools(ask)["research_report"].run({"question": "doubles prices in San Juan", "template": "pricing"}))
+    assert "This is a pricing report" in seen["system"] and "'## Pricing'" in seen["system"]
+    assert "Not found in the sources" in seen["system"]
+    with pytest.raises(ToolError, match="Templates: competitors, swot, market, pricing, suppliers, customers"):
+        run(tools(ask)["research_report"].run({"question": "x", "template": "horoscope"}))

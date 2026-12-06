@@ -82,6 +82,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
      "but no tool runs, reading included; it lasts through a restart until you unlock.",
      "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
+    {"group": "Missions", "name": "Tool contracts: what a tool says it saved must really be there",
+     "status": "tested", "note": "Files 'saved as', calendar events, memories and contacts are looked for after the "
+     "tool says it worked; if missing, it counts as failed and the AI is told it is not done.",
+     "test": "test_contracts.py::test_a_tool_that_claims_too_much_counts_as_failed"},
     {"group": "Missions", "name": "Trust, narrowly: lookups that only read public information can run without asking",
      "status": "tested", "note": "Weather, rates, dictionary, encyclopedia, holidays, news, service status, web search "
      "and reading a page, one by one, in Settings or 'Always allow' on the permission card. Saving, changing, sending "
@@ -183,6 +187,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Overnight tidy-up, only when Atlas is idle: old logs, crash leftovers, old pictures, expired memories",
      "status": "tested", "note": "Once a day after 30 idle minutes; only Atlas's own data folder, never your files; "
      "what it did goes in the activity log.", "test": "test_tidy.py::test_what_it_tidies"},
+    {"group": "Intelligence", "name": "Thumbs up and down become training examples you can download (JSON Lines)",
+     "status": "tested", "note": "The question, the answer and your correction; the start of a better brain. Stays on "
+     "this computer unless you share it.", "test": "test_app.py::test_thumbs_become_training_examples"},
     {"group": "Intelligence", "name": "Test a brain before switching: a plain answer, using a tool, an exact instruction",
      "status": "tested", "note": "Settings, 'Test this brain'; it does not switch or save anything.",
      "test": "test_brains.py::test_trying_a_brain_before_switching"},
@@ -201,6 +208,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "Spots routines worth automating: the same request on different days becomes a workflow offer",
      "status": "tested", "note": "From your last two weeks of chats; not offered again once saved.",
      "test": "test_suggest.py::test_notes_at_the_right_time_and_routines"},
+    {"group": "Daily", "name": "Year in review: to-dos and missions, spending by month, habits, goals, journal, ideas",
+     "status": "tested", "note": "From what Atlas kept; ask for any year.", "test": "test_life.py::test_the_year_in_review"},
     {"group": "Daily", "name": "Your best hours, in the weekly review", "status": "tested",
      "note": "From your own actions in the activity log, over 30 days.", "test": "test_suggest.py::test_best_hours_from_the_activity_log"},
     {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
@@ -269,6 +278,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Thumbs up or down on every answer, counted", "status": "tested", "note": "Kept on this computer.",
      "test": "test_life.py::test_thumbs_up_or_down_on_answers; robot: chat"},
     # 5. Research
+    {"group": "Research", "name": "Business research templates: competitors, SWOT, market, pricing, suppliers, customers",
+     "status": "tested", "note": "The same cited research report, with the part a business needs; gaps are said, "
+     "not guessed.", "test": "test_productivity.py::test_business_research_templates"},
     {"group": "Research", "name": "Research reads its sources at the same time", "status": "tested",
      "note": "Five slow pages take about as long as one; the order of the sources stays the same.",
      "test": "test_productivity.py::test_research_reads_its_sources_at_the_same_time"},

@@ -659,3 +659,15 @@ def test_private_notes_never_reach_an_online_brain(tmp_path, monkeypatch):
         assert r.status_code == 422
         assert c.patch(f"/api/memory/{safe['id']}", headers=H, json={"important": True}).status_code == 200
         assert c.patch("/api/memory/nope", headers=H, json={"important": True}).status_code == 404
+
+
+def test_thumbs_become_training_examples(client):
+    client.post("/api/feedback", headers=H, json={"good": False, "question": "Capital of Australia?",
+                                                  "answer": "Sydney.", "note": "It is Canberra."})
+    client.post("/api/feedback", headers=H, json={"good": True, "question": "2+2?", "answer": "4"})
+    r = client.get("/api/feedback/examples")
+    assert r.status_code == 200 and "atlas-examples.jsonl" in r.headers["content-disposition"]
+    rows = [json.loads(x) for x in r.text.splitlines()]
+    assert rows[0] | {"at": 0} == {"question": "Capital of Australia?", "answer": "Sydney.", "good": False,
+                                   "correction": "It is Canberra.", "at": 0}
+    assert rows[1]["good"] is True and len(rows) == 2

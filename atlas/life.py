@@ -298,7 +298,64 @@ def build_life_tools(data: Path, ask_ai: Callable[[str, str], Awaitable[str]]) -
     def summarize_risk(a):
         return Risk.EXTERNAL if str(a.get("source", "")).startswith(("http://", "https://")) else Risk.READ
 
+    async def yearly_review(a):
+        year = int(a.get("year") or datetime.now().year)
+        start, end = datetime(year, 1, 1).timestamp(), datetime(year + 1, 1, 1).timestamp()
+
+        def load(name: str) -> list[dict[str, Any]]:
+            try:
+                items = json.loads((data / name).read_text(encoding="utf-8"))
+                return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+            except (OSError, ValueError):
+                return []
+        done = [t for t in load("todos.json") if t.get("done") and start <= t.get("finished", 0) < end]
+        missions = []
+        for f in sorted((data / "missions").glob("*.json")) if (data / "missions").is_dir() else []:
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if start <= m.get("created", m.get("updated", 0)) < end:
+                missions.append(m)
+        lines = [f"Your {year} with Atlas:", f"- To-dos done: {len(done)}",
+                 f"- Missions: {len(missions)} ({sum(1 for m in missions if m.get('status') == 'done')} done)"]
+        by_month: dict[int, dict[str, float]] = {}
+        for i in spending.all():
+            if start <= i["at"] < end:
+                mo = datetime.fromtimestamp(i["at"]).month
+                by_month.setdefault(mo, {})
+                by_month[mo][i["currency"]] = by_month[mo].get(i["currency"], 0) + i["amount"]
+        if by_month:
+            totals: dict[str, float] = {}
+            for v in by_month.values():
+                for cur, amt in v.items():
+                    totals[cur] = totals.get(cur, 0) + amt
+            lines.append("- Spent: " + ", ".join(f"{amt:,.2f} {cur}" for cur, amt in sorted(totals.items())))
+            busiest = max(by_month, key=lambda mo: sum(by_month[mo].values()))
+            lines.append(f"- The month you spent most: {datetime(year, busiest, 1):%B}")
+        days: dict[str, set[str]] = {}
+        for h in habits.all():
+            if str(h.get("day", "")).startswith(str(year)):
+                days.setdefault(h["habit"], set()).add(h["day"])
+        if days:
+            lines.append("- Habits: " + "; ".join(f"{n} on {len(d)} days" for n, d in sorted(days.items(), key=lambda kv: -len(kv[1]))))
+        gs = [g for g in _goals() if start <= g.get("at", 0) < end or g.get("done")]
+        if gs:
+            lines.append("- Goals: " + "; ".join(f"{g['goal']} " + ("(done)" if g.get("done") else f"{g.get('progress', 0)}%")
+                                                 for g in gs))
+        entries = [j for j in journal.all() if start <= j["at"] < end]
+        if entries:
+            lines.append(f"- Journal: {len(entries)} entries")
+        ideas_n = sum(1 for i in ideas.all() if start <= i["at"] < end)
+        if ideas_n:
+            lines.append(f"- Ideas noted: {ideas_n}")
+        lines.append("Next: say which goals to carry into next year, and Atlas will set them.")
+        return ToolResult(True, "\n".join(lines))
+
     return {
+        "yearly_review": Tool("yearly_review", "The user's year in review: to-dos and missions done, spending, habits, "
+                              "goals, journal and ideas, from what Atlas kept.", _obj({"year": {"type": "integer"}}, []),
+                              lambda a: Risk.READ, yearly_review),
         "journal_add": Tool("journal_add", "Write in the user's private journal (a day's notes, thoughts, how it went).",
                             _obj({"entry": s}, ["entry"]), lambda a: Risk.PERSONAL, journal_add),
         "journal_read": Tool("journal_read", "Read the user's journal for the last days.", _obj({"days": {"type": "integer"}}, []),

@@ -184,6 +184,7 @@ class MemoryBody(BaseModel):
 class FeedbackBody(BaseModel):
     good: bool
     answer: str = Field(default="", max_length=2000)
+    question: str = Field(default="", max_length=2000)
     note: str = Field(default="", max_length=500)
 
 
@@ -691,7 +692,7 @@ def create_app(port: int = 8765) -> FastAPI:
 
     @app.post("/api/feedback")
     async def feedback_add(body: FeedbackBody) -> dict[str, Any]:
-        feedback.add({"good": body.good, "answer": body.answer[:300], "note": body.note})
+        feedback.add({"good": body.good, "answer": body.answer[:2000], "question": body.question[:2000], "note": body.note})
         return await feedback_summary()
 
     @app.get("/api/feedback")
@@ -701,6 +702,17 @@ def create_app(port: int = 8765) -> FastAPI:
         return {"good": sum(f["good"] for f in items), "bad": sum(not f["good"] for f in items),
                 "week_good": sum(f["good"] for f in week), "week_bad": sum(not f["good"] for f in week),
                 "recent_bad": [f["answer"][:160] for f in items if not f["good"]][-5:]}
+
+    @app.get("/api/feedback/examples")
+    async def feedback_examples() -> Response:
+        """Thumbs up and down as training examples (JSON Lines): the start of a better or fine-tuned brain. The user's
+        own notes on a thumbs-down are the correction to learn from. Stays on this computer unless they share it."""
+        lines = [json.dumps({"question": f.get("question", ""), "answer": f["answer"], "good": f["good"],
+                             "correction": f.get("note", ""), "at": f["at"]}, ensure_ascii=False)
+                 for f in feedback.all() if f.get("answer")]
+        audit("feedback.exported", {"examples": len(lines)})
+        return Response("\n".join(lines) + ("\n" if lines else ""), media_type="application/jsonl",
+                        headers={"Content-Disposition": 'attachment; filename="atlas-examples.jsonl"'})
 
     @app.get("/api/suggestions")
     async def suggestions_now() -> dict[str, Any]:

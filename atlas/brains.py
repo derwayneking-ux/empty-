@@ -70,6 +70,8 @@ INTENTS = [
     ({"journ", "diary", "dear"}, ["journal_add", "journal_read"]),
     ({"goal", "goals", "aim", "targe", "progr"}, ["goal_set", "goal_board"]),
     ({"week", "weekl", "revie", "recap"}, ["weekly_review"]),
+    ({"year", "yearl", "annua", "wrapp"}, ["yearly_review"]),
+    ({"compe", "swot", "marke", "prici", "suppl", "custo", "busin"}, ["research_report"]),
     ({"criti", "feedb", "hones", "revie", "edito", "draft", "poem", "lyric", "song", "scrip", "pitch"}, ["critique"]),
     ({"style", "voice", "sound", "like"}, ["style_learn", "write_like_me"]),
     ({"post", "posts", "tweet", "insta", "faceb", "linke", "socia", "tikto", "threa", "blues", "capti", "hasht"},
