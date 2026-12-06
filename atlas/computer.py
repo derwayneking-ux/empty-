@@ -505,7 +505,7 @@ def png_for_ai(path: Path, max_side: int = 1600) -> bytes:
 # --------------------------------------------------------------------------- tools
 
 
-def build_computer_tools(look: Any) -> dict[str, Tool]:
+def build_computer_tools(look: Any, remember: Any = None) -> dict[str, Tool]:
     """`look(png_bytes, question) -> str` sends an image to a vision-capable brain (see agent.Assistant.look)."""
     s, i, b = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 
@@ -587,7 +587,13 @@ def build_computer_tools(look: Any) -> dict[str, Tool]:
 
     async def see(a):
         sid = a.get("screenshot") or screenshot()["id"]
-        answer = await look(png_for_ai(shot_path(str(sid))), str(a.get("question") or "Describe what is on the screen."))
+        question = str(a.get("question") or "Describe what is on the screen.")
+        answer = await look(png_for_ai(shot_path(str(sid))), question)
+        if remember is not None:  # what was seen is kept, to find the screen again later by its description
+            try:
+                remember("screen", shot_path(str(sid)).name, question, answer)
+            except Exception:  # noqa: BLE001 - remembering is a bonus
+                pass
         return ToolResult(True, answer)
 
     return {

@@ -217,6 +217,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_suggest.py::test_the_idle_jobs_run_once_a_day_with_a_weekly_check"},
     {"group": "System", "name": "Developer view of the activity log: each tool call with its result; filters and search",
      "status": "tested", "note": "Activity page: tool calls, permissions, or only what went wrong.", "test": "robot: activity log"},
+    {"group": "Memory", "name": "Remembers pictures: camera pictures you show it and screens it looks at, found again by what was in them",
+     "status": "tested", "note": "The description stays; the picture itself goes after 30 days. Erased with the camera "
+     "pictures.", "test": "test_camera.py::test_a_picture_is_shrunk_stripped_and_sent_as_png"},
     {"group": "Memory", "name": "Hot and cold storage: conversations older than 90 days are compressed, still searched and backed up",
      "status": "tested", "note": "By the overnight tidy-up.", "test": "test_tidy.py::test_old_conversations_go_cold_and_are_still_found"},
     {"group": "System", "name": "Watchdog: if Atlas stops answering for about three minutes, it restarts itself",

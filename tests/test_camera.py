@@ -47,8 +47,13 @@ def test_a_picture_is_shrunk_stripped_and_sent_as_png(client):
     t = client.get("/api/chat").json()["messages"]
     assert t[-2]["text"] == "📷 What is it?" and t[-1]["text"] == "A blue square."
     assert any(a["action"] == "camera.look" for a in client.get("/api/activity").json())
+    # remembered: found again later by what was in it
+    import asyncio
+
+    found = asyncio.run(client.app.state.assistant.tools["pictures_find"].run({"query": "the blue square"})).output
+    assert "A blue square." in found and f"camera/{kept[0].name}" in found
     assert client.post("/api/privacy/erase", json={"what": ["camera"]}, headers=H).status_code == 200
-    assert not (data_dir() / "camera").exists()
+    assert not (data_dir() / "camera").exists() and not (data_dir() / "pictures.json").exists()
 
 
 def test_anything_but_a_picture_is_refused(client):

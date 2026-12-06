@@ -41,6 +41,7 @@ from .covers import build_cover_tools
 from .home import build_home_tools
 from .audiobook import build_audio_tools
 from .clipboard import ClipboardHistory, build_clipboard_tools
+from .pictures import Pictures, build_picture_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -79,7 +80,7 @@ ERASABLE = {
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
     "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
-    "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
+    "camera": ["camera", "pictures.json"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
     "story_bible": ["story.json"], "writing_style": ["style.json"], "offline_library": ["library"], "triggers": ["triggers.json"],
@@ -406,7 +407,9 @@ def create_app(port: int = 8765) -> FastAPI:
     memory = Memory(data_dir() / "memory.json")
     tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
-    tools.update(build_computer_tools(assistant.look))
+    pictures = Pictures(data_dir() / "pictures.json", {"camera": data_dir() / "camera", "screen": data_dir() / "screenshots"})
+    tools.update(build_computer_tools(assistant.look, pictures.add))
+    tools.update(build_picture_tools(pictures))
     reminders = Reminders(data_dir() / "reminders.json")
     todos = Todos(data_dir() / "todos.json")
 
@@ -1056,6 +1059,9 @@ def create_app(port: int = 8765) -> FastAPI:
             answer = await assistant.look(png, question)
         except LLMError as exc:
             raise HTTPException(502, assistant.redact(str(exc)))
+        shots = sorted((data_dir() / "camera").glob("*.png"))
+        if shots:  # remembered, to find this picture again by what was in it
+            pictures.add("camera", shots[-1].name, question, answer)
         now = time.time()
         assistant.transcript.append({"role": "user", "text": f"📷 {question}", "at": now})
         assistant.transcript.append({"role": "assistant", "text": answer, "tools": [{"tool": "camera", "ok": True}],
