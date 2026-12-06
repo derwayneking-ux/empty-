@@ -188,7 +188,7 @@ def system_prompt(s: Settings, memory_note: str = "") -> str:
 
 class Assistant:
     def __init__(self, settings: Callable[[], Settings], tools: dict[str, Tool], audit: Callable[[str, dict], None],
-                 memory_note: Callable[[], str] = lambda: "", store: Any = None):
+                 memory_note: Callable[..., str] = lambda text="": "", store: Any = None):
         self.memory_note = memory_note
         self.record = None  # a knowledge.ToolRecord, set by the server
         self.store = store  # where the conversation is kept between restarts (a Path), or None
@@ -365,7 +365,7 @@ class Assistant:
         kind = PROVIDERS[provider]["kind"]
         key, model = s.key_for(provider), brains.model_for(s, provider)
         specs = [t.spec() for t in self.tools.values()]
-        system = system_prompt(s, "" if s.guest else self.memory_note())  # a guest is not told the owner's notes
+        system = system_prompt(s, "" if s.guest else self.memory_note(text))  # a guest is not told the owner's notes
         if provider in brains.SMALL_CONTEXT:
             last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
             specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
@@ -429,7 +429,7 @@ class Assistant:
     async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
         try:
-            r = await (brains.debate if debate else brains.council)(s, system_prompt(s, "" if s.guest else self.memory_note()), text)
+            r = await (brains.debate if debate else brains.council)(s, system_prompt(s, "" if s.guest else self.memory_note(text)), text)
         except Exception:
             self.transcript.pop()
             raise
@@ -468,7 +468,7 @@ class Assistant:
         if provider in brains.SMALL_CONTEXT:
             specs = brains.pick_tools(specs, instruction)
         for _ in range(MAX_STEPS):
-            reply = await llm.complete(provider, key, model, system_prompt(s, "" if s.guest else self.memory_note()), history, specs)
+            reply = await llm.complete(provider, key, model, system_prompt(s, "" if s.guest else self.memory_note(instruction)), history, specs)
             history.append(reply.assistant_message)
             if not reply.tool_calls:
                 return reply.text, used

@@ -45,7 +45,7 @@ def internet(routes: dict[str, object], seen: list[str] | None = None):
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
-    sources._failed_at.clear()
+    sources.forget()
     yield
 
 
@@ -80,7 +80,7 @@ def test_weather_with_its_backups(monkeypatch):
     assert "- Sun 06 Dec: 4 to 9.1°C, light rain, 80% chance of rain" in text
     assert text.endswith("(Weather from Open-Meteo; place found by Open-Meteo geocoding.)")
     # Open-Meteo is down: the place comes from OpenStreetMap, the weather from MET Norway
-    sources._failed_at.clear()
+    sources.forget()
     use(monkeypatch, {"geocoding-api.open-meteo.com": 503, "api.open-meteo.com": 503,
                       "nominatim.openstreetmap.org": [{"display_name": "London, England", "lat": "51.5", "lon": "-0.12"}],
                       "api.met.no": MET})
@@ -108,6 +108,7 @@ def test_definitions_with_a_backup(monkeypatch):
         {"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "A happy accident."}]}]}]})
     text = asyncio.run(sources.define("Serendipity"))
     assert text == "serendipity:\n- (noun) A happy accident.\n(From Free Dictionary API.)"
+    sources.forget()
     use(monkeypatch, {"en.wiktionary.org": {"en": [{"partOfSpeech": "Noun", "definitions": [
         {"definition": "The faculty of making <b>fortunate</b> discoveries by accident."}]}]}})
     assert "- (noun) The faculty of making fortunate discoveries by accident." in asyncio.run(sources.define("serendipity"))
@@ -121,7 +122,7 @@ def test_encyclopedia_with_a_backup(monkeypatch):
     text = asyncio.run(sources.encyclopedia("ada lovelace"))
     assert text == ("Ada Lovelace: Ada Lovelace was an English mathematician.\n"
                     "Source: Wikipedia, https://en.wikipedia.org/wiki/Ada_Lovelace")
-    sources._failed_at.clear()
+    sources.forget()
     use(monkeypatch, {"en.wikipedia.org": 503, "www.wikidata.org": {"search": [
         {"label": "Ada Lovelace", "description": "English mathematician (1815-1852)",
          "concepturi": "https://www.wikidata.org/entity/Q7259"}]}})
@@ -134,7 +135,7 @@ def test_public_holidays_with_backups(monkeypatch):
     text = asyncio.run(sources.holidays("United Kingdom", 2026))
     assert text.splitlines()[:3] == ["Public holidays in GB, 2026:", "- Thu 01 Jan: New Year's Day",
                                      "- Fri 25 Dec: Christmas Day" + (" (next)" if "(next)" in text else "")]
-    sources._failed_at.clear()
+    sources.forget()
     use(monkeypatch, {"date.nager.at": 500, "openholidaysapi.org": [
         {"startDate": "2026-10-03", "name": [{"language": "DE", "text": "Tag der Deutschen Einheit"},
                                              {"language": "EN", "text": "German Unity Day"}]}]})
@@ -180,3 +181,23 @@ def test_an_amount_written_out_is_read(monkeypatch):
     use(monkeypatch, {"api.frankfurter.dev": {"rates": {"EUR": 0.9}, "date": "2026-12-04"}})
     assert asyncio.run(sources.convert("100 US dollars", "USD", "EUR")).startswith("100.00 USD is 90.00 EUR")
     assert asyncio.run(sources.convert("$1,250.50", "USD", "EUR")).startswith("1,250.50 USD is 1,125.45 EUR")
+
+
+def test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline(monkeypatch):
+    seen = []
+    use(monkeypatch, {"api.frankfurter.dev": {"rates": {"EUR": 0.9}, "date": "2026-12-04"}}, seen)
+    first = asyncio.run(sources.convert(100, "USD", "EUR"))
+    assert asyncio.run(sources.convert(100, "USD", "EUR")) == first and len(seen) == 1  # not asked again
+    asyncio.run(sources.convert(5, "USD", "EUR"))  # another question is asked
+    assert len(seen) == 2
+    # later, and offline: every source fails, so Atlas's copy is used and the answer says so
+    clock = [sources.time.time() + 11 * 60]
+    monkeypatch.setattr(sources.time, "time", lambda: clock[0])
+    use(monkeypatch, {"api.frankfurter.dev": 503, "api.frankfurter.app": 503, "open.er-api.com": 503,
+                      "cdn.jsdelivr.net": 503, "latest.currency-api.pages.dev": 503}, seen)
+    text = asyncio.run(sources.convert(100, "USD", "EUR"))
+    assert text.startswith("100.00 USD is 90.00 EUR") and "Atlas's copy from" in text and "no source answered just now" in text
+    clock[0] += 25 * 3600  # a copy older than a day is not used
+    sources._failed_at.clear()
+    with pytest.raises(ToolError, match="No source answered"):
+        asyncio.run(sources.convert(100, "USD", "EUR"))

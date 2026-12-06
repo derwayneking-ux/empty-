@@ -28,7 +28,7 @@ async def main() -> int:
     for what, chain, query in CHAINS:
         print(f"{what}:")
         for s in chain:
-            sources._failed_at.clear()
+            sources.forget()
             try:
                 result, by = await sources.first_answer([s], **query)
                 print(f"  ok   {by}: {str(result)[:110]!r}")
@@ -36,7 +36,7 @@ async def main() -> int:
                 print(f"  FAIL {s.name}: {exc}")
                 down_sources += 1
     print("\nThe tools, as Atlas uses them (the first source that answers):")
-    sources._failed_at.clear()
+    sources.forget()
     for name, call in [("weather", sources.weather("Kingston, Jamaica")), ("currency", sources.convert(100, "USD", "JMD")),
                        ("define", sources.define("serendipity")), ("encyclopedia", sources.encyclopedia("Bob Marley")),
                        ("holidays", sources.holidays("GB", 2026)), ("news", sources.news("world")),

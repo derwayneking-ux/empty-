@@ -78,6 +78,17 @@ def calculate(expression: str) -> float | int:
 # --------------------------------------------------------------------------- memory
 
 
+_STEM_STOP = {"the", "and", "for", "with", "what", "that", "this", "from", "about", "you", "your", "are", "was",
+              "has", "have", "does", "did", "who", "how", "why", "when", "where", "which", "they", "them", "she",
+              "her", "his", "him", "its", "our", "can", "will", "would", "should", "could", "tell", "know", "remember",
+              "please", "atlas", "like", "likes", "user", "mine", "into", "than", "then", "there", "their"}
+
+
+def _stems(text: str) -> set[str]:
+    """Words of 3+ letters, cut to their first 5 letters (so "birthday" and "birthdays" meet), common words left out."""
+    return {w[:5] for w in re.findall(r"[a-z0-9]{3,}", text.lower()) if w not in _STEM_STOP}
+
+
 class Memory:
     """Facts the user wants Atlas to keep between conversations: a small private JSON file."""
 
@@ -130,8 +141,31 @@ class Memory:
         self._save(kept)
         return len(kept) != len(items)
 
-    def prompt(self) -> str:
-        items = self.all()[-50:]
+    RECENT, RELEVANT = 30, 20  # what the AI is shown with each message: the newest, plus the ones that match it
+
+    def relevant(self, text: str, n: int = RELEVANT) -> list[dict[str, Any]]:
+        """The facts that share the most words (or word beginnings) with the text, best first. A word found in few
+        facts counts for more than one found in many ("landlord" beats "number")."""
+        want = _stems(text)
+        if not want:
+            return []
+        items = [(i, _stems(i["fact"] + " " + i.get("category", ""))) for i in self.all()]
+        df: dict[str, int] = {}
+        for _, have in items:
+            for w in have & want:
+                df[w] = df.get(w, 0) + 1
+        scored = []
+        for i, have in items:
+            score = sum(1.0 / df[w] for w in have & want)
+            if score:
+                scored.append((score, i["at"] if i.get("at") else 0, i))
+        scored.sort(key=lambda x: (-x[0], -x[1]))
+        return [i for _, _, i in scored[:n]]
+
+    def prompt(self, text: str = "") -> str:
+        everything = self.all()
+        picked = {i["id"] for i in everything[-self.RECENT:]} | {i["id"] for i in self.relevant(text)}
+        items = [i for i in everything if i["id"] in picked]  # in the order they were learnt
         if not items:
             return ""
         lines = "\n".join(f"- {self.line(i)}" for i in items)

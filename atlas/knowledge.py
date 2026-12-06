@@ -269,6 +269,32 @@ def links_for(name: str, graph: dict[str, Any]) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- self-benchmark
 
 
+RECALL_PROBES = [  # (a fact told long ago, a later question about it)
+    ("My sister Anya's birthday is on 14 March", "When is Anya's birthday?"),
+    ("My car is a silver Toyota Aqua, plate PDE 4471", "What's my car's plate number?"),
+    ("I am allergic to penicillin", "Which medicine am I allergic to?"),
+    ("My landlord is Mr Baptiste, phone 868-555-0142", "What's my landlord's number?"),
+    ("The wifi password at the studio is calypso-77", "What's the studio wifi password?"),
+    ("My favourite roti shop is Patraj in San Juan", "Where's my favourite roti shop?"),
+    ("My CAPE Biology exam is on 2 June", "When is my biology exam?"),
+    ("I take my blood pressure tablets at 8 every morning", "When do I take my tablets?"),
+    ("The novel's working title is The Salt Road", "What's my novel called?"),
+    ("My passport expires in October 2027", "When does my passport expire?"),
+]
+
+
+def memory_recall(memory_cls: Any, folder: Path, fillers: int = 150) -> tuple[int, int]:
+    """Tell a fresh memory the probe facts, bury them under many newer ones, then ask about each: how many of the
+    facts are among what the AI would be shown with the question?"""
+    m = memory_cls(folder / "recall-test.json")
+    for fact, _ in RECALL_PROBES:
+        m.add(fact)
+    for k in range(fillers):
+        m.add(f"Note {k}: the meeting room {k % 7} needs chairs number {k}")
+    found = sum(1 for fact, question in RECALL_PROBES if fact in m.prompt(question))
+    return found, len(RECALL_PROBES)
+
+
 def benchmark_checks() -> list[tuple[str, Callable[[], bool]]]:
     import tempfile
 
@@ -306,8 +332,14 @@ def benchmark_checks() -> list[tuple[str, Callable[[], bool]]]:
             write_private(p, "ok")
             return p.read_text(encoding="utf-8") == "ok"
 
+    def recall() -> bool:
+        with tempfile.TemporaryDirectory() as d:
+            found, total = memory_recall(builtin.Memory, Path(d))
+            return found == total
+
     return [
         ("calculator", lambda: calculate("2 * (3 + 4)") == 14),
+        ("memory recall (10 old facts under 150 newer ones)", recall),
         ("documents (Word)", files),
         ("spreadsheets", sheet),
         ("reminder times", lambda: parse_when("in 5 minutes") is not None),

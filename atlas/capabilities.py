@@ -195,6 +195,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
+    {"group": "Memory", "name": "Old facts come back when they matter: the newest 30 plus the 20 that best match the message",
+     "status": "tested", "note": "Rare words count most. Checked by a recall test in the self-benchmark: 10 facts "
+     "under 150 newer ones must all reach the AI when asked about.", "test": "test_builtin.py::test_old_facts_are_recalled_when_they_matter"},
+    {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
+     "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
+     "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},
     {"group": "Creative", "name": "Story bible: characters, places and things with their facts, and a timeline of events",
      "status": "tested", "note": "One bible per story world; people named in an event join it; kept in Atlas's data "
      "folder, backed up, and erasable on its own.", "test": "test_story.py::test_a_bible_with_facts_notes_aliases_and_worlds"},

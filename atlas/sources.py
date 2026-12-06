@@ -44,8 +44,31 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=12.0, follow_redirects=True, headers={"User-Agent": UA, "Accept": "*/*"})
 
 
-async def first_answer(sources: list[Source], client: httpx.AsyncClient | None = None, **query: Any) -> tuple[Any, str]:
-    """The first good answer, and the name of the source that gave it. Sources that failed lately go last."""
+FRESH_SECONDS = 600       # an answer is reused for 10 minutes (the same question, the same sources)
+KEEP_SECONDS = 24 * 3600  # when no source answers, a copy up to a day old is used, and the answer says so
+_answers: dict[tuple, tuple[float, Any, str]] = {}
+
+
+def forget() -> None:
+    """Forget saved answers and which sources failed (tests, and the "check again" of the live check)."""
+    _answers.clear()
+    _failed_at.clear()
+
+
+def _saved_at(t: float) -> str:
+    return time.strftime("%H:%M" if time.time() - t < 20 * 3600 else "%a %H:%M", time.localtime(t))
+
+
+async def first_answer(sources: list[Source], client: httpx.AsyncClient | None = None, fresh_for: float = FRESH_SECONDS,
+                       **query: Any) -> tuple[Any, str]:
+    """The first good answer, and the name of the source that gave it. Sources that failed lately go last.
+
+    The same question to the same sources within `fresh_for` seconds is answered from Atlas's copy, without going
+    online; when every source fails, a copy up to a day old is used and the source's name says how old it is."""
+    key = (tuple(x.name for x in sources), tuple(sorted((k, repr(v)) for k, v in query.items())))
+    saved = _answers.get(key)
+    if saved and time.time() - saved[0] < fresh_for:
+        return saved[1], saved[2]
     now = time.time()
     order = sorted(sources, key=lambda s: now - _failed_at.get(s.name, 0) < REST_SECONDS)  # rested ones last
     problems = []
@@ -60,10 +83,16 @@ async def first_answer(sources: list[Source], client: httpx.AsyncClient | None =
                 problems.append(f"{s.name}: {_why(exc)}")
                 continue
             _failed_at.pop(s.name, None)
+            _answers[key] = (time.time(), result, s.name)
+            if len(_answers) > 300:  # the oldest go
+                for k in sorted(_answers, key=lambda k: _answers[k][0])[:100]:
+                    _answers.pop(k, None)
             return result, s.name
     finally:
         if own:
             await client.aclose()
+    if saved and time.time() - saved[0] < KEEP_SECONDS:
+        return saved[1], f"{saved[2]}, Atlas's copy from {_saved_at(saved[0])}: no source answered just now"
     raise ToolError("No source answered (" + "; ".join(problems) + ").")
 
 
@@ -451,7 +480,7 @@ async def service_status(service: str) -> str:
         r = await _json(client, f"{base}/api/v2/status.json")
         return {"indicator": r["status"]["indicator"], "description": r["status"]["description"]}
 
-    s, _ = await first_answer([Source(f"{name} status page", page)])
+    s, _ = await first_answer([Source(f"{name} status page", page)], fresh_for=60)
     calm = s["indicator"] == "none"
     return (f"{name}: {s['description']}." + ("" if calm else f" (Their status page reports a {s['indicator']} problem.)")
             + f"\n(From {base}, the company's own status page.)")

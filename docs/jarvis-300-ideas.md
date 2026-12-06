@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 44 |
+| 🆕 New this session | 46 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 95 |
+| ⏳ Not yet (free to build) | 93 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -262,7 +262,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A140 | A stop button that always works. | 🆕 New this session | Stop everything |
 | A141 | Your personal benchmark. | ✅ In Atlas, tested |  |
 | A142 | Computer-use benchmark. | ✅ In Atlas, tested |  |
-| A143 | Memory recall test. | ⏳ Not yet (free to build) |  |
+| A143 | Memory recall test. | 🆕 New this session | in the self-benchmark: 10 old facts under 150 newer ones |
 | A144 | Speed tracking. | ✅ In Atlas, tested |  |
 | A145 | Cost per task. | 🆕 New this session | per task: chats and each mission, in Settings |
 | A146 | No release that scores worse. | ⏳ Not yet (free to build) |  |
@@ -291,7 +291,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A169 | An honest creative critic. | ⏳ Not yet (free to build) |  |
 | A170 | Launch kit for each release. | ⏳ Not yet (free to build) |  |
 | A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |
-| A172 | Answer cache. | ⏳ Not yet (free to build) |  |
+| A172 | Answer cache. | 🆕 New this session | lookups reused for 10 minutes; a copy for offline |
 | A173 | Shorter prompts. | ◐ Partly |  |
 | A174 | Background work at idle times. | ⏳ Not yet (free to build) |  |
 | A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |

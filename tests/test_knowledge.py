@@ -80,7 +80,7 @@ def test_workflows_and_benchmark(dirs):
 
 def test_real_self_benchmark_passes(dirs):
     r = Benchmark(dirs / "b.json").run()
-    assert r["passed"] == r["total"] == 8, r["results"]
+    assert r["passed"] == r["total"] == 9, r["results"]
     assert not (builtin.workspace() / ".atlas-selftest").exists()
 
 
@@ -130,7 +130,7 @@ def test_through_the_app(monkeypatch):
         d = c.get("/api/decisions").json()[0]
         assert c.delete(f"/api/items/decisions/{d['id']}", headers=H).json() == {"ok": True}
         assert c.delete("/api/items/nothing/x", headers=H).status_code == 404
-        assert c.post("/api/selftest", headers=H).json()["passed"] == 8
+        assert c.post("/api/selftest", headers=H).json()["passed"] == 9
         rec = c.get("/api/tools/record").json()["tools"]
         assert {"tool": "message_draft", "calls": 1, "ok": 1, "rate": 100} in rec
 

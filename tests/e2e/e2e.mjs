@@ -458,7 +458,7 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
     });
     await step("self-test", async () => {
       await page.click("#selftest-run");
-      await page.locator("#selftest-results li.ok", { hasText: "8 of 8 checks passed" }).waitFor({ timeout: 30000 });
+      await page.locator("#selftest-results li.ok", { hasText: "9 of 9 checks passed" }).waitFor({ timeout: 30000 });
       await page.locator("#tool-record tr", { hasText: "memory_save" }).waitFor();
     });
     await step("proposals", async () => {

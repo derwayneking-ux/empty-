@@ -298,3 +298,16 @@ def test_memory_with_dates_sources_categories_and_end_dates(tmp_path, monkeypatc
     (tmp_path / "m.json").write_text(json.dumps(items))
     assert [i["fact"] for i in m.all()] == ["Likes teal"] and "Tobago" not in m.prompt()
     assert "Likes teal (since" in m.prompt() and "favourites" in m.prompt()
+
+
+def test_old_facts_are_recalled_when_they_matter(tmp_path):
+    """The memory recall test (also in the self-benchmark): 10 facts told long ago, buried under 150 newer ones,
+    must still reach the AI when a question is about them. Before relevance, only the newest 50 did."""
+    from atlas.knowledge import RECALL_PROBES, memory_recall
+
+    assert memory_recall(builtin.Memory, tmp_path) == (len(RECALL_PROBES), len(RECALL_PROBES))
+    m = builtin.Memory(tmp_path / "recall-test.json")
+    shown = m.prompt("What's the studio wifi password?")
+    assert shown.count("\n- ") <= builtin.Memory.RECENT + builtin.Memory.RELEVANT  # still a short note
+    assert "Anya" not in shown  # an unrelated old fact stays out
+    assert "Note 149" in shown and "Note 100" not in m.prompt("")  # the newest are always shown
