@@ -84,4 +84,15 @@ if leftover:
             if (p.info["name"] or "").lower() == "notepad.exe":
                 p.kill()
         print("note Notepad's save prompt needed the process to be ended (Windows 11 Notepad keeps typed text)")
+# the frozen-app playbook: nothing is frozen; then a Notepad is ended (asked to close first)
+step("no window is frozen", lambda: [w["title"] for w in computer.not_responding()] or "none")
+step("open Notepad again", lambda: computer.open_app("Notepad"))
+step("its window appears", lambda: wait_for_window("notepad"))
+r = step("end it with the recovery playbook", lambda: computer.end_app("notepad"))
+time.sleep(1)
+import psutil  # noqa: E402
+
+if any((p.info["name"] or "").lower() == "notepad.exe" for p in psutil.process_iter(["name"])):
+    print("FAIL Notepad is still running after app_end")
+    sys.exit(1)
 print("WINDOWS CONTROL CHECK PASSED")

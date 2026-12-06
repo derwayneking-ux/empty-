@@ -112,6 +112,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "In memory only, forgotten when Atlas stops or you turn it off; copies a password "
      "manager marks private, and text that looks like a password or key, are never kept.",
      "test": "test_clipboard.py; windows_clipboard_check.py (real Windows clipboard, in CI)"},
+    {"group": "Computer control", "name": "Frozen apps: see which windows are not responding; end one, asking it to close first",
+     "status": "tested", "note": "Ending asks your permission and warns that unsaved work may be lost; Atlas never "
+     "ends itself this way.", "test": "windows_control_check.py (a real Notepad ended on Windows, in CI)"},
     {"group": "Computer control", "name": "Window layouts: snap a window to a half or quarter, center, maximize; side by side, stacked or four at once",
      "status": "tested", "note": "Each move asks. Checked on a real Windows desktop with Notepad in CI.",
      "test": "test_computer.py::test_window_positions_fill_the_work_area; windows_control_check.py"},

@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 94 |
+| 🆕 New this session | 95 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 45 |
+| ⏳ Not yet (free to build) | 44 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -248,7 +248,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
 | A127 | Precise browser control. | ◐ Partly |  |
 | A128 | Handles common pop-ups by asking you. | ⏳ Not yet (free to build) |  |
-| A129 | Recovery playbook for frozen apps. | ⏳ Not yet (free to build) |  |
+| A129 | Recovery playbook for frozen apps. | 🆕 New this session | apps_not_responding, app_end (asks, close first); checked on Windows in CI |
 | A130 | Replay what it did. | ✅ In Atlas, tested |  |
 | A131 | A written rulebook. | ✅ In Atlas, tested |  |
 | A132 | Tripwires. | 🆕 New this session |  |

@@ -242,6 +242,42 @@ def close_window(title: str) -> dict[str, Any]:
     return w
 
 
+# --------------------------------------------------------------------------- frozen apps
+
+
+def not_responding() -> list[dict[str, Any]]:
+    """Windows that Windows itself says are not responding (hung)."""
+    user32 = _user32()
+    return [w for w in list_windows() if user32.IsHungAppWindow(w["handle"])]
+
+
+def end_app(name: str, wait: float = 5.0) -> dict[str, Any]:
+    """The recovery playbook for a frozen or stuck app: ask it to close (it may still save), wait, then end it."""
+    import psutil
+
+    want = name.lower().removesuffix(".exe")
+    wins = [w for w in list_windows() if want in str(w.get("app", "")).lower().removesuffix(".exe")
+            or want in w["title"].lower()]
+    pids = {w["pid"] for w in wins}
+    if not pids:
+        pids = {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().removesuffix(".exe") == want}
+    if not pids:
+        raise ToolError(f"No running app matches {name!r}.")
+    if any(p in (os.getpid(), os.getppid()) for p in pids):
+        raise ToolError("Atlas does not end itself this way; use Turn off Atlas.")
+    for w in wins:
+        _user32().PostMessageW(w["handle"], 0x0010, 0, 0)  # WM_CLOSE: the polite way first
+    gone, alive = psutil.wait_procs([psutil.Process(p) for p in pids if psutil.pid_exists(p)], timeout=wait)
+    ended = []
+    for proc in alive:
+        try:
+            proc.kill()
+            ended.append(proc.pid)
+        except psutil.Error:
+            continue
+    return {"closed": len(gone), "ended": len(ended), "pids": sorted(pids)}
+
+
 # --------------------------------------------------------------------------- window layouts
 
 POSITIONS = ("left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right", "center",
@@ -500,6 +536,19 @@ def build_computer_tools(look: Any) -> dict[str, Tool]:
         w = focus_window(str(a.get("title", "")))
         return ToolResult(True, f"Brought \"{w['title']}\" to the front.")
 
+    async def frozen(a):
+        hung = await asyncio.to_thread(not_responding)
+        if not hung:
+            return ToolResult(True, "Every window is responding.")
+        return ToolResult(True, "Not responding: " + "; ".join(f"\"{w['title']}\" ({w.get('app', '?')})" for w in hung)
+                          + ". Wait a minute, or end it with app_end (unsaved work in it may be lost).")
+
+    async def ending(a):
+        r = await asyncio.to_thread(end_app, str(a.get("name", "")))
+        how = ("closed when asked" if r["closed"] and not r["ended"] else
+               "did not close when asked, so it was ended" if r["ended"] else "closed")
+        return ToolResult(True, f"{a.get('name')}: {how}. You can open it again with app_open.")
+
     async def arrange(a):
         w = await asyncio.to_thread(arrange_window, str(a.get("title", "")), str(a.get("position", "")))
         return ToolResult(True, f"Moved \"{w['title']}\" to {w['position']}.")
@@ -555,6 +604,11 @@ def build_computer_tools(look: Any) -> dict[str, Tool]:
                              _obj({"title": s}, ["title"]), lambda a: Risk.CONTROL, focus),
         "window_close": Tool("window_close", "Ask a window to close by (part of) its title.",
                              _obj({"title": s}, ["title"]), lambda a: Risk.CONTROL, close),
+        "apps_not_responding": Tool("apps_not_responding", "Which windows are frozen (not responding), as Windows "
+                                    "sees them.", _obj({}, []), lambda a: Risk.READ, frozen),
+        "app_end": Tool("app_end", "Recovery for a frozen or stuck app: ask it to close, wait a few seconds, then end it. "
+                        "Unsaved work in it may be lost. The user approves it.", _obj({"name": s}, ["name"]),
+                        lambda a: Risk.EXECUTE, ending),
         "window_arrange": Tool("window_arrange", "Move a window: left, right, top, bottom, top-left, top-right, "
                                "bottom-left, bottom-right, center, maximize, minimize or restore.",
                                _obj({"title": s, "position": {"type": "string", "enum": list(POSITIONS)}},
