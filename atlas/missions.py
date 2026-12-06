@@ -49,7 +49,8 @@ ROLES = {"researcher", "writer", "operator", "analyst"}
 
 STEP_PROMPT = (
     "You are carrying out one step of a mission. Use your tools to do the work for real; never claim something was "
-    "done unless a tool did it. When finished, end your reply with a line 'RESULT: <what was done, with file names, "
+    "done unless a tool did it. Save files at the top of Atlas's folder unless the objective names a folder. When "
+    "finished, end your reply with a line 'RESULT: <what was done, with file names, "
     "numbers or facts>'. If the step cannot be done, end with 'FAILED: <why>'.")
 
 VERIFY_PROMPT = (
@@ -81,6 +82,10 @@ WRITE_TOOLS = {"files_write", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", 
 def _garbled(text: str, objective: str) -> bool:
     """Text in a different alphabet from an English request (for example Thai letters for a list of fruits) is what a
     small model produces when it goes wrong. Requests in another language, or asking for one, are not judged."""
+    if any(unicodedata.category(c) == "Cc" and c not in "\t\n\r" for c in text):
+        return True  # invisible control characters, such as a stray \x11 before each line
+    if "untrusted_content" in text:
+        return True  # Atlas's own wrapper around tool results, copied into the file instead of the content
     if not objective.isascii() or OTHER_LANGUAGE.search(objective):
         return False
     letters = [c for c in text if c.isalpha()]

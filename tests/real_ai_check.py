@@ -123,13 +123,15 @@ try:
                   f"    tools {[(u['tool'], u['ok']) for u in st['tools']]}\n    result {str(st['result'])[:300]!r}")
         for line in m["log"][-12:]:
             print("  log:", line["text"][:200])
-    fruits = work / "fruits.txt"
+    # the newest fruits.txt anywhere in Atlas's folder, as Atlas itself looks for it (the objective names no folder)
+    found = sorted(work.rglob("fruits.txt"), key=lambda p: -p.stat().st_mtime) if work.is_dir() else []
+    fruits = found[0] if found else work / "fruits.txt"
     lines = [x for x in fruits.read_text(encoding="utf-8").splitlines() if x.strip()] if fruits.exists() else []
     # each line a real word ("1. Apple" and "- apple" are fine); garbled text such as "¦ntara" is not a fruit
     words = [re.sub(r"^\s*(?:[-*•]|\d+[.)])?\s*", "", x).strip() for x in lines]
     real = len(words) >= 3 and all(re.fullmatch(r"[A-Za-z][A-Za-z' -]{1,30}", w) for w in words)
     check("mission (plan, work, verify, report)", m["status"] == "done" and real and bool(m.get("report_file")),
-          f"status {m['status']}, {len(m['steps'])} steps, file lines {lines[:5]}, verdict "
+          f"status {m['status']}, {len(m['steps'])} steps, {fruits.relative_to(work).as_posix()} lines {lines[:5]}, verdict "
           f"{(m.get('verdict') or {}).get('verdict', '')[:120]!r}")
 
     lm = call("GET", "/api/local-models")

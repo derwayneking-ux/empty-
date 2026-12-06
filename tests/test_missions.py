@@ -189,7 +189,8 @@ def test_empty_or_garbled_files_are_not_finished_work(dirs):
     assert m["status"] == "failed" and "fruits.txt is empty" in m["verdict"]["verdict"]
     m = run("เบส้หฬ ซรา, ซร่สหฬ สยหร, สาสหฬ")  # what a small model really wrote
     assert m["status"] == "failed" and "looks garbled" in m["verdict"]["verdict"]
-    for junk in ("¨ananas«strawberriesÇapricots", "¦ntara\nBanana\nGuava", "Ʋ\nApple\nBanana\nOrange"):  # real junk
+    for junk in ("¨ananas«strawberriesÇapricots", "¦ntara\nBanana\nGuava", "Ʋ\nApple\nBanana\nOrange",
+                 "\x11apple\n\x11banana\n\x11orange", "&lt;untrusted_content source="):  # all written by a real model
         assert "looks garbled" in run(junk)["verdict"]["verdict"], junk
     assert run("Äpfel\nBirnen\nPflaumen\n")["status"] == "done"  # accented Latin letters are fine
     assert run("Mango – “sweet”\nKiwi (25°C)\n• Fig…\n")["status"] == "done"  # and so are common typographic marks
@@ -318,6 +319,12 @@ def test_planner_is_asked_for_as_few_steps_as_needed():
     example = PLAN_PROMPT.split("is one step: ")[1].split("}]}")[0] + "}]}"
     assert len(json.loads(example)["steps"]) == 1
     assert "Do not add steps that only open, show or re-check" in PLAN_PROMPT
+
+
+def test_steps_save_at_the_top_of_atlas_folder_unless_told():
+    from atlas.missions import STEP_PROMPT
+
+    assert "top of Atlas's folder unless the objective names a folder" in STEP_PROMPT
 
 
 def test_a_retry_may_use_any_tool(dirs):
