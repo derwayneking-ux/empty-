@@ -90,6 +90,10 @@ def _garbled(text: str, objective: str) -> bool:
         return True  # invisible control characters, such as a stray \x11 before each line
     if "untrusted_content" in text:
         return True  # Atlas's own wrapper around tool results, copied into the file instead of the content
+    for word in re.findall(r"[^\W\d_]{2,}", text):  # one word in two alphabets, such as "Аpple" with a Cyrillic А
+        scripts = {unicodedata.name(c, "?").split(" ")[0] for c in word}
+        if "LATIN" in scripts and scripts & {"CYRILLIC", "GREEK", "ARMENIAN", "THAI", "ARABIC", "HEBREW"}:
+            return True
     if not objective.isascii() or OTHER_LANGUAGE.search(objective):
         return False
     letters = [c for c in text if c.isalpha()]

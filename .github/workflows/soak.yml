@@ -160,6 +160,8 @@ jobs:
           done
           echo "real AI (llama3.2, temperature ${ATLAS_OLLAMA_TEMPERATURE:-Atlas default}): $ok of 10 runs passed every check; $passed of $checks checks passed" | tee -a "$GITHUB_STEP_SUMMARY"
           grep "^FAIL" real-ai.log | sort | uniq -c | sort -rn | tee -a "$GITHUB_STEP_SUMMARY" || true
+          echo "Failed missions, step by step, with what the model asked files_write to save:"
+          grep -E "^(FAIL mission|  step |    tools|    result|  log:|  files_write)" real-ai.log | cut -c1-300 | head -400 || true
 
       - name: Keep the full log (every step of every mission), for 14 days
         if: always()
