@@ -170,6 +170,11 @@ class TrustBody(BaseModel):
     trusted: bool
 
 
+class MemoryBody(BaseModel):
+    privacy: str | None = Field(default=None, pattern="^(any|local|me)$")
+    important: bool | None = None
+
+
 class FeedbackBody(BaseModel):
     good: bool
     answer: str = Field(default="", max_length=2000)
@@ -937,6 +942,15 @@ def create_app(port: int = 8765) -> FastAPI:
 
     @app.get("/api/memory")
     async def memory_list() -> dict[str, Any]:
+        return {"items": memory.all(), "workspace": str(workspace())}
+
+    @app.patch("/api/memory/{item_id}")
+    async def memory_change(item_id: str, body: MemoryBody) -> dict[str, Any]:
+        try:
+            memory.update(item_id, body.privacy, body.important)
+        except ToolError as exc:
+            raise HTTPException(404, str(exc))
+        audit("memory.changed", {"id": item_id, **body.model_dump(exclude_none=True)})
         return {"items": memory.all(), "workspace": str(workspace())}
 
     @app.delete("/api/memory/{item_id}")

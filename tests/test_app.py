@@ -629,3 +629,33 @@ def test_safe_mode_after_two_failed_starts(data, monkeypatch):
     assert launcher.begin_start() is False  # a start that finished resets the count
     with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
         assert c.get("/api/health").json()["safe_mode"] is False
+
+
+def test_private_notes_never_reach_an_online_brain(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    systems = {}
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        systems[provider] = system
+        return _answer("ok")
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        tools = c.app.state.assistant.tools
+        asyncio.run(tools["memory_save"].run({"fact": "Diabetic, takes insulin", "privacy": "local"}))
+        asyncio.run(tools["memory_save"].run({"fact": "Safe combination 7-2-9", "privacy": "me"}))
+        asyncio.run(tools["memory_save"].run({"fact": "Likes teal"}))
+        c.post("/api/settings", headers=H, json={"provider": "groq"})
+        c.post("/api/chat", headers=H, json={"text": "what do you know about me?"})
+        c.post("/api/settings", headers=H, json={"provider": "ollama"})
+        c.post("/api/chat", headers=H, json={"text": "what do you know about me?"})
+        assert "Likes teal" in systems["groq"] and "insulin" not in systems["groq"] and "7-2-9" not in systems["groq"]
+        assert "insulin" in systems["ollama"] and "7-2-9" not in systems["ollama"]
+        items = c.get("/api/memory").json()["items"]
+        safe = next(i for i in items if "7-2-9" in i["fact"])
+        assert safe["privacy"] == "me"  # the Memory screen shows everything to the user
+        r = c.patch(f"/api/memory/{safe['id']}", headers=H, json={"privacy": "nobody"})
+        assert r.status_code == 422
+        assert c.patch(f"/api/memory/{safe['id']}", headers=H, json={"important": True}).status_code == 200
+        assert c.patch("/api/memory/nope", headers=H, json={"important": True}).status_code == 404

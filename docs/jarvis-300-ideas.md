@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 50 |
+| 🆕 New this session | 52 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 89 |
+| ⏳ Not yet (free to build) | 87 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -146,10 +146,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A24 | Look things up in several hops. | ◐ Partly |  |
 | A25 | Facts with dates. | 🆕 New this session |  |
 | A26 | Every memory knows its source. | 🆕 New this session |  |
-| A27 | Importance scores. | ⏳ Not yet (free to build) |  |
+| A27 | Importance scores. | 🆕 New this session | pinned facts always reach the AI |
 | A28 | Your own categories. | 🆕 New this session |  |
 | A29 | Remember pictures and recordings. | ⏳ Not yet (free to build) |  |
-| A30 | Three privacy levels. | ⏳ Not yet (free to build) |  |
+| A30 | Three privacy levels. | 🆕 New this session | any AI, local AI only, only me; checked against what each brain is sent |
 | A31 | Specialist agents. | ✅ In Atlas, tested |  |
 | A32 | A reviewer that checks before you see it. | ✅ In Atlas, tested |  |
 | A33 | Debate for hard choices. | ✅ In Atlas, tested |  |

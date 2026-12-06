@@ -197,7 +197,7 @@ def vault_search(query: str, memory: Any, decisions: Decisions, transcript: list
         return sum(min(t.count(w), 5) for w in words)
 
     hits: list[dict[str, Any]] = []
-    for m in memory.all():
+    for m in (memory.for_ai() if hasattr(memory, "for_ai") else memory.all()):
         if (s := score(m["fact"])):
             hits.append({"score": s + 3, "source": "memory", "where": "What Atlas remembers", "text": m["fact"]})
     for d in decisions.all():
@@ -235,7 +235,7 @@ def knowledge_graph(memory: Any, decisions: Decisions, contacts: Contacts, workf
         if d["project"].strip():
             nodes.setdefault(d["project"].strip().lower(), {"name": d["project"].strip(), "kind": "project"})
     items: list[tuple[str, str, set[str]]] = []  # (source, text, entities it is about)
-    for m in memory.all():
+    for m in (memory.for_ai() if hasattr(memory, "for_ai") else memory.all()):
         items.append(("memory", m["fact"], set()))
     for d in decisions.all():
         items.append(("decision", f"{d['decision']} {d['reason']}", {d["project"].strip().lower()} - {""}))

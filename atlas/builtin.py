@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import ipaddress
 import json
+from contextvars import ContextVar
 import math
 import operator
 import os
@@ -89,10 +90,43 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in re.findall(r"[a-z0-9]{3,}", text.lower()) if w not in _STEM_STOP}
 
 
+# The brain answering right now (set by the assistant for each turn), so private notes only reach the brains allowed
+BRAIN: ContextVar[str] = ContextVar("atlas_brain", default="")
+PRIVACY = {"any": "any AI brain", "local": "the local brain only (never sent online)", "me": "only you (no AI sees it)"}
+
+
 class Memory:
-    """Facts the user wants Atlas to keep between conversations: a small private JSON file."""
+    """Facts the user wants Atlas to keep between conversations: a small private JSON file.
+
+    Each fact has a privacy level: "any" brain may see it (the default), "local" (only the brain on this computer,
+    never a cloud one), or "me" (no AI at all; it is only on the Memory screen). An "important" fact is always shown
+    to the AI (within its privacy), however old."""
 
     LIMIT = 200
+
+    def for_ai(self, brain: str | None = None) -> list[dict[str, Any]]:
+        """What the brain answering now may see."""
+        brain = BRAIN.get() if brain is None else brain
+        return [i for i in self.all() if i.get("privacy", "any") == "any"
+                or (i.get("privacy") == "local" and brain == "ollama")]
+
+    def update(self, item_id: str, privacy: str | None = None, important: bool | None = None) -> dict[str, Any]:
+        items = self.all()
+        hit = next((i for i in items if i.get("id") == item_id), None)
+        if hit is None:
+            raise ToolError("No note with that id.")
+        if privacy is not None:
+            if privacy not in PRIVACY:
+                raise ToolError("Privacy is any, local or me.")
+            hit.pop("privacy", None)
+            if privacy != "any":
+                hit["privacy"] = privacy
+        if important is not None:
+            hit.pop("important", None)
+            if important:
+                hit["important"] = True
+        self._save(items)
+        return hit
 
     def __init__(self, path: Path):
         self.path = path
@@ -110,7 +144,8 @@ class Memory:
     def _save(self, items: list[dict[str, Any]]) -> None:
         write_private(self.path, json.dumps(items[-self.LIMIT:], indent=1))
 
-    def add(self, fact: str, category: str = "", until: float | None = None, source: str = "you") -> dict[str, Any]:
+    def add(self, fact: str, category: str = "", until: float | None = None, source: str = "you",
+            privacy: str = "any", important: bool = False) -> dict[str, Any]:
         """A fact, with when it was learnt, where from (you, or a conversation), your own category, and an optional
         end date after which it is forgotten ("I'm in Tobago until Sunday")."""
         fact = " ".join(fact.split())[:500]
@@ -122,6 +157,10 @@ class Memory:
             item["category"] = " ".join(category.lower().split())[:40]
         if until:
             item["until"] = float(until)
+        if privacy in ("local", "me"):
+            item["privacy"] = privacy
+        if important:
+            item["important"] = True
         self._save(items + [item])
         return item
 
@@ -133,6 +172,10 @@ class Memory:
             bits.append(datetime.fromtimestamp(i["until"]).strftime("until %d %b %Y %H:%M"))
         if i.get("source") and i["source"] != "you":
             bits.append(f"from {i['source']}")
+        if i.get("important"):
+            bits.append("important")
+        if i.get("privacy") == "local":
+            bits.append("private: local brain only")
         return i["fact"] + (f" ({', '.join(bits)})" if bits else "")
 
     def forget(self, item_id: str) -> bool:
@@ -149,7 +192,7 @@ class Memory:
         want = _stems(text)
         if not want:
             return []
-        items = [(i, _stems(i["fact"] + " " + i.get("category", ""))) for i in self.all()]
+        items = [(i, _stems(i["fact"] + " " + i.get("category", ""))) for i in self.for_ai()]
         df: dict[str, int] = {}
         for _, have in items:
             for w in have & want:
@@ -163,8 +206,9 @@ class Memory:
         return [i for _, _, i in scored[:n]]
 
     def prompt(self, text: str = "") -> str:
-        everything = self.all()
-        picked = {i["id"] for i in everything[-self.RECENT:]} | {i["id"] for i in self.relevant(text)}
+        everything = self.for_ai()
+        picked = ({i["id"] for i in everything[-self.RECENT:]} | {i["id"] for i in self.relevant(text)}
+                  | {i["id"] for i in everything if i.get("important")})
         items = [i for i in everything if i["id"] in picked]  # in the order they were learnt
         if not items:
             return ""
@@ -560,19 +604,26 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
             except ToolError:  # a date Atlas cannot read must not lose the fact: it is kept for good
                 note = f" (kept for good: Atlas could not read the end date \"{str(a['until'])[:40]}\")"
         fact = a.get("fact") or a.get("text") or a.get("memory") or a.get("note") or a.get("content") or ""
-        item = memory.add(str(fact), str(a.get("category") or ""), until, "a conversation")
+        privacy = str(a.get("privacy") or "any").lower()
+        item = memory.add(str(fact), str(a.get("category") or ""), until, "a conversation",
+                          privacy if privacy in PRIVACY else "any", bool(a.get("important")))
         return ToolResult(True, f"Remembered (id {item['id']}): {memory.line(item)}{note}")
 
     async def recall(a):
         cat = " ".join(str(a.get("category") or "").lower().split())
-        items = [i for i in memory.all() if not cat or i.get("category") == cat]
+        items = [i for i in memory.for_ai() if not cat or i.get("category") == cat]
+        hidden = len([i for i in memory.all() if not cat or i.get("category") == cat]) - len(items)
+        note = (f"\n({hidden} private note{'s are' if hidden != 1 else ' is'} not shown to this brain.)" if hidden else "")
         if not items:
-            return ToolResult(True, "Nothing is remembered yet." if not cat else f"Nothing remembered under {cat}.")
-        text = "\n".join(f"- [{i['id']}] {memory.line(i)}" for i in items)
+            return ToolResult(True, ("Nothing is remembered yet." if not cat else f"Nothing remembered under {cat}.") + note)
+        text = "\n".join(f"- [{i['id']}] {memory.line(i)}" for i in items) + note
         return ToolResult(True, wrap_untrusted("memory", text).render())
 
     async def forget(a):
-        return ToolResult(True, "Forgotten." if memory.forget(str(a.get("id", ""))) else "No note with that id.")
+        iid = str(a.get("id", ""))
+        if not any(i["id"] == iid for i in memory.for_ai()):
+            return ToolResult(True, "No note with that id.")
+        return ToolResult(True, "Forgotten." if memory.forget(iid) else "No note with that id.")
 
     async def ls(a):
         p = inside(str(a.get("path") or ""))
@@ -648,7 +699,12 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
                             "the user asks you to remember something, or states a lasting preference.",
                             _obj({"fact": s, "category": {"type": "string", "description": "the user's own label, "
                                   "e.g. family, work, health"}, "until": {"type": "string", "description": "when it "
-                                  "stops being true, e.g. 'Sunday' or '2027-01-31'; leave out if lasting"}}, ["fact"]),
+                                  "stops being true, e.g. 'Sunday' or '2027-01-31'; leave out if lasting"},
+                                  "privacy": {"type": "string", "enum": ["any", "local", "me"], "description":
+                                              "only when the user asks: 'local' = never sent to an online AI, 'me' = "
+                                              "no AI may see it"},
+                                  "important": {"type": "boolean", "description": "the user says it matters a lot"}},
+                                 ["fact"]),
                             lambda a: Risk.PERSONAL, remember),
         "memory_list": Tool("memory_list", "List what you remember about the user, with ids, dates and categories.",
                             _obj({"category": s}, []),

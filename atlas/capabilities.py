@@ -208,6 +208,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
+    {"group": "Memory", "name": "Three privacy levels for each memory: any AI, the local AI only, or only you",
+     "status": "tested", "note": "Local-only facts never go to an online brain; 'only me' facts never go to any AI and "
+     "cannot be forgotten by one. Set on the Memory screen, or by asking.",
+     "test": "test_app.py::test_private_notes_never_reach_an_online_brain"},
+    {"group": "Memory", "name": "Pin what matters: important facts are always given to the AI, however old",
+     "status": "tested", "note": "Within their privacy level.", "test": "test_builtin.py::test_three_privacy_levels_and_pinned_facts"},
     {"group": "Memory", "name": "Old facts come back when they matter: the newest 30 plus the 20 that best match the message",
      "status": "tested", "note": "Rare words count most. Checked by a recall test in the self-benchmark: 10 facts "
      "under 150 newer ones must all reach the AI when asked about.", "test": "test_builtin.py::test_old_facts_are_recalled_when_they_matter"},

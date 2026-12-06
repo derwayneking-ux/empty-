@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import brains, llm, talkstyle
+from . import brains, builtin, llm, talkstyle
 from .config import PROVIDERS, Settings
 from .security import TRUSTABLE, Risk, must_ask, needs_approval, redact
 from .tools import Tool, ToolError
@@ -366,6 +366,7 @@ class Assistant:
 
     async def _turn(self, s: Settings, provider: str, text: str, missed: list[tuple[str, str]]) -> dict[str, Any]:
         """One message, answered by one brain (with its tools)."""
+        builtin.BRAIN.set(provider)  # private notes reach only the brains allowed to see them
         if provider != self.history_provider:
             self._rebuild(provider)
         kind = PROVIDERS[provider]["kind"]
@@ -433,6 +434,7 @@ class Assistant:
         return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
 
     async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
+        builtin.BRAIN.set("")  # several brains, some online: local-only notes stay out
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
         try:
             r = await (brains.debate if debate else brains.council)(s, system_prompt(s, "" if s.guest else self.memory_note(text)), text)
@@ -465,6 +467,7 @@ class Assistant:
     async def _work_with(self, s: Settings, provider: str, instruction: str, role: str,
                          used: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
         kind, key, model = PROVIDERS[provider]["kind"], s.key_for(provider), brains.model_for(s, provider)
+        builtin.BRAIN.set(provider)
         if role in ROLE_BRIEF:
             instruction = ROLE_BRIEF[role] + "\n\n" + instruction
         history: list[dict[str, Any]] = [llm.user_message(instruction)]

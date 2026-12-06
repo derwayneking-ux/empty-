@@ -680,8 +680,19 @@ $("mcp-import").addEventListener("click", async () => {
 async function loadMemory() {
   try {
     const m = await api("/api/memory");
+    const change = async (i, body) => { try { await api("/api/memory/" + encodeURIComponent(i.id), { method: "PATCH", body }); } catch { /* gone */ } loadMemory(); };
     $("s-memory").replaceChildren(...(m.items.length ? m.items.map((i) => el("tr", {},
-      el("td", { text: i.fact }),
+      el("td", { text: (i.important ? "★ " : "") + i.fact }),
+      el("td", { class: "small" },
+        (() => {
+          const sel = el("select", { title: "Which AI may see this", onchange: (e) => change(i, { privacy: e.target.value }) },
+            el("option", { value: "any", text: "Any AI" }), el("option", { value: "local", text: "Local AI only" }),
+            el("option", { value: "me", text: "Only me" }));
+          sel.value = i.privacy || "any";
+          return sel;
+        })(),
+        el("button", { class: "small-btn", text: i.important ? "Unpin" : "Pin", title: "Pinned facts are always given to the AI",
+          onclick: () => change(i, { important: !i.important }) })),
       el("td", {}, el("button", { class: "danger", text: "Forget", onclick: async () => {
         await api(`/api/memory/${encodeURIComponent(i.id)}`, { method: "DELETE" }); loadMemory();
       } })))) : [el("tr", {}, el("td", { class: "muted", text: "Nothing yet. Say \"remember that…\" in a chat." }))]));

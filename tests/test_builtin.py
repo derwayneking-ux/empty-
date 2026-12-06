@@ -335,3 +335,30 @@ def test_memory_save_keeps_the_fact_even_with_an_odd_end_date(tmp_path):
     assert out.startswith("Remembered") and m.all()[0].get("until") is None
     out = asyncio.run(tools["memory_save"].run({"text": "Likes doubles", "until": "whenever I say so"})).output
     assert "kept for good: Atlas could not read the end date" in out and m.all()[-1]["fact"] == "Likes doubles"
+
+
+def test_three_privacy_levels_and_pinned_facts(tmp_path):
+    m = Memory(tmp_path / "m.json")
+    m.add("Likes teal")
+    secret = m.add("Bank PIN hint: grandmother's street", privacy="me")
+    health = m.add("Takes insulin twice a day", privacy="local", important=True)
+    for k in range(60):
+        m.add(f"Filler note {k}")
+    assert [i["fact"] for i in m.for_ai("groq")][:1] == ["Likes teal"] and len(m.for_ai("groq")) == 61
+    assert "Takes insulin twice a day" in [i["fact"] for i in m.for_ai("ollama")]
+    assert not any("PIN" in i["fact"] for i in m.for_ai("ollama"))  # "only me": no AI at all
+    assert "insulin" not in m.prompt("anything") and "PIN" not in m.prompt("PIN")  # no brain set: online rules
+    builtin.BRAIN.set("ollama")
+    try:
+        assert "Takes insulin twice a day" in m.prompt("hello")  # pinned: shown however old, to the local brain
+        assert "PIN" not in m.prompt("what is my bank PIN hint?")
+        tools = build_builtin_tools(m)
+        listed = asyncio.run(tools["memory_list"].run({})).output
+        assert "insulin" in listed and "PIN" not in listed and "1 private note is not shown to this brain." in listed
+        assert asyncio.run(tools["memory_forget"].run({"id": secret["id"]})).output == "No note with that id."
+    finally:
+        builtin.BRAIN.set("")
+    assert m.update(health["id"], privacy="any", important=False).get("privacy") is None
+    assert any("insulin" in i["fact"] for i in m.for_ai("groq"))
+    with pytest.raises(ToolError):
+        m.update("nope", important=True)
