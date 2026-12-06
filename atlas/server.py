@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import binascii
 import json
 import re
 import time
@@ -26,6 +27,8 @@ from .builtin import Memory, build_builtin_tools, workspace
 from .computer import build_computer_tools, diagnose, system_status
 from .productivity import Reminders, build_productivity_tools, parse_when, when_text
 from .missions import Missions
+from . import backup
+from .backup import Todos, build_todo_tools
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
@@ -62,7 +65,7 @@ ERASABLE = {
     "missions": ["missions"], "watches": ["watches.json"], "activity": ["activity.log"],
     "decisions": ["decisions.json"], "contacts": ["contacts.json"], "workflows": ["workflows.json"],
     "tool_record": ["tool_record.json", "benchmark.json"], "calendar": ["calendar.json"],
-    "camera": ["camera"],
+    "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
 }
 
 
@@ -137,6 +140,10 @@ class SettingsBody(BaseModel):
     quiet_start: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     home_place: str | None = Field(default=None, max_length=120)
+
+
+class ImportBody(BaseModel):
+    zip: str = Field(min_length=20, max_length=90_000_000)  # an Atlas export, base64
 
 
 class KeyBody(BaseModel):
@@ -231,7 +238,17 @@ async def _lifespan(app: FastAPI):
             await asyncio.sleep(30)
             await watches.loop(paused=getattr(app.state, "stopped", lambda: False))
         wtask = asyncio.get_running_loop().create_task(watch_later())
+    async def backups_daily():
+        await asyncio.sleep(60)
+        while True:
+            try:
+                await asyncio.to_thread(backup.daily_backup)
+            except Exception:  # noqa: BLE001 - a failed backup must never stop Atlas
+                pass
+            await asyncio.sleep(6 * 3600)
+    btask = asyncio.get_running_loop().create_task(backups_daily())
     yield
+    btask.cancel()
     for t in (task, wtask):
         if t:
             t.cancel()
@@ -248,6 +265,7 @@ def create_app(port: int = 8765) -> FastAPI:
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
     tools.update(build_computer_tools(assistant.look))
     reminders = Reminders(data_dir() / "reminders.json")
+    todos = Todos(data_dir() / "todos.json")
 
     missions_box: dict[str, Missions] = {}
 
@@ -286,9 +304,11 @@ def create_app(port: int = 8765) -> FastAPI:
         open_ = [f"{m['objective'][:80]} ({m['status']})" for m in missions().all()
                  if m["status"] in ("running", "planning", "interrupted", "stopped")]
         recent = [d["decision"][:100] for d in decisions.all()[-3:]]
+        to_do = [t["text"][:80] for t in todos.open()[:8]]
         return (today_text(calendar) + "\nComputer health: " + ("; ".join(bad) if bad else "all checks fine.")
                 + ("\nUnfinished missions: " + "; ".join(open_) if open_ else "")
-                + ("\nRecent decisions: " + "; ".join(recent) if recent else ""))
+                + ("\nRecent decisions: " + "; ".join(recent) if recent else "")
+                + ("\nTo-do: " + "; ".join(to_do) if to_do else ""))
 
     async def start_mission(a):
         m = missions().start(str(a.get("objective", "")), mission_note(str(a.get("objective", ""))))
@@ -301,6 +321,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_uia_tools())
     tools.update(build_local_model_tools())
     tools.update(build_source_tools())
+    tools.update(build_todo_tools(todos))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str) -> None:
@@ -478,6 +499,41 @@ def create_app(port: int = 8765) -> FastAPI:
             return ("Note: the only brain for this mission is the local AI. Small local models often fail multi-step "
                     "missions; for important ones add a stronger brain (Claude or OpenAI) in Settings.")
         return ""
+
+    # ------------------------------------------------------------------ to-dos, backups, moving to a new computer
+    @app.get("/api/todos")
+    async def todos_list() -> list[dict[str, Any]]:
+        return todos.open()
+
+    @app.get("/api/backups")
+    async def backups_list() -> list[dict[str, Any]]:
+        return backup.list_backups()
+
+    @app.post("/api/backups")
+    async def backup_now() -> dict[str, Any]:
+        name = f"atlas-{time.strftime('%Y-%m-%d-%H%M%S')}-manual.zip"
+        write_private(backup.backups_dir() / name, await asyncio.to_thread(backup.make_zip))
+        audit("backup.made", {"name": name})
+        return {"name": name, "backups": backup.list_backups()}
+
+    @app.get("/api/export")
+    async def export_all() -> Response:
+        data = await asyncio.to_thread(backup.make_zip, True)
+        audit("data.exported", {"bytes": len(data)})
+        return Response(data, media_type="application/zip",
+                        headers={"content-disposition": f'attachment; filename="atlas-export-{time.strftime("%Y-%m-%d")}.zip"'})
+
+    @app.post("/api/import")
+    async def import_all(body: ImportBody) -> dict[str, Any]:
+        try:
+            raw = base64.b64decode(body.zip, validate=True)
+            result = await asyncio.to_thread(backup.import_zip, raw)
+        except (ValueError, binascii.Error):
+            raise HTTPException(400, "That is not an Atlas export.")
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+        audit("data.imported", {"files": len(result["imported"]), "backup_before": result["backup_before"]})
+        return result | {"note": "Restart Atlas to use everything that was imported."}
 
     @app.post("/api/stop-everything")
     async def stop_everything() -> dict[str, Any]:

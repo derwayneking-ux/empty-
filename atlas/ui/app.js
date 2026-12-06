@@ -712,6 +712,23 @@ $("s-quiet-save").addEventListener("click", () => {
 });
 $("s-home-save").addEventListener("click", () => saveSettings({ home_place: $("s-home").value.trim() },
   $("s-home").value.trim() ? "Your briefing will include the weather there." : "No weather in the briefing."));
+$("backup-now").addEventListener("click", async () => {
+  try { const r = await api("/api/backups", { method: "POST", body: {} }); $("backup-msg").textContent = `Backed up: ${r.name} (${r.backups.length} backups kept).`; }
+  catch (e) { $("backup-msg").textContent = e.message; }
+});
+$("import-file").addEventListener("change", async () => {
+  const f = $("import-file").files[0];
+  if (!f) return;
+  if (!confirm(`Import ${f.name}? What Atlas knows now is backed up first.`)) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  try {
+    const r = await api("/api/import", { method: "POST", body: { zip: btoa(bin) } });
+    $("backup-msg").textContent = `Imported ${r.imported.length} files (the earlier state is in ${r.backup_before}). ${r.note}`;
+  } catch (e) { $("backup-msg").textContent = e.message; }
+  $("import-file").value = "";
+});
 $("s-voice").addEventListener("change", () => store.set("atlas.voice", $("s-voice").value));
 $("s-rate").addEventListener("change", () => store.set("atlas.rate", $("s-rate").value));
 $("s-voice-test").addEventListener("click", () => speak(`Hello, I am ${settings ? settings.assistant_name : "Atlas"}.`));

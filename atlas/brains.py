@@ -62,6 +62,7 @@ INTENTS = [
     ({"holid", "bank"}, ["public_holidays"]),
     ({"news", "headl", "happe", "lates"}, ["news_headlines"]),
     ({"down", "outag", "status", "worki"}, ["service_status"]),
+    ({"todo", "to-do", "task", "tasks", "chore", "tick"}, ["todo_add", "todo_list", "todo_done"]),
 ]
 
 

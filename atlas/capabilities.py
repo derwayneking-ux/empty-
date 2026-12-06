@@ -147,6 +147,14 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Caribbean money and holidays: TT, Jamaican, EC, Bajan dollars and more; T&T and the islands",
      "status": "tested", "note": "Rates the ECB does not publish (TTD, JMD) come from the backup source.",
      "test": "test_app.py::test_caribbean_money_and_holidays_are_understood; live: sources_check.py (USD to JMD)"},
+    {"group": "Daily", "name": "To-do list (add, list, tick off) in chat and in the daily briefing", "status": "tested",
+     "note": "", "test": "test_backup.py::test_todos"},
+    {"group": "System", "name": "A backup a day, kept for a week; back up now", "status": "tested",
+     "note": "Memory, calendar, contacts, conversations, missions, reminders, to-dos, watches, workflows, settings. "
+     "Stays on this computer; Erase my data can remove the backups too.", "test": "test_backup.py"},
+    {"group": "System", "name": "Move Atlas to a new computer: export everything, import it there", "status": "tested",
+     "note": "Export leaves the AI keys behind (they are protected for this computer). Import backs up first and "
+     "accepts only Atlas's own files.", "test": "test_backup.py::test_import_takes_only_atlas_files"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
