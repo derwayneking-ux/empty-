@@ -560,3 +560,44 @@ def test_the_check_sees_the_files_the_objective_names(dirs):
     evidence = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")[0]
     assert "Lists/fruits.txt: exists, it contains:\nkiwi\nfig\nlime" in evidence
     assert "plums.md: does not exist" in evidence
+
+
+def test_complete_only_when_every_listed_requirement_is_met(dirs):
+    # what a real small model answered: complete, although its own list shows a requirement not met
+    said = json.dumps({"requirements": [{"requirement": "a file named fruits.txt", "met": True},
+                                        {"requirement": "three fruits", "met": False}],
+                       "complete": True, "verdict": "The file exists and contains 'orange'.", "missing": []})
+
+    async def go():
+        d = director(dirs, [("RESULT: a", [{"tool": "files_write", "ok": True}])] * 6, verdict=said)
+        return await finish(d, d.start("Objective"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "failed" and "Not met: three fruits" in m["verdict"]["missing"]
+    assert m["verdict"]["requirements"][1] == {"requirement": "three fruits", "met": False}
+    report = (builtin.workspace() / m["report_file"]).read_text(encoding="utf-8")
+    assert "## Requirements checked\n- ✓ a file named fruits.txt\n- ✗ three fruits" in report
+    from atlas.missions import VERIFY_PROMPT
+    assert "list every requirement" in VERIFY_PROMPT and "every requirement is met" in VERIFY_PROMPT
+
+
+def test_atlas_counts_the_lines_the_objective_asks_for(dirs):
+    one = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"}]})
+
+    def run(text):
+        async def go():
+            async def ask_ai(system, prompt):
+                return one if "plan missions" in system else COMPLETE
+
+            async def work(prompt, role="generalist"):
+                (builtin.workspace() / "fruits.txt").write_text(text, encoding="utf-8")
+                return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+
+            builtin.workspace().mkdir(parents=True, exist_ok=True)
+            d = Missions(dirs / "missions", ask_ai, work)
+            return await finish(d, d.start("Create a text file named fruits.txt that lists three fruits, one per line."))
+        return asyncio.run(go())
+
+    m = run("orange\n")  # what a real small model wrote, and called complete
+    assert m["status"] == "failed" and "fruits.txt has 1 lines, not the 3" in m["verdict"]["verdict"]
+    assert run("apple\n\nbanana\ncherry\n")["status"] == "done"

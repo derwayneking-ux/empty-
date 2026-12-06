@@ -54,8 +54,11 @@ STEP_PROMPT = (
     "numbers or facts>'. If the step cannot be done, end with 'FAILED: <why>'.")
 
 VERIFY_PROMPT = (
-    "You verify missions. Read the objective, the real files as Atlas found them, and what each step reported. Reply "
-    "with JSON only: {\"complete\": true or false, \"verdict\": \"one or two sentences\", \"missing\": [\"...\"]}. "
+    "You verify missions. Read the objective, the real files as Atlas found them, and what each step reported. First "
+    "list every requirement of the objective (what, how many, where, in what form) and whether the real result meets "
+    "it. Reply with JSON only: {\"requirements\": [{\"requirement\": \"...\", \"met\": true or false}], "
+    "\"complete\": true or false, \"verdict\": \"one or two sentences\", \"missing\": [\"...\"]}. Complete means "
+    "every requirement is met. "
     "The real files are the truth about the files: if a file the objective asks for exists with the right contents, "
     "that part is achieved, whatever any step said; if it is missing or wrong, it is not achieved, whatever any step "
     "claimed. For the rest, say complete only if the results show it was achieved; a step that only claims success "
@@ -105,6 +108,20 @@ def _garbled(text: str, objective: str) -> bool:
             if any(x.isalpha() for x in near):
                 return True
     return False
+
+
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20}
+
+
+def _lines_wanted(objective: str) -> int:
+    """"Lists three fruits, one per line" asks for at least three lines: a count Atlas can check itself."""
+    m = re.search(r"\b(\d{1,3}|" + "|".join(NUMBER_WORDS) + r")\s+[\w .-]{1,40}?,?\s+(?:one|each)\s+(?:per|on (?:a|its "
+                  r"own)) line\b", objective, re.I)
+    if not m or len(set(NAMED_FILE.findall(objective))) != 1:  # with several files, which one is meant is unclear
+        return 0
+    n = m.group(1).lower()
+    return int(n) if n.isdigit() else NUMBER_WORDS[n]
 
 
 def _json(text: str) -> Any:
@@ -379,6 +396,13 @@ class Missions:
             v = _json(raw)
             m["verdict"] = {"complete": bool(v.get("complete")), "verdict": str(v.get("verdict", ""))[:1000],
                             "missing": [str(x)[:300] for x in v.get("missing", [])][:10]}
+            reqs = [r for r in v.get("requirements") or [] if isinstance(r, dict)]
+            unmet = [str(r.get("requirement", "a requirement"))[:300] for r in reqs if r.get("met") is not True]
+            m["verdict"]["requirements"] = [{"requirement": str(r.get("requirement", ""))[:300],
+                                             "met": r.get("met") is True} for r in reqs][:20]
+            if unmet and m["verdict"]["complete"]:  # complete only when every requirement the check listed is met
+                m["verdict"]["complete"] = False
+                m["verdict"]["missing"] = (m["verdict"]["missing"] + [f"Not met: {x}" for x in unmet])[:10]
         except (ValueError, AttributeError):
             m["verdict"] = {"complete": False, "verdict": "The check could not be read, so completion is not confirmed.",
                             "missing": []}
@@ -414,6 +438,9 @@ class Missions:
                 problems.append(f"{name} is empty")
             elif body and _garbled(body, m["objective"]):
                 problems.append(f"{name} looks garbled: its text is not in the alphabet of the request")
+            elif body and (want := _lines_wanted(m["objective"])) and len([x for x in body.splitlines() if x.strip()]) < want:
+                problems.append(f"{name} has {len([x for x in body.splitlines() if x.strip()])} lines, not the {want} "
+                                "the objective asks for")
         final = [st for st in m["steps"] if st["status"] != "replaced"]
         if final and not any(u.get("ok") for st in final for u in st["tools"]):
             problems.append("no tool did any of the work; the steps only claimed it")
@@ -475,6 +502,9 @@ class Missions:
                  f"Started {datetime.fromtimestamp(m['created']):%d %b %Y %H:%M}", ""]
         if m.get("verdict"):
             lines += ["## Verdict", m["verdict"]["verdict"]] + [f"- Missing: {x}" for x in m["verdict"]["missing"]] + [""]
+            if m["verdict"].get("requirements"):
+                lines += ["## Requirements checked"] + [f"- {'✓' if r['met'] else '✗'} {r['requirement']}"
+                                                        for r in m["verdict"]["requirements"]] + [""]
         lines.append("## Steps")
         for s in m["steps"]:
             tools = ", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none"

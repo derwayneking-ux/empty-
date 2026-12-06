@@ -48,13 +48,15 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},
     {"group": "Missions", "name": "Completion is checked against facts, not just the AI's word", "status": "tested",
      "note": "The check sees the real contents of the files the tools wrote; files the objective names must exist, "
-     "must not be empty and must not be garbled, and some tool must have done the work, or the mission is not complete "
-     "whatever the AI concludes. A check whose own words say the objective was not achieved cannot call it complete. "
-     "All found by the real-AI check, where a small model called missions complete with no file, an empty file and "
-     "a file of garbled Thai letters.",
+     "must not be empty or garbled and must have the number of lines the objective asks for, and some tool must have "
+     "done the work, or the mission is not complete whatever the AI concludes. The check lists every requirement and "
+     "whether it is met; complete means all are met, and a check whose own words say the objective was not (or only "
+     "partially) achieved cannot call it complete. All found by the real-AI soak, where a small model called missions "
+     "complete with no file, an empty file, garbled text, control characters and one fruit instead of three.",
      "test": "test_missions.py::test_atlas_checks_the_facts_itself_whatever_the_ai_concludes, "
      "test_the_check_sees_the_real_files_not_just_claims, test_empty_or_garbled_files_are_not_finished_work, "
-     "test_a_check_that_says_not_achieved_is_not_complete"},
+     "test_a_check_that_says_not_achieved_is_not_complete, test_complete_only_when_every_listed_requirement_is_met, "
+     "test_atlas_counts_the_lines_the_objective_asks_for"},
     {"group": "Missions", "name": "Adaptive planning: a new plan for the rest when a step keeps failing", "status": "tested",
      "note": "Up to two new plans per mission; the failed step stays in the report, marked replaced.",
      "test": "test_missions.py::test_a_failed_step_leads_to_a_new_plan_that_avoids_it"},
