@@ -1,0 +1,25 @@
+"""Offline speech-to-text: the parts that do not need Windows (the real recogniser runs in windows_stt_check.py)."""
+
+from __future__ import annotations
+
+import sys
+import wave
+
+import pytest
+
+from atlas import stt
+from atlas.tools import ToolError
+
+
+def test_only_plain_wav_recordings(tmp_path):
+    good = tmp_path / "a.wav"
+    with wave.open(str(good), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(b"\0\0" * 32000)
+    assert stt.check_wav(good) == 2.0
+    (tmp_path / "b.wav").write_bytes(b"not a recording")
+    with pytest.raises(ToolError, match="not a WAV"):
+        stt.check_wav(tmp_path / "b.wav")
+    if sys.platform != "win32":
+        with pytest.raises(ToolError, match="Windows only"):
+            stt.transcribe(good)

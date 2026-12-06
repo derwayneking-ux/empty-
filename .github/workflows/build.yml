@@ -96,6 +96,8 @@ jobs:
         run: python tests/windows_audio_check.py
       - name: Real clipboard history (kept, private copies and passwords left out)
         run: python tests/windows_clipboard_check.py
+      - name: Real offline speech-to-text (a Windows voice speaks, the Windows recogniser listens)
+        run: python tests/windows_stt_check.py
 
   windows-installer:
     needs: tests

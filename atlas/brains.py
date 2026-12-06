@@ -83,6 +83,7 @@ INTENTS = [
     ({"cover", "thumb", "artwo", "poste", "image", "pictu", "graph"}, ["cover_make"]),
     ({"audio", "audib", "narra", "read", "aloud", "voice", "voices", "recor", "podca", "cast"},
      ["audiobook_make", "script_read", "voices_list"]),
+    ({"trans", "recor", "dicta", "wav", "audio", "speec", "offli"}, ["transcribe_offline", "meeting_notes"]),
     ({"light", "lamp", "switc", "fan", "therm", "heat", "air", "aircon", "devic", "smart", "home", "scene", "tv",
       "turn", "dim", "brigh"}, ["home_devices", "home_control"]),
     ({"music", "song", "play", "pause", "track", "volum", "louder", "quiet", "mute", "skip"}, ["media_control"]),
