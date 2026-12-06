@@ -69,10 +69,11 @@ OTHER_LANGUAGE = re.compile(
     r"translat|language|alphabet|unicode|emoji|\b(arabic|chinese|mandarin|cantonese|japanese|korean|thai|hindi|hebrew|"
     r"greek|russian|ukrainian|bulgarian|serbian|cyrillic|bengali|tamil|telugu|urdu|persian|farsi|amharic|georgian|"
     r"armenian|khmer|lao|burmese|sinhala|nepali|punjabi|gujarati|marathi|kannada|malayalam)\b", re.I)
+RARE_BUT_FINE = set("ȘșȚțǍǎǏǐǑǒǓǔǕǖǗǘǙǚǛǜ")
 TYPOGRAPHY = set("–—‘’‚“”„•…°©®™€£¥¢×÷±·§¶†‡′″¿¡")  # marks English text uses; anything else stuck to letters is junk
 # The check's own words saying the objective was not reached, whatever its "complete" field says.
 SAYS_NOT_DONE = re.compile(r"\bnot\s+(?:been\s+)?(?:fully\s+|entirely\s+|completely\s+|yet\s+)?(?:achieved|complete|"
-                           r"completed|met|done|fulfilled|accomplished|finished)\b|\bincomplete\b", re.I)
+                           r"completed|met|done|fulfilled|accomplished|finished)\b|\bincomplete\b|\b(?:partially|partly)\b", re.I)
 WRITE_TOOLS = {"files_write", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "files_move", "message_draft",
                "calendar_export", "files_restore"}
 
@@ -87,6 +88,9 @@ def _garbled(text: str, objective: str) -> bool:
         return False
     foreign = sum(1 for c in letters if not unicodedata.name(c, "").startswith("LATIN"))
     if foreign / len(letters) > 0.3:
+        return True
+    # rare letters English text never uses, such as a stray "Ʋ" line (Romanian and pinyin letters are fine)
+    if any(0x180 <= ord(c) <= 0x24F and c not in RARE_BUT_FINE for c in letters):
         return True
     # stray symbols stuck to letters, such as "¦ntara" or "¨ananas«strawberries", where a small model's line breaks
     # came out as junk; common typographic marks are fine
