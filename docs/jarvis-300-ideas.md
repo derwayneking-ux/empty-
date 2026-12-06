@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 111 |
+| 🆕 New this session | 113 |
 | ◐ Partly | 46 |
-| ⏳ Not yet (free to build) | 35 |
+| ⏳ Not yet (free to build) | 33 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -104,7 +104,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 86 | Mission timeline. | ✅ In Atlas, tested |  |
 | 87 | Accessibility. | ◐ Partly |  |
 | 88 | First-time tour. | 🆕 New this session | a seven-stop tour after the welcome; again from Ctrl+K |
-| 89 | Tray icon with status. | ⏳ Not yet (free to build) |  |
+| 89 | Tray icon with status. | 🆕 New this session | tray icon with state and menu; real check in CI |
 | 90 | Other languages. | ◐ Partly |  |
 | 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |
 | 92 | Code signing. | 💲 Paid: not without your OK | needs a certificate |
@@ -201,7 +201,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A79 | Follow-ups you asked for. | ✅ In Atlas, tested |  |
 | A80 | A proactivity dial. | 🆕 New this session | quiet, normal or eager in Settings |
 | A81 | Offline brain with Ollama. | ✅ In Atlas, tested | Ollama |
-| A82 | Offline speech-to-text. | ⏳ Not yet (free to build) |  |
+| A82 | Offline speech-to-text. | 🆕 New this session | Windows recogniser, offline; real check in CI heard every word |
 | A83 | Offline voice. | ✅ In Atlas, tested |  |
 | A84 | Local or cloud, chosen per request. | ✅ In Atlas, tested |  |
 | A85 | Offline memory search. | ✅ In Atlas, tested |  |

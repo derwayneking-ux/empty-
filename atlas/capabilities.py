@@ -237,6 +237,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "No release that scores worse: every listed capability must name a test that exists, and the list never quietly shrinks",
      "status": "tested", "note": "Checked on every build; a claim without a real test fails it.",
      "test": "test_capabilities_honest.py::test_every_capability_names_a_test_that_exists"},
+    {"group": "System", "name": "Atlas in the Windows notification area: its state in the tooltip; Open, Stop everything, Turn off",
+     "status": "tested", "note": "Stopped with Atlas, so it never keeps the app running; the installed app is checked for it.",
+     "test": "windows_control_check.py (a real tray icon, in CI)"},
     {"group": "System", "name": "Offline switch: only the AI on this computer, and nothing goes online",
      "status": "tested", "note": "Lookups, web pages, online brains and the Telegram bot are skipped; the offline "
      "library, files and memory still work.", "test": "test_modes.py::test_offline_and_private_in_the_app"},
@@ -315,6 +318,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "and with no AI key.", "test": "test_instant.py::test_instant_commands_do_not_ask_an_ai"},
     {"group": "Voice", "name": "An orb that shows Atlas listening, thinking or speaking; an optional spoken 'On it'",
      "status": "tested", "note": "The acknowledgement is off unless you turn it on (Settings).", "test": "robot: push to talk and mini mode"},
+    {"group": "Voice", "name": "Offline speech-to-text with the recogniser built into Windows: a WAV recording becomes text, nothing sent anywhere",
+     "status": "tested", "note": "In CI a Windows voice said a sentence and the recogniser heard every word, offline. "
+     "Accents it was not trained on will do worse.", "test": "test_stt.py::test_only_plain_wav_recordings; windows_stt_check.py (real, in CI)"},
     {"group": "Voice", "name": "Speech that starts at once: long answers are spoken sentence by sentence",
      "status": "tested", "note": "Browsers no longer stop long answers part way.", "test": "robot: push to talk and mini mode"},
     {"group": "Voice", "name": "Waits for a real pause before sending what you said (it does not cut you off)",
