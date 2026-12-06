@@ -328,7 +328,21 @@ async def encyclopedia(topic: str, lang: str = "en") -> str:
     lang = lang if re.fullmatch(r"[a-z]{2,3}", str(lang or "")) else "en"
     if not topic:
         raise ToolError("About what?")
-    r, by = await first_answer(ENCYCLOPEDIA, topic=topic, lang=lang)
+    from . import library
+
+    try:
+        r, by = await first_answer(ENCYCLOPEDIA, topic=topic, lang=lang)
+    except ToolError:
+        hits = library.search(topic, 1)  # no internet: the offline library, if it has the topic
+        if hits and any(w in hits[0]["title"].lower() for w in topic.lower().split() if len(w) > 2):
+            h = hits[0]
+            return (f"{h['title']}: {h['passage']}\nSource: Atlas's offline library ({h['url']}); no source answered "
+                    "just now.")
+        raise
+    try:
+        library.keep(r["title"], r["text"], r["url"], by, full=False)  # every lookup also goes in the library
+    except OSError:
+        pass
     return f"{r['title']}: {r['text']}\nSource: {by}, {r['url']}"
 
 

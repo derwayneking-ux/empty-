@@ -366,3 +366,12 @@ def test_trying_a_brain_before_switching(tmp_path, monkeypatch):
         assert r["checks"][1]["detail"].startswith("did not use the tool")
         assert c.post("/api/brains/test", headers=h, json={"provider": "openai"}).status_code == 400  # no key
         assert c.get("/api/settings").json()["provider"] == ""  # testing does not switch
+
+
+def test_next_step_guesses_follow_what_worked():
+    from atlas.agent import next_steps
+
+    assert next_steps([{"tool": "research_report", "ok": True}, {"tool": "calendar_add", "ok": True}]) == [
+        "Make slides from this report", "Give me the five most important points", "Remind me 30 minutes before it"]
+    assert next_steps([{"tool": "calendar_add", "ok": False}]) == []  # nothing to follow up on what failed
+    assert next_steps([{"tool": "calculate", "ok": True}]) == []

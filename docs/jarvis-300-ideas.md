@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 77 |
+| 🆕 New this session | 79 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 62 |
+| ⏳ Not yet (free to build) | 60 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -192,7 +192,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A70 | Voice shortcuts with no thinking delay. | ⏳ Not yet (free to build) |  |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
 | A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |
-| A73 | Guesses your next step. | ⏳ Not yet (free to build) |  |
+| A73 | Guesses your next step. | 🆕 New this session | next-step buttons under answers, never done by themselves |
 | A74 | Deadline guardian. | ◐ Partly |  |
 | A75 | Spots routines worth automating. | 🆕 New this session | repeated requests become a workflow offer |
 | A76 | Brings up the right notes at the right time. | 🆕 New this session | before an event, the memories that match it, on Home |
@@ -206,7 +206,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A84 | Local or cloud, chosen per request. | ✅ In Atlas, tested |  |
 | A85 | Offline memory search. | ✅ In Atlas, tested |  |
 | A86 | Offline screen vision. | 🆕 New this session | a local model that can see |
-| A87 | Offline knowledge library. | ⏳ Not yet (free to build) |  |
+| A87 | Offline knowledge library. | 🆕 New this session | library_save keeps whole articles; lookups kept too; works offline |
 | A88 | Use your graphics card. | 💻 Needs your laptop or hardware |  |
 | A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
 | A90 | Private mode switch. | ◐ Partly |  |

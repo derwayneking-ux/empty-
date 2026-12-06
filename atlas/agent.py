@@ -44,6 +44,41 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
                  "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
                  "story_timeline", "story_check"}
+# Guesses at the next step, from what Atlas just did: offered as buttons under the answer, never done by themselves
+NEXT_STEPS = {
+    "research_report": ["Make slides from this report", "Give me the five most important points"],
+    "summarize": ["Turn this into a to-do list"],
+    "meeting_notes": ["Add the action items to my to-do list"],
+    "calendar_add": ["Remind me 30 minutes before it"],
+    "contact_save": ["Show my contacts"],
+    "files_write": ["Read that file back to me"],
+    "doc_word": ["Make slides from it too"],
+    "doc_slides": ["Add speaker notes to the slides"],
+    "weather": ["What about tomorrow?"],
+    "news_headlines": ["Summarise the first story"],
+    "spend_add": ["How much have I spent this week?"],
+    "habit_done": ["Show my habit streaks"],
+    "study_cards": ["Quiz me on these"],
+    "critique": ["Rewrite the opening with those notes"],
+    "story_add": ["Check my story for continuity"],
+    "story_event": ["Show the story's timeline"],
+    "social_drafts": ["Make a launch kit for it"],
+    "system_diagnose": ["Fix what is safe to fix"],
+    "reminder_add": ["Show my reminders"],
+    "goal_set": ["Show my goals"],
+    "library_save": ["Search my offline library"],
+    "currency_convert": ["And in US dollars?"],
+}
+
+
+def next_steps(used: list[dict[str, Any]], limit: int = 3) -> list[str]:
+    out: list[str] = []
+    for u in used:
+        if u.get("ok"):
+            out += [x for x in NEXT_STEPS.get(u.get("tool", ""), []) if x not in out]
+    return out[:limit]
+
+
 SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
 
@@ -125,6 +160,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Look up today's exchange rate from {args.get('from', '?')} to {args.get('to', '?')}."
     if tool == "word_define":
         return f"Look up the word \"{args.get('word', '?')}\" (Wiktionary, or the Free Dictionary)."
+    if tool == "library_save":
+        return f"Download the encyclopedia article on \"{args.get('topic', '?')}\" to keep it for offline reading."
     if tool == "encyclopedia":
         return f"Look up \"{args.get('topic', '?')}\" on Wikipedia."
     if tool == "public_holidays":
@@ -447,7 +484,8 @@ class Assistant:
                 and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
             self.history.pop(0)  # history must start with a plain user message
         self._save()
-        return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain}
+        return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain,
+                "next": next_steps(used)}
 
     async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
         builtin.BRAIN.set("")  # several brains, some online: local-only notes stay out

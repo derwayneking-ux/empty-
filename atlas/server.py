@@ -35,6 +35,7 @@ from .story import Bible, build_story_tools
 from .triggers import Triggers, build_trigger_tools, event_of
 from .studio import build_studio_tools
 from .notes import build_notes_tools
+from .library import build_library_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -76,7 +77,7 @@ ERASABLE = {
     "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
-    "story_bible": ["story.json"], "writing_style": ["style.json"], "triggers": ["triggers.json"],
+    "story_bible": ["story.json"], "writing_style": ["style.json"], "offline_library": ["library"], "triggers": ["triggers.json"],
     "ai_usage": ["usage.json", "trust.json"],
 }
 
@@ -444,6 +445,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_story_tools(Bible(data_dir() / "story.json")))
     tools.update(build_studio_tools(data_dir(), assistant.ask_ai))
     tools.update(build_notes_tools(assistant.ask_ai))
+    tools.update(build_library_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:

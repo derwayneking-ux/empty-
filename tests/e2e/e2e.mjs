@@ -226,6 +226,8 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       if (!(await card.textContent()).includes(`notes/round-${round}.txt`)) throw new Error("card does not name the file");
       await card.getByRole("button", { name: "Allow once" }).click();
       await lastAnswer().filter({ hasText: `Saved notes` }).waitFor();
+      // a guess at the next step: a button under the answer, never done by itself
+      await page.locator(".next-steps button", { hasText: "Read that file back to me" }).last().waitFor();
     });
     await step("file read", async () => {
       await say(`read file notes/round-${round}.txt`);

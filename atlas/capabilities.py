@@ -220,6 +220,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "From what Atlas kept; ask for any year.", "test": "test_life.py::test_the_year_in_review"},
     {"group": "Daily", "name": "Your best hours, in the weekly review", "status": "tested",
      "note": "From your own actions in the activity log, over 30 days.", "test": "test_suggest.py::test_best_hours_from_the_activity_log"},
+    {"group": "Daily", "name": "Next-step buttons under an answer, from what Atlas just did", "status": "tested",
+     "note": "After a report: make slides; after an event: a reminder before it. A guess you can press, never done by itself.",
+     "test": "test_brains.py::test_next_step_guesses_follow_what_worked; robot: file write (asks)"},
     {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
      "note": "Quiet: no suggestions, computer-health alerts only in the log. Eager: suggestions also pop up once a day. "
      "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
@@ -253,6 +256,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Memory", "name": "Old facts come back when they matter: the newest 30 plus the 20 that best match the message",
      "status": "tested", "note": "Rare words count most. Checked by a recall test in the self-benchmark: 10 facts "
      "under 150 newer ones must all reach the AI when asked about.", "test": "test_builtin.py::test_old_facts_are_recalled_when_they_matter"},
+    {"group": "Sources", "name": "Offline knowledge library: whole encyclopedia articles kept on this computer, searchable with no internet",
+     "status": "tested", "note": "Save a topic while online; every lookup is kept in short too; with no internet the "
+     "encyclopedia answers from the library and says so.", "test": "test_sources.py::test_the_offline_library"},
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},

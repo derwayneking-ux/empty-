@@ -44,7 +44,8 @@ def internet(routes: dict[str, object], seen: list[str] | None = None):
 
 
 @pytest.fixture(autouse=True)
-def fresh(monkeypatch):
+def fresh(monkeypatch, tmp_path):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))  # lookups are also kept in the offline library
     sources.forget()
     yield
 
@@ -201,3 +202,30 @@ def test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline(monkeypatc
     sources._failed_at.clear()
     with pytest.raises(ToolError, match="No source answered"):
         asyncio.run(sources.convert(100, "USD", "EUR"))
+
+
+def test_the_offline_library(monkeypatch):
+    from atlas import library
+
+    article = {"query": {"pages": {"1": {"title": "Steelpan", "extract":
+               "The steelpan is a percussion instrument from Trinidad and Tobago.\n\n== History ==\n"
+               "Pans were made from oil drums in the 1930s and 1940s in Laventille."}}}}
+    use(monkeypatch, {"en.wikipedia.org/w/rest.php": {"pages": [{"key": "Steelpan", "title": "Steelpan"}]},
+                      "en.wikipedia.org/w/api.php": article})
+    tools = library.build_library_tools()
+    out = asyncio.run(tools["library_save"].run({"topic": "steel pan"})).output
+    assert out.startswith("Kept for offline reading: Steelpan (") and "Wikipedia (whole article)" in out
+    assert tools["library_save"].risk({}) is Risk.EXTERNAL and tools["library_search"].risk({}) is Risk.READ
+    # no internet now: the library still answers, and the encyclopedia falls back to it
+    sources.forget()
+    use(monkeypatch, {"en.wikipedia.org": 503, "www.wikidata.org": 503})
+    found = asyncio.run(tools["library_search"].run({"query": "oil drums Laventille"})).output
+    assert "Pans were made from oil drums" in found and "<untrusted_content" in found
+    text = asyncio.run(sources.encyclopedia("steelpan"))
+    assert text.startswith("Steelpan: ") and "Atlas's offline library" in text and "no source answered" in text
+    with pytest.raises(ToolError, match="No source answered"):
+        asyncio.run(sources.encyclopedia("quantum chromodynamics"))  # not kept: no guessing
+    assert "Steelpan (whole article" in asyncio.run(tools["library_list"].run({})).output
+    # a later summary lookup does not replace the whole article
+    library.keep("Steelpan", "short", "u", "Wikipedia", full=False)
+    assert library.articles()[0]["full"] is True

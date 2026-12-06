@@ -29,7 +29,7 @@ FILES = ["settings.json", "memory.json", "calendar.json", "contacts.json", "conv
          "mcp_servers.json", "reminders.json", "todos.json", "tool_record.json", "watches.json", "workflows.json",
          "undo.json", "benchmark.json", "spending.json", "habits.json", "ideas.json", "journal.json", "goals.json", "feedback.json",
          "story.json", "usage.json", "style.json", "trust.json", "triggers.json"]
-FOLDERS = ["missions", "conversations"]
+FOLDERS = ["missions", "conversations", "library"]
 KEEP_DAYS = 7
 MAX_IMPORT = 60 * 1024 * 1024
 SECRET_SETTINGS = ("keys", "mail_password")

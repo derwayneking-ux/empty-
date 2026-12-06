@@ -373,6 +373,10 @@ async function send(text) {
     const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked, debate: $("debate").checked } });
     wait.remove();
     addMessage("assistant", r.answer, r.tools, r.brain);
+    if (r.next && r.next.length) {  // a guess at the next step: a button, never done by itself
+      $("messages").append(el("div", { class: "chips next-steps" }, ...r.next.map((t) =>
+        el("button", { class: "chip", text: t, onclick: (e) => { e.target.parentElement.remove(); send(t); } }))));
+    }
     if ($("speak").checked) speak(r.answer, () => { if ($("handsfree").checked) listen(); });
     else if ($("handsfree").checked) listen();
   } catch (e) {
