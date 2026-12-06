@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 33 |
+| 🆕 New this session | 37 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 106 |
+| ⏳ Not yet (free to build) | 102 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -124,7 +124,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A2 | Check its own work. | ✅ In Atlas, tested |  |
 | A3 | Compare several plans before choosing. | ⏳ Not yet (free to build) |  |
 | A4 | Learn from mistakes. | ✅ In Atlas, tested |  |
-| A5 | Say how sure it is. | ⏳ Not yet (free to build) |  |
+| A5 | Say how sure it is. | 🆕 New this session |  |
 | A6 | Ask itself several times for important answers. | ✅ In Atlas, tested |  |
 | A7 | Break big goals into a mission tree. | ◐ Partly |  |
 | A8 | A budget for every mission. | ◐ Partly |  |
@@ -251,7 +251,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A129 | Recovery playbook for frozen apps. | ⏳ Not yet (free to build) |  |
 | A130 | Replay what it did. | ✅ In Atlas, tested |  |
 | A131 | A written rulebook. | ✅ In Atlas, tested |  |
-| A132 | Tripwires. | ⏳ Not yet (free to build) |  |
+| A132 | Tripwires. | 🆕 New this session |  |
 | A133 | An independent watchdog. | ◐ Partly |  |
 | A134 | Only the tools a job needs. | ✅ In Atlas, tested |  |
 | A135 | Autonomy by category. | ⏳ Not yet (free to build) |  |
@@ -313,10 +313,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A191 | "Why did you do that?" | ✅ In Atlas, tested |  |
 | A192 | Teaching mode. | ⏳ Not yet (free to build) |  |
 | A193 | Personality settings. | ✅ In Atlas, tested |  |
-| A194 | Honest pushback. | ⏳ Not yet (free to build) |  |
+| A194 | Honest pushback. | 🆕 New this session |  |
 | A195 | Goals board. | 🆕 New this session |  |
 | A196 | A trust ladder. | ⏳ Not yet (free to build) |  |
 | A197 | "While you were away" | 🆕 New this session | on Home |
-| A198 | Guest mode. | ⏳ Not yet (free to build) |  |
+| A198 | Guest mode. | 🆕 New this session |  |
 | A199 | Clear about its limits. | ✅ In Atlas, tested | the Capabilities page |
 | A200 | Yearly roadmap review. | ⏳ Not yet (free to build) |  |

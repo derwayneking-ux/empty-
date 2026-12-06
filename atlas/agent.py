@@ -36,6 +36,13 @@ ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and com
               "operator": "You are the computer operator: work the apps carefully, check the screen after each action.",
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 DENIED = "The user did not allow this."
+GUEST = "Guest mode is on: Atlas does not read or change the owner's personal things (memory, contacts, journal...)."
+GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", "contact_find", "call_start",
+                 "email_send", "message_draft", "journal_add", "journal_read", "spend_add", "spend_report", "habit_done",
+                 "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
+                 "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
+                 "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
+                 "reminder_list", "undo_last", "files_restore"}
 SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
 
@@ -167,6 +174,8 @@ def system_prompt(s: Settings, memory_note: str = "") -> str:
         f"You are {s.assistant_name}, a capable personal assistant running on the user's own computer.{who}\n"
         f"It is now {now}.\n"
         "Be warm, direct and concise. Say plainly when you don't know something or can't do it; never invent results.\n"
+        "When an answer rests on a guess or on one source, say how sure you are (for example 'fairly sure' or 'not "
+        "sure: check this'). If the user's plan or belief looks wrong or risky, say so politely and why, then help.\n"
         "Use your tools whenever they make the answer better: calculate for any arithmetic, web_search and web_read "
         "for current facts, files_* for the user's files in Atlas's folder, memory_save when the user asks you to "
         "remember something, and the MCP tools (mcp_servers, mcp_tools, mcp_call) for other apps the user connected. "
@@ -190,6 +199,7 @@ class Assistant:
         self.transcript: list[dict[str, Any]] = []  # what the window shows
         self.approvals: dict[str, Approval] = {}
         self.stopped: Callable[[], bool] = lambda: False  # Stop everything; set by the server
+        self.tripped: Callable[[str], None] = lambda why: None  # a tripwire went off; the server stops everything
         self.lock = asyncio.Lock()
         self._load()
 
@@ -231,7 +241,15 @@ class Assistant:
         self.audit("approval.allowed" if allow else "approval.denied", {"tool": a.tool, "arguments": a.arguments})
         return True
 
+    TRIPWIRE = (8, 60.0)  # this many permission requests within this many seconds: something is wrong, stop
+
     async def _ask(self, tool: str, args: dict[str, Any], risk: Risk) -> bool:
+        now = time.time()
+        self.asked_at = [t for t in getattr(self, "asked_at", []) if now - t < self.TRIPWIRE[1]] + [now]
+        if len(self.asked_at) > self.TRIPWIRE[0]:  # a tripwire: a runaway or manipulated AI asks again and again
+            self.asked_at = []
+            self.tripped(f"{self.TRIPWIRE[0] + 1} permission requests within {self.TRIPWIRE[1]:g} seconds (the last for {tool})")
+            return False
         loop = asyncio.get_running_loop()
         a = Approval(uuid.uuid4().hex[:12], tool, args, risk.value, time.time(), loop.create_future())
         self.approvals[a.id] = a
@@ -272,6 +290,8 @@ class Assistant:
     async def run_tool(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
         if self.stopped():  # Stop everything: no tool runs, reading included, until the user unlocks
             return self.STOPPED, True
+        if self.settings().guest and name in GUEST_BLOCKED:  # guest mode: someone else is using the computer
+            return GUEST, True
         tool = self.tools.get(name)
         if tool is None:
             return f"There is no tool called {name}.", True
@@ -344,7 +364,7 @@ class Assistant:
         kind = PROVIDERS[provider]["kind"]
         key, model = s.key_for(provider), brains.model_for(s, provider)
         specs = [t.spec() for t in self.tools.values()]
-        system = system_prompt(s, self.memory_note())
+        system = system_prompt(s, "" if s.guest else self.memory_note())  # a guest is not told the owner's notes
         if provider in brains.SMALL_CONTEXT:
             last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
             specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
@@ -408,7 +428,7 @@ class Assistant:
     async def _council(self, s: Settings, text: str, debate: bool = False) -> dict[str, Any]:
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
         try:
-            r = await (brains.debate if debate else brains.council)(s, system_prompt(s, self.memory_note()), text)
+            r = await (brains.debate if debate else brains.council)(s, system_prompt(s, "" if s.guest else self.memory_note()), text)
         except Exception:
             self.transcript.pop()
             raise
@@ -447,7 +467,7 @@ class Assistant:
         if provider in brains.SMALL_CONTEXT:
             specs = brains.pick_tools(specs, instruction)
         for _ in range(MAX_STEPS):
-            reply = await llm.complete(provider, key, model, system_prompt(s, self.memory_note()), history, specs)
+            reply = await llm.complete(provider, key, model, system_prompt(s, "" if s.guest else self.memory_note()), history, specs)
             history.append(reply.assistant_message)
             if not reply.tool_calls:
                 return reply.text, used

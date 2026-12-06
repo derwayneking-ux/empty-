@@ -115,6 +115,7 @@ class Settings:
     quiet_start: str = ""         # quiet hours, "22:00" to "07:00": reminders and alerts wait; "" = off
     quiet_end: str = ""
     home_place: str = ""          # for the weather in the daily briefing (looked up online); "" = none
+    guest: bool = False           # guest mode: someone else uses the computer; personal things are off limits
 
     # ------------------------------------------------------------------ files
     @classmethod
@@ -170,7 +171,7 @@ class Settings:
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
             "verify_answers": self.verify_answers, "simulate": self.simulate,
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
-            "home_place": self.home_place,
+            "home_place": self.home_place, "guest": self.guest,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),
             "active_provider": active, "active_model": self.active_model(),
             "providers": [{"id": k, "label": v["label"], "default_model": v["model"], "key_url": v["key_url"],

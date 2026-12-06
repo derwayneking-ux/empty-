@@ -143,6 +143,7 @@ class SettingsBody(BaseModel):
     quiet_start: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     home_place: str | None = Field(default=None, max_length=120)
+    guest: bool | None = None
 
 
 class FeedbackBody(BaseModel):
@@ -586,6 +587,18 @@ def create_app(port: int = 8765) -> FastAPI:
             raise HTTPException(400, str(exc))
         audit("data.imported", {"files": len(result["imported"]), "backup_before": result["backup_before"]})
         return result | {"note": "Restart Atlas to use everything that was imported."}
+
+    def tripwire(why: str) -> None:  # the assistant saw something wrong: stop everything and say why
+        state["stopped"] = True
+        write_private(stop_flag, json.dumps({"at": time.time(), "tripwire": why}))
+        for m in missions().all():
+            if m["status"] in ("planning", "running", "verifying"):
+                missions().stop(m["id"])
+        assistant.deny_all()
+        alert(f"Atlas stopped itself (a tripwire): {why}. Look at the Activity page, then unlock if all is well.")
+        audit("stop.tripwire", {"why": why})
+
+    assistant.tripped = tripwire
 
     @app.post("/api/stop-everything")
     async def stop_everything() -> dict[str, Any]:

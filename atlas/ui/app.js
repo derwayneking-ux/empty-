@@ -67,6 +67,7 @@ async function refreshStatus() {
     $("brand-name").textContent = settings.assistant_name;
     document.title = settings.assistant_name;
     $("brand-status").textContent = settings.active_provider ? "Online" : "Needs an AI key";
+    $("guest-tag").classList.toggle("hidden", !settings.guest);
     $("status-dot").className = "dot " + (settings.active_provider ? "on" : "bad");
     const p = settings.providers.find((x) => x.id === settings.active_provider);
     $("status-brain").textContent = p ? (settings.provider ? `Brain: ${p.label}` : "Brain: automatic") : "";
@@ -437,6 +438,7 @@ const COMMANDS = [
   ["Switch light or dark theme", () => { store.set("atlas.theme", store.get("atlas.theme", "dark") === "light" ? "dark" : "light"); applyTheme(); }],
   ["Read answers aloud on or off", () => { $("speak").checked = !$("speak").checked; $("speak").dispatchEvent(new Event("change")); }],
   ["Back up now", () => { show("settings"); $("backup-now").click(); }],
+  ["Guest mode on or off", () => saveSettings({ guest: !(settings && settings.guest) }, settings && settings.guest ? "Guest mode off." : "Guest mode on.")],
   ["Prepare my day", () => askFromPalette("Prepare my day.")],
   ["What's wrong with my computer?", () => askFromPalette("Find out what's wrong with my computer.")],
 ];
@@ -831,6 +833,7 @@ function loadSettings() {
   $("s-quiet-end").value = settings.quiet_end || "";
   $("s-home").value = settings.home_place || "";
   $("s-light").checked = store.get("atlas.theme", "dark") === "light";
+  $("s-guest").checked = !!settings.guest;
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -844,6 +847,8 @@ $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
   $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
+$("s-guest").addEventListener("change", () => saveSettings({ guest: $("s-guest").checked },
+  $("s-guest").checked ? "Guest mode on: your personal things are off limits." : "Guest mode off."));
 $("s-quiet-save").addEventListener("click", () => {
   const a = $("s-quiet-start").value, b = $("s-quiet-end").value;
   if (!!a !== !!b) { settingsMsg("Give both times, or leave both empty.", true); return; }

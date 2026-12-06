@@ -561,3 +561,53 @@ def test_while_you_were_away(tmp_path, monkeypatch):
         assert [(x["kind"], x["text"]) for x in got] == [("reminder", "Reminder: water the plants"),
                                                          ("stop", "Stop everything was pressed.")]
         assert c.get(f"/api/away?since={_t.time() + 1}", headers=h).json() == []  # after "Got it": nothing new
+
+
+def test_a_tripwire_stops_everything_when_permission_is_asked_again_and_again(tmp_path, monkeypatch):
+    import asyncio
+
+    from fastapi.testclient import TestClient
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    app = create_app()
+    a = app.state.assistant
+    import atlas.agent as agent_mod
+    monkeypatch.setattr(agent_mod, "APPROVAL_WAIT", 0.01)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        async def many():
+            return [await a.run_tool("files_write", {"path": f"f{i}.txt", "content": "x"}) for i in range(10)]
+        out = asyncio.run(many())
+        assert c.get("/api/health").json()["stopped"] is True  # it stopped itself
+        assert out[-1][0].startswith("Atlas is stopped")
+        alerts = c.get("/api/alerts").json()
+        assert any("a tripwire" in x["text"] for x in alerts)
+        assert any(e["action"] == "stop.tripwire" for e in c.get("/api/activity").json())
+
+
+def test_guest_mode_keeps_personal_things_off_limits(tmp_path, monkeypatch):
+    import asyncio
+
+    from fastapi.testclient import TestClient
+
+    from atlas.agent import GUEST, system_prompt
+    from atlas.config import Settings
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    h = {"x-atlas-client": "1"}
+    app = create_app()
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        a = app.state.assistant
+        asyncio.run(a.run_tool("memory_save", {"fact": "My PIN hint is the dog's name"}))
+        assert c.post("/api/settings", json={"guest": True}, headers=h).json()["guest"] is True
+        assert asyncio.run(a.run_tool("memory_list", {})) == (GUEST, True)
+        assert asyncio.run(a.run_tool("journal_read", {}))[0] == GUEST
+        assert asyncio.run(a.run_tool("calculate", {"expression": "2+2"}))[1] is False  # ordinary help still works
+        c.post("/api/settings", json={"guest": False}, headers=h)
+        assert "dog's name" in asyncio.run(a.run_tool("memory_list", {}))[0]
+    s = Settings()
+    assert "say how sure you are" in system_prompt(s) and "say so politely and why" in system_prompt(s)

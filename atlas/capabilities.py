@@ -82,6 +82,12 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
      "but no tool runs, reading included; it lasts through a restart until you unlock.",
      "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
+    {"group": "Missions", "name": "Tripwire: Atlas stops itself when permission is asked again and again",
+     "status": "tested", "note": "9 requests within a minute: everything stops, an alert says why, you unlock.",
+     "test": "test_app.py::test_a_tripwire_stops_everything_when_permission_is_asked_again_and_again"},
+    {"group": "Memory", "name": "Guest mode: someone else at the computer cannot reach your personal things",
+     "status": "tested", "note": "Memory, contacts, journal, money, calendar, to-dos and more are off limits; ordinary "
+     "help still works.", "test": "test_app.py::test_guest_mode_keeps_personal_things_off_limits"},
     {"group": "Missions", "name": "Permission before sensitive actions, inside missions too", "status": "tested", "note": "",
      "test": "test_app.py::test_tool_calls_wait_for_permission, e2e robot"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",

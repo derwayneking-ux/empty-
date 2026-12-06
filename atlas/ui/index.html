@@ -28,6 +28,7 @@
     <div class="grow"></div>
     <div class="status-card">
       <div><span class="dot" id="status-dot"></span> <span id="brand-status">Starting…</span></div>
+      <div class="muted small hidden" id="guest-tag">👤 Guest mode</div>
       <div class="muted small" id="status-brain"></div>
     </div>
     <button class="danger stop-all" id="stop-all" title="Stop every mission and action now, until you unlock (Ctrl+Alt+X)">■ Stop everything</button>
@@ -338,6 +339,8 @@
         </div>
         <p class="muted small">Atlas looks the weather up online (Open-Meteo) for this place only. Leave empty for none.</p>
         <label class="check small"><input type="checkbox" id="s-light"> Light theme</label>
+        <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
+          Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>
       <div class="card">
         <h3>Erase my data</h3>
