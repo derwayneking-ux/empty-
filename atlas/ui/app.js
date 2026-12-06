@@ -54,7 +54,7 @@ function show(p) {
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("hidden", s.id !== `page-${p}`));
   ({ home: loadHome, mcp: loadMcp, settings: loadSettings, activity: loadActivity, approvals: pollApprovals,
      memory: () => { loadMemory(); loadKnowledge(); }, missions: loadMissions,
-     capabilities: () => { loadCapabilities(); loadSelftest(false); } })[p]?.();
+     capabilities: () => { loadCapabilities(); loadSelftest(false); }, write: loadWriting })[p]?.();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.page)));
 document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
@@ -550,7 +550,7 @@ $("s-light").addEventListener("change", () => { store.set("atlas.theme", $("s-li
 const COMMANDS = [
   ["Go to Home", () => show("home")], ["Go to Chat", () => show("chat")], ["Go to Missions", () => show("missions")],
   ["Go to Permissions", () => show("approvals")], ["Go to MCP servers", () => show("mcp")], ["Go to Memory", () => show("memory")],
-  ["Go to Capabilities", () => show("capabilities")], ["Go to Activity", () => show("activity")], ["Go to Settings", () => show("settings")],
+  ["Go to the writing room", () => show("write")], ["Go to Capabilities", () => show("capabilities")], ["Go to Activity", () => show("activity")], ["Go to Settings", () => show("settings")],
   ["New conversation", () => { show("chat"); $("new-chat")?.click(); }],
   ["Stop everything", () => stopEverything()],
   ["Show the tour again", () => startTour()],
@@ -1213,6 +1213,86 @@ function startTour() { tourAt = 0; tourShow(); }
 $("tour-next").addEventListener("click", () => { if (tourAt >= TOUR.length - 1) tourEnd(); else { tourAt++; tourShow(); } });
 $("tour-back").addEventListener("click", () => { if (tourAt > 0) { tourAt--; tourShow(); } });
 $("tour-skip").addEventListener("click", tourEnd);
+
+// ------------------------------------------------------------------ the writing room
+let writing = { name: "", timer: null, suggestion: "", dirty: false };
+function countWords() {
+  const words = $("w-text").value.split(/\s+/).filter(Boolean).length;
+  $("w-count").textContent = words.toLocaleString() + " words · about " + Math.max(1, Math.round(words / 230)) + " min to read";
+}
+async function loadWriting(pick) {
+  $("w-text").readOnly = true;  // while a piece loads, nothing typed can be lost under it
+  try { await openPiece(pick); } finally { $("w-text").readOnly = false; }
+}
+async function openPiece(pick) {
+  const mine = writing.loadId = (writing.loadId || 0) + 1;  // only the newest load may change what is shown
+  let list = [];
+  try { list = await api("/api/write"); } catch { return; }
+  if (!list.length && !pick) {
+    await api("/api/write", { method: "PUT", body: { name: "My first piece", text: "" } });
+    list = await api("/api/write");
+  }
+  if (mine !== writing.loadId || !list.length) return;
+  const name = pick || writing.name || list[0].name;
+  $("w-pieces").replaceChildren(...list.map((x) => el("option", { value: x.name, text: x.name + " (" + x.words + " words)" })));
+  $("w-pieces").value = name;
+  clearTimeout(writing.timer);
+  writing.dirty = false;  // nothing unsaved belongs to the piece being opened
+  const r = await api("/api/write/" + encodeURIComponent(name));
+  if (mine !== writing.loadId) return;
+  writing.name = r.name;
+  $("w-text").value = r.text;
+  $("w-saved").textContent = "";
+  countWords();
+}
+async function saveWriting() {
+  if (!writing.name || !writing.dirty) return;  // only real edits to the piece that is open are saved
+  clearTimeout(writing.timer);
+  writing.dirty = false;
+  try {
+    const r = await api("/api/write", { method: "PUT", body: { name: writing.name, text: $("w-text").value } });
+    $("w-saved").textContent = r.saved ? "Saved." : "";
+  } catch (e) { $("w-saved").textContent = e.message; }
+}
+$("w-text").addEventListener("input", () => {
+  writing.dirty = true;
+  countWords();
+  $("w-saved").textContent = "…";
+  clearTimeout(writing.timer);
+  writing.timer = setTimeout(saveWriting, 800);  // saved as you go
+});
+$("w-pieces").addEventListener("change", async () => { await saveWriting(); loadWriting($("w-pieces").value); });
+$("w-create").addEventListener("click", async () => {
+  const name = $("w-new").value.trim();
+  if (!name) return;
+  await saveWriting();
+  try { await api("/api/write", { method: "PUT", body: { name, text: "" } }); $("w-new").value = ""; loadWriting(name); }
+  catch (e) { toast(e.message); }
+});
+async function writingHelp(kind) {
+  await saveWriting();
+  $("w-help").classList.remove("hidden");
+  $("w-help-actions").classList.toggle("hidden", true);
+  $("w-help-text").replaceChildren(el("p", { class: "muted", text: kind === "continue" ? "Writing on…" : "Reading your piece…" }));
+  try {
+    const r = await api("/api/write/help", { method: "POST", body: { text: $("w-text").value, kind } });
+    writing.suggestion = kind === "continue" ? r.text : "";
+    $("w-help-text").replaceChildren(formatted(r.text));
+    $("w-help-actions").classList.toggle("hidden", kind !== "continue");
+  } catch (e) { $("w-help-text").replaceChildren(el("p", { class: "warn", text: e.message })); }
+}
+$("w-continue").addEventListener("click", () => writingHelp("continue"));
+$("w-critique").addEventListener("click", () => writingHelp("critique"));
+$("w-accept").addEventListener("click", () => {
+  const t = $("w-text");
+  t.value = t.value.replace(/\s*$/, "") + "\n\n" + writing.suggestion + "\n";
+  $("w-help").classList.add("hidden");
+  countWords();
+  writing.dirty = true;
+  saveWriting();
+});
+$("w-discard").addEventListener("click", () => $("w-help").classList.add("hidden"));
+$("w-read").addEventListener("click", () => speak($("w-text").value));
 
 // ------------------------------------------------------------------ start
 refreshStatus().then(() => {

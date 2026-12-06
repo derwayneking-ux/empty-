@@ -106,3 +106,35 @@ def test_covers_and_thumbnails(ws):
     assert long.size == (1080, 1080)
     with pytest.raises(ToolError, match="title"):
         make_cover("  ")
+
+
+def test_the_writing_room_routes(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from atlas import llm
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws2"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    seen = {}
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        seen["system"] = system
+        return llm.Reply("And then the rain stopped.", [], {"role": "assistant", "content": "And then the rain stopped."})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    H = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        for bad in ("../outside", "a/b", "..", ".hidden"):
+            assert c.put("/api/write", headers=H, json={"name": bad, "text": "x"}).status_code in (400, 422), bad
+        assert c.put("/api/write", headers=H, json={"name": "Salt Road", "text": "It rained."}).json()["saved"] is True
+        assert c.put("/api/write", headers=H, json={"name": "Salt Road", "text": "It rained."}).json()["saved"] is False
+        c.put("/api/write", headers=H, json={"name": "Salt Road", "text": "It rained hard on the market that day."})
+        assert (tmp_path / "ws2" / "Studio" / "Writing" / "Salt Road.md").read_text(encoding="utf-8").startswith("It rained hard")
+        assert [x["name"] for x in c.get("/api/write").json()] == ["Salt Road"]
+        r = c.post("/api/write/help", headers=H, json={"text": "It rained hard on the market that day.", "kind": "continue"}).json()
+        assert r["text"] == "And then the rain stopped." and "Continue the user's draft" in seen["system"]
+        assert c.post("/api/write/help", headers=H, json={"text": "hi", "kind": "continue"}).status_code == 400
+        assert c.post("/api/write/help", headers=H, json={"text": "x " * 10, "kind": "delete"}).status_code == 422
+        assert c.get("/api/write/nothing-here").status_code == 404

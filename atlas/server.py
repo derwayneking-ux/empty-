@@ -189,6 +189,16 @@ class TelegramBody(BaseModel):
     token: str = Field(max_length=200, pattern=r"^$|^\d{5,15}:[A-Za-z0-9_-]{30,80}$")  # "" removes it
 
 
+class WriteBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80, pattern=r"^[\w ,.'()&-]+$")
+    text: str = Field(default="", max_length=2_000_000)
+
+
+class WriteHelpBody(BaseModel):
+    text: str = Field(max_length=200_000)
+    kind: str = Field(default="continue", pattern="^(continue|critique)$")
+
+
 class TrialBody(BaseModel):
     provider: str = Field(max_length=20)
     model: str = Field(default="", max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
@@ -722,6 +732,72 @@ def create_app(port: int = 8765) -> FastAPI:
         telegram.unpair()
         audit("telegram.unpaired", {})
         return await telegram_view()
+
+    # ------------------------------------------------------------------ the writing room
+    def writing_dir() -> Path:
+        d = builtin.workspace() / "Studio" / "Writing"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def writing_file(name: str) -> Path:
+        n = name.strip().removesuffix(".md").strip()
+        if not n or n.startswith("."):
+            raise HTTPException(400, "That name is not allowed.")
+        return writing_dir() / f"{n}.md"
+
+    @app.get("/api/write")
+    async def write_list() -> list[dict[str, Any]]:
+        return [{"name": f.stem, "words": len(f.read_text(encoding="utf-8", errors="replace").split()),
+                 "changed": f.stat().st_mtime}
+                for f in sorted(writing_dir().glob("*.md"), key=lambda f: -f.stat().st_mtime)]
+
+    @app.get("/api/write/{name}")
+    async def write_read(name: str) -> dict[str, Any]:
+        f = writing_file(name)
+        if not f.exists():
+            raise HTTPException(404, "No such piece.")
+        return {"name": f.stem, "text": f.read_text(encoding="utf-8", errors="replace")}
+
+    @app.put("/api/write")
+    async def write_save(body: WriteBody) -> dict[str, Any]:
+        """The user's own typing in the writing room (saved as they write; the earlier version is kept for undo)."""
+        f = writing_file(body.name)
+        if f.exists() and f.read_text(encoding="utf-8", errors="replace") == body.text:
+            return {"name": f.stem, "saved": False, "words": len(body.text.split())}
+        builtin.before_write(f)
+        f.write_text(body.text, encoding="utf-8")
+        return {"name": f.stem, "saved": True, "words": len(body.text.split())}
+
+    @app.post("/api/write/help")
+    async def write_help(body: WriteHelpBody) -> dict[str, Any]:
+        """Continue the piece (in the user's learnt style, if any) or critique it; nothing is saved by this."""
+        if len(body.text.split()) < 5:
+            raise HTTPException(400, "Write a few lines first.")
+        from .security import wrap_untrusted
+        from .studio import CRITIC_KINDS, style_text
+
+        try:
+            style = json.loads((data_dir() / "style.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            style = None
+        piece = wrap_untrusted("the user's draft", body.text[-30000:]).render()
+        try:
+            if body.kind == "continue":
+                out = await assistant.ask_ai(
+                    "Continue the user's draft with the next one or two paragraphs, in the same voice, tense and "
+                    "point of view. Write only the new text, nothing about it." + (" Their style, measured from their "
+                    "writing: " + style_text(style) if style else ""), piece)
+            else:
+                out = await assistant.ask_ai(
+                    "You are an honest, experienced editor; do not flatter. Judge: " + CRITIC_KINDS["story"] + ". Give "
+                    "'## What works', '## What does not work yet' (with short quotes) and '## Next draft' (3 changes).", piece)
+        except LLMError as exc:
+            raise HTTPException(502, assistant.redact(str(exc)))
+        except Exception as exc:  # noqa: BLE001 - words, not a bare error number
+            audit("write.error", {"error": f"{type(exc).__name__}: {exc}"})
+            raise HTTPException(500, assistant.redact(f"Atlas could not help with the piece ({type(exc).__name__}). "
+                                                      "Your writing is saved and unchanged."))
+        return {"kind": body.kind, "text": out.strip()}
 
     @app.post("/api/brains/test")
     async def brain_trial(body: TrialBody) -> dict[str, Any]:

@@ -75,6 +75,10 @@ async def stand_in(provider, key, model, system, history, tools, timeout=300.0):
         return _text("The answer is 42. Council: all members agreed.")
     if "careful reviewer" in system:
         return _text("OK")
+    if "Continue the user's draft" in system:
+        return _text("The market was loud and bright, and the rain made everything smell of earth.")
+    if "honest, experienced editor" in system:
+        return _text("## What works\n- The opening line.\n## What does not work yet\n- Too short.\n## Next draft\n- Say more.")
     if "carrying out one step" in first:  # a mission step
         if last.get("role") == "tool":
             return _text("Done. RESULT: " + re.sub(r"<[^>]+>", "", said).strip())

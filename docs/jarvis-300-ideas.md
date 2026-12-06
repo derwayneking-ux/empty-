@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 105 |
-| ◐ Partly | 52 |
+| 🆕 New this session | 106 |
+| ◐ Partly | 51 |
 | ⏳ Not yet (free to build) | 35 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -77,7 +77,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 59 | Lecture and meeting notes. | 🆕 New this session | meeting_notes from .vtt/.srt captions or text |
 | 60 | Web chores on autopilot. | ◐ Partly |  |
 | 61 | Story bible for your fictional universe. | 🆕 New this session | story_add, story_event, story_show, story_timeline; one bible per world |
-| 62 | Writing room. | ◐ Partly |  |
+| 62 | Writing room. | 🆕 New this session | Write page: saved as you type, Continue, critique, read aloud |
 | 63 | Ebook builder. | 🆕 New this session | ebook_make: EPUB 3 with chapters, contents, cover |
 | 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
 | 65 | Edit video by voice. | ⏳ Not yet (free to build) |  |

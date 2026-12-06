@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "first-time tour", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "writing room", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -447,6 +447,25 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.locator("nav").waitFor();
       await page.goto(URL);
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+    });
+    await step("writing room", async () => {
+      await page.locator('.tab[data-page="write"]').click();
+      await page.fill("#w-new", `Story ${round}`);
+      await page.click("#w-create");
+      await page.locator("#w-pieces", { hasText: `Story ${round}` }).waitFor();
+      await page.fill("#w-text", `The rain came down on Port of Spain in round ${round}, and Ana ran for the market.`);
+      await page.locator("#w-saved", { hasText: "Saved." }).waitFor();
+      if (!(await page.locator("#w-count").textContent()).startsWith("17 words")) throw new Error("the word count is wrong");
+      await page.reload();
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+      await page.locator('.tab[data-page="write"]').click();
+      await page.selectOption("#w-pieces", `Story ${round}`);
+      await page.waitForFunction((r) => document.querySelector("#w-text").value.includes(`round ${r}`), round);
+      await page.click("#w-continue");
+      await page.locator("#w-accept").waitFor({ state: "visible" });
+      await page.click("#w-accept");
+      await page.waitForFunction(() => document.querySelector("#w-text").value.split("\n\n").length >= 2);
+      await page.locator("#w-saved", { hasText: "Saved." }).waitFor();
     });
     await step("spoken reply", async () => {
       await tab("Chat");

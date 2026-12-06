@@ -21,6 +21,7 @@
     <button class="tab" data-page="missions"><span class="ico">◎</span>Missions</button>
     <button class="tab" data-page="approvals"><span class="ico">✓</span>Permissions <span class="badge hidden" id="badge">0</span></button>
     <button class="tab" data-page="mcp"><span class="ico">⚡</span>MCP servers</button>
+    <button class="tab" data-page="write"><span class="ico">✎</span>Write</button>
     <button class="tab" data-page="memory"><span class="ico">◈</span>Memory</button>
     <button class="tab" data-page="capabilities"><span class="ico">★</span>Capabilities</button>
     <button class="tab" data-page="activity"><span class="ico">≡</span>Activity</button>
@@ -260,6 +261,30 @@
     </section>
 
     <!-- Capabilities -->
+    <section class="page hidden" id="page-write">
+      <h2>Writing room</h2>
+      <div class="row">
+        <select id="w-pieces" aria-label="Your pieces"></select>
+        <input id="w-new" placeholder="New piece's name" maxlength="80">
+        <button id="w-create">New</button>
+        <span class="muted small" id="w-count"></span>
+        <span class="muted small" id="w-saved"></span>
+      </div>
+      <textarea id="w-text" class="writing" spellcheck="true" placeholder="Write here. It is saved as you go, in Studio/Writing."></textarea>
+      <div class="row">
+        <button id="w-continue" title="The AI suggests what comes next, in your style; you choose whether to keep it">Continue for me</button>
+        <button id="w-critique">Honest critique</button>
+        <button id="w-read">Read aloud</button>
+      </div>
+      <div class="card hidden" id="w-help">
+        <div class="formatted" id="w-help-text"></div>
+        <div class="row" id="w-help-actions">
+          <button class="primary" id="w-accept">Keep it</button>
+          <button id="w-discard">Discard</button>
+        </div>
+      </div>
+    </section>
+
     <section class="page hidden" id="page-capabilities">
       <h2>Capabilities</h2>
       <p class="muted">What Atlas can do, and how each claim was tested. Nothing is listed as working just because a
