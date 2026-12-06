@@ -141,22 +141,35 @@ def model_for(s: Settings, provider: str) -> str:
     return s.model if (s.model and provider == s.provider) else PROVIDERS[provider]["model"]
 
 
+def usable(s: Settings) -> list[str]:
+    """The brains Atlas may ask now: offline, only the local one."""
+    have = available(s)
+    return [p for p in have if p == "ollama"] if getattr(s, "offline", False) else have
+
+
+def _order(s: Settings, text: str) -> list[str]:
+    speed = getattr(s, "speed", "balanced")
+    if speed == "fast":
+        return FASTEST_FIRST
+    if speed == "best":
+        return STRONGEST_FIRST
+    return STRONGEST_FIRST if kind_of(text) == "deep" else FASTEST_FIRST
+
+
 def route(s: Settings, text: str) -> str | None:
     """The brain for this message: the one you chose, or (Automatic) the best fit you have a key for."""
-    have = available(s)
+    have = usable(s)
     if not have:
         return None
     if s.provider in have:
         return s.provider
-    order = STRONGEST_FIRST if kind_of(text) == "deep" else FASTEST_FIRST
-    return next(p for p in order if p in have)
+    return next(p for p in _order(s, text) if p in have)
 
 
 def backups(s: Settings, text: str, first: str) -> list[str]:
     """The brain for this message, then the others you have, in the order that suits it: who answers when a brain
     does not."""
-    order = STRONGEST_FIRST if kind_of(text) == "deep" else FASTEST_FIRST
-    return [first] + [p for p in order if p in available(s) and p != first]
+    return [first] + [p for p in _order(s, text) if p in usable(s) and p != first]
 
 
 def short_reason(error: str) -> str:
@@ -205,7 +218,7 @@ JUDGE_PROMPT = ("You lead a council of AI assistants. Several members answered t
 
 
 async def council(s: Settings, system: str, question: str) -> dict[str, Any]:
-    have = available(s)
+    have = usable(s)
     if len(have) < 2:
         raise llm.LLMError("The Council needs keys for at least two AI brains (add another in Settings).")
     members = [p for p in STRONGEST_FIRST if p in have][:3]
@@ -238,7 +251,7 @@ DEBATE_PROMPT = ("You are in a debate with other AI assistants about the questio
 async def debate(s: Settings, system: str, question: str) -> dict[str, Any]:
     """Round 1: members answer independently. Round 2: each sees the others' answers, critiques them and revises.
     The strongest member judges the revised answers."""
-    have = available(s)
+    have = usable(s)
     if len(have) < 2:
         raise llm.LLMError("Debate needs keys for at least two AI brains (add another in Settings).")
     members = [p for p in STRONGEST_FIRST if p in have][:3]

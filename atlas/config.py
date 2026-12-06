@@ -119,6 +119,9 @@ class Settings:
     proactivity: str = "normal"   # quiet, normal or eager: how forward Atlas is with suggestions and alerts
     trusted_lookups: list[str] = field(default_factory=list)  # read-only lookups the user lets run without asking
     clipboard_history: bool = False  # keep the last copied texts, in memory only (Windows)
+    offline: bool = False         # offline switch: only the local brain, and nothing goes online
+    speed: str = "balanced"       # fast (quickest brain first), balanced (by the question) or best (strongest first)
+    private_chat: bool = False    # private conversation: nothing from it is kept on disk or remembered
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
@@ -151,6 +154,7 @@ class Settings:
                     if k in PROVIDERS and isinstance(v, (int, float)) and v >= 0} if isinstance(s.prices, dict) else {}
         s.daily_token_cap = max(0, int(s.daily_token_cap)) if isinstance(s.daily_token_cap, (int, float)) else 0
         s.proactivity = s.proactivity if s.proactivity in ("quiet", "normal", "eager") else "normal"
+        s.speed = s.speed if s.speed in ("fast", "balanced", "best") else "balanced"
         from .security import TRUSTABLE
 
         s.trusted_lookups = [t for t in s.trusted_lookups if t in TRUSTABLE] if isinstance(s.trusted_lookups, list) else []
@@ -195,7 +199,8 @@ class Settings:
             "verify_answers": self.verify_answers, "simulate": self.simulate,
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
-            "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
+            "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
+            "speed": self.speed, "private_chat": self.private_chat, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

@@ -408,6 +408,16 @@
             <option value="normal">Normal: suggestions wait on Home</option>
             <option value="eager">Eager: suggestions also pop up once a day</option>
           </select></label>
+        <label class="check small"><input type="checkbox" id="s-offline"> Offline: use only the AI on this computer
+          (Local AI) and never go online (lookups, web and online brains are skipped)</label>
+        <label class="check small"><input type="checkbox" id="s-private"> Private conversation: nothing said is kept on
+          disk, archived or remembered (turning it on starts a fresh conversation)</label>
+        <label class="field">Answers:
+          <select id="s-speed">
+            <option value="fast">Fast (the quickest brain first)</option>
+            <option value="balanced">Balanced (by the question)</option>
+            <option value="best">Best (the strongest brain first)</option>
+          </select></label>
         <label class="check small"><input type="checkbox" id="s-clipboard"> Clipboard history (Windows): remember the last
           50 texts I copy, in memory only, never passwords or keys, forgotten when Atlas stops</label>
         <label class="check small"><input type="checkbox" id="s-ack"> When I speak to Atlas, say "On it" at once

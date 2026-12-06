@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 106 |
-| ◐ Partly | 51 |
+| 🆕 New this session | 111 |
+| ◐ Partly | 46 |
 | ⏳ Not yet (free to build) | 35 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -55,7 +55,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 37 | Read a document and remember it. | ◐ Partly |  |
 | 38 | Facts that expire. | 🆕 New this session |  |
 | 39 | Move your memory to a new PC. | 🆕 New this session | export, import |
-| 40 | Keep some memories local only. | ◐ Partly |  |
+| 40 | Keep some memories local only. | 🆕 New this session | privacy level 'local AI only' on each memory (see A30) |
 | 41 | JARVIS app icon on your phone. | 💻 Needs your laptop or hardware | Atlas only answers on this computer by design |
 | 42 | HTTPS without the warning. | 💻 Needs your laptop or hardware |  |
 | 43 | Use JARVIS away from home, safely. | 💻 Needs your laptop or hardware |  |
@@ -93,7 +93,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 75 | Folder allow-list. | ✅ In Atlas, tested | only Atlas's own folder |
 | 76 | Web pages can't give JARVIS orders. | ✅ In Atlas, tested | untrusted text is wrapped and never obeyed |
 | 77 | Phone login protection. | ✗ Not for Atlas |  |
-| 78 | Offline switch. | ◐ Partly |  |
+| 78 | Offline switch. | 🆕 New this session | Settings: offline switch, only the local brain, nothing online |
 | 79 | Keys never appear in logs. | ✅ In Atlas, tested | keys are redacted from logs |
 | 80 | Restore point before big changes. | ◐ Partly |  |
 | 81 | Orb that reacts to your voice. | 🆕 New this session | an orb for listening, thinking, speaking |
@@ -111,7 +111,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 93 | Auto-update with rollback. | ⏳ Not yet (free to build) |  |
 | 94 | Plugin folder. | ◐ Partly | MCP servers instead: safer |
 | 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
-| 96 | Speed profile. | ◐ Partly |  |
+| 96 | Speed profile. | 🆕 New this session | Settings: fast, balanced, best |
 | 97 | Smaller installer. | ⏳ Not yet (free to build) |  |
 | 98 | Sync settings between PCs. | ◐ Partly |  |
 | 99 | Developer console. | 🆕 New this session | Activity: tool calls with results, filters, search |
@@ -165,7 +165,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A43 | Predict, then confirm. | 🆕 New this session | each step's check is given to it; the end check confirms with evidence |
 | A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
 | A45 | Knows what changed today. | ◐ Partly |  |
-| A46 | "When this happens, do that." | ◐ Partly |  |
+| A46 | "When this happens, do that." | 🆕 New this session | triggers: when a watch changes, a mission ends, a reminder is due or a file arrives (see A160) |
 | A47 | "Summarise this" | 🆕 New this session |  |
 | A48 | Run untrusted scripts in a sandbox. | ⏳ Not yet (free to build) |  |
 | A49 | Knows its hardware. | ✅ In Atlas, tested |  |
@@ -209,7 +209,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A87 | Offline knowledge library. | 🆕 New this session | library_save keeps whole articles; lookups kept too; works offline |
 | A88 | Use your graphics card. | 💻 Needs your laptop or hardware |  |
 | A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
-| A90 | Private mode switch. | ◐ Partly |  |
+| A90 | Private mode switch. | 🆕 New this session | private conversation: nothing kept or remembered |
 | A91 | Tool forge. | ⏳ Not yet (free to build) |  |
 | A92 | Turn any web API into tools. | ◐ Partly |  |
 | A93 | Script library. | ⏳ Not yet (free to build) |  |

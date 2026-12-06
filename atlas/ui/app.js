@@ -982,6 +982,9 @@ function loadSettings() {
   $("s-proactivity").value = settings.proactivity || "normal";
   $("s-ack").checked = store.get("atlas.ack", "") === "1";
   $("s-clipboard").checked = !!settings.clipboard_history;
+  $("s-offline").checked = !!settings.offline;
+  $("s-private").checked = !!settings.private_chat;
+  $("s-speed").value = settings.speed || "balanced";
   $("s-home-url").value = settings.home_url || "";
   $("s-home-state").textContent = settings.home_url ? (settings.home_token_set ? "Set up, with a token." : "No token yet.") : "Not set up.";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
@@ -1069,6 +1072,14 @@ $("s-home-assistant-save").addEventListener("click", async () => {
     await refreshStatus(); loadSettings(); settingsMsg("Home Assistant saved.");
   } catch (e) { settingsMsg(e.message, true); }
 });
+$("s-offline").addEventListener("change", () => saveSettings({ offline: $("s-offline").checked },
+  $("s-offline").checked ? "Offline: only the AI on this computer; nothing goes online." : "Online again."));
+$("s-private").addEventListener("change", async () => {
+  await saveSettings({ private_chat: $("s-private").checked },
+    $("s-private").checked ? "Private conversation: nothing is kept." : "Private conversation ended; nothing was kept.");
+  $("messages").replaceChildren();
+});
+$("s-speed").addEventListener("change", () => saveSettings({ speed: $("s-speed").value }));
 $("s-clipboard").addEventListener("change", () => saveSettings({ clipboard_history: $("s-clipboard").checked },
   $("s-clipboard").checked ? "Clipboard history on (in memory only)." : "Clipboard history off and forgotten."));
 $("s-ack").addEventListener("change", () => { store.set("atlas.ack", $("s-ack").checked ? "1" : ""); settingsMsg("Saved."); });

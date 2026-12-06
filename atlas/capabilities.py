@@ -237,6 +237,11 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "No release that scores worse: every listed capability must name a test that exists, and the list never quietly shrinks",
      "status": "tested", "note": "Checked on every build; a claim without a real test fails it.",
      "test": "test_capabilities_honest.py::test_every_capability_names_a_test_that_exists"},
+    {"group": "System", "name": "Offline switch: only the AI on this computer, and nothing goes online",
+     "status": "tested", "note": "Lookups, web pages, online brains and the Telegram bot are skipped; the offline "
+     "library, files and memory still work.", "test": "test_modes.py::test_offline_and_private_in_the_app"},
+    {"group": "System", "name": "Speed profile: fast (the quickest brain first), balanced, or best (the strongest first)",
+     "status": "tested", "note": "Settings, Answers.", "test": "test_modes.py::test_routing_follows_the_speed_profile_and_the_offline_switch"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
@@ -284,6 +289,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
+    {"group": "Memory", "name": "Private conversations: nothing said is kept on disk, archived or remembered",
+     "status": "tested", "note": "Turning it on starts a fresh conversation; turning it off forgets it.",
+     "test": "test_modes.py::test_offline_and_private_in_the_app"},
     {"group": "Memory", "name": "Three privacy levels for each memory: any AI, the local AI only, or only you",
      "status": "tested", "note": "Local-only facts never go to an online brain; 'only me' facts never go to any AI and "
      "cannot be forgotten by one. Set on the Memory screen, or by asking.",

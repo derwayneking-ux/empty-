@@ -79,6 +79,11 @@ def next_steps(used: list[dict[str, Any]], limit: int = 3) -> list[str]:
     return out[:limit]
 
 
+OFFLINE = ("Atlas is offline (the offline switch in Settings): it does not go online, so this was not done. "
+           "Work from what is on this computer (the offline library, files, memory), or ask the user to turn it off.")
+PRIVATE = "This is a private conversation: nothing from it is remembered, so this was not done."
+PRIVATE_BLOCKED = {"memory_save", "journal_add", "idea_add", "contact_save", "decision_record", "story_add",
+                   "story_event", "style_learn", "goal_set", "spend_add", "habit_done", "todo_add"}
 SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
 
@@ -283,6 +288,8 @@ class Assistant:
 
         if self.store is None:
             return
+        if getattr(self.settings(), "private_chat", False):  # a private conversation is never written to disk
+            return
         try:
             write_private(self.store, json.dumps({"provider": self.history_provider, "history": self.history,
                                                   "transcript": self.transcript[-200:]}))
@@ -370,6 +377,10 @@ class Assistant:
             risk = tool.risk(args)
         except Exception as exc:  # noqa: BLE001 - a broken risk check must never let the call through
             return f"Could not check this tool call: {exc}", True
+        if self.settings().offline and risk in (Risk.EXTERNAL, Risk.EXECUTE_SAFE):  # the offline switch
+            return OFFLINE, True
+        if self.settings().private_chat and name in PRIVATE_BLOCKED:
+            return PRIVATE, True
         ask = must_ask(name, risk, self.settings().trusted_lookups)
         if ask and self.settings().simulate:
             self.audit("tool.simulated", {"tool": name, "arguments": args})
@@ -404,7 +415,8 @@ class Assistant:
     def reset(self) -> None:
         from .extras import archive
 
-        archive(self.transcript)  # kept for conversations_search
+        if not getattr(self.settings(), "private_chat", False):
+            archive(self.transcript)  # kept for conversations_search (a private one is not)
         self.history, self.history_provider, self.transcript = [], None, []
         self._save()
 
@@ -421,6 +433,9 @@ class Assistant:
             s = self.settings()
             first = brains.route(s, text)
             if not first:
+                if getattr(s, "offline", False):
+                    raise llm.LLMError("Atlas is offline (Settings) and has no local brain. Install Ollama for an AI "
+                                       "that works with no internet, or turn the offline switch off.")
                 raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier; Local AI needs no key).")
             if council or debate:
                 return await self._council(s, text, debate)
@@ -575,7 +590,7 @@ class Assistant:
     async def ask_ai(self, system: str, prompt: str) -> str:
         """One answer from the strongest brain you have (used for research reports and mission planning)."""
         s = self.settings()
-        have = [p for p in brains.STRONGEST_FIRST if p in brains.available(s)]
+        have = [p for p in brains.STRONGEST_FIRST if p in brains.usable(s)]  # offline: only the local brain
         if not have:
             raise llm.LLMError("No AI key yet. Add one in Settings.")
         for provider in have:  # the strongest that answers
@@ -589,7 +604,7 @@ class Assistant:
     async def look(self, png: bytes, question: str) -> str:
         """Ask the best vision-capable brain you have about an image; the next one if it does not answer."""
         s = self.settings()
-        have = [p for p in brains.STRONGEST_FIRST if p in brains.available(s)]
+        have = [p for p in brains.STRONGEST_FIRST if p in brains.usable(s)]  # offline: only the local brain
         if not have:
             raise llm.LLMError("No AI key yet, so nothing can look at the screen.")
         for provider in have:

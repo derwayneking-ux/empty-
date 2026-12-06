@@ -166,6 +166,9 @@ class SettingsBody(BaseModel):
     guest: bool | None = None
     proactivity: str | None = Field(default=None, pattern="^(quiet|normal|eager)$")
     clipboard_history: bool | None = None
+    offline: bool | None = None
+    speed: str | None = Field(default=None, pattern="^(fast|balanced|best)$")
+    private_chat: bool | None = None
     daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
     daily_limits: dict[str, int] | None = None
     prices: dict[str, float] | None = None
@@ -388,7 +391,7 @@ async def _lifespan(app: FastAPI):
             tg = getattr(app.state, "telegram", None)
             handlers = getattr(app.state, "telegram_handlers", None)
             try:
-                if tg is not None and handlers and tg.token():
+                if tg is not None and handlers and tg.token() and not getattr(app.state, "offline", lambda: False)():
                     await tg.poll_once(*handlers)
                     continue
             except Exception:  # noqa: BLE001 - offline, or a bad token: try again later
@@ -648,10 +651,16 @@ def create_app(port: int = 8765) -> FastAPI:
     async def set_settings(body: SettingsBody) -> dict[str, Any]:
         s = Settings.load()
         s.keys = settings().keys
+        was_private = s.private_chat
         for k, v in body.model_dump(exclude_none=True).items():
             if k == "provider" and v and v not in PROVIDERS:
                 raise HTTPException(400, "Unknown AI provider.")
             setattr(s, k, v.strip() if isinstance(v, str) else v)
+        if body.private_chat is True and not was_private:  # a private conversation starts fresh, and leaves no trace
+            assistant.reset()
+            (data_dir() / "conversation.json").unlink(missing_ok=True)
+        if body.private_chat is False and was_private:
+            assistant.history, assistant.history_provider, assistant.transcript = [], None, []
         audit("settings.changed", body.model_dump(exclude_none=True))
         return save(s)
 
@@ -668,6 +677,7 @@ def create_app(port: int = 8765) -> FastAPI:
     # ------------------------------------------------------------------ Telegram
     telegram = Telegram(data_dir() / "telegram.json", lambda: settings().telegram_token)
     app.state.telegram = telegram
+    app.state.offline = lambda: settings().offline
 
     def phone_decide(text: str) -> str | None:
         """From the phone: "no" refuses a waiting request; "yes" allows only a lookup."""
