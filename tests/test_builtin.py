@@ -224,3 +224,54 @@ def test_a_list_can_be_written_as_lines(tmp_path, monkeypatch):
     assert (tmp_path / "ws" / "b.txt").read_text(encoding="utf-8") == ""
     with pytest.raises(ToolError, match="did not erase it"):
         asyncio.run(w.run({"path": "fruits.txt", "lines": []}))
+
+
+def test_search_falls_back_to_wikipedia_when_duckduckgo_does_not_answer():
+    import asyncio
+
+    import httpx
+
+    from atlas.builtin import search
+
+    wiki = {"pages": [{"key": "Boiling_point", "title": "Boiling point", "description": "Temperature at which a liquid boils",
+                       "excerpt": 'water <span class="searchmatch">boils</span> at 100 °C'}]}
+
+    def run(ddg):
+        seen = []
+
+        def handler(req):
+            seen.append(req.url.host)
+            if req.url.host == "html.duckduckgo.com":
+                return ddg(req)
+            return httpx.Response(200, json=wiki)
+
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+                return await search("boiling point of water", c)
+        return asyncio.run(go()), seen
+
+    # DuckDuckGo answers: its results, and Wikipedia is not asked
+    r, seen = run(lambda req: httpx.Response(200, text=SAMPLE_RESULTS))
+    assert r[0]["source"] == "DuckDuckGo" and seen == ["html.duckduckgo.com"]
+    # DuckDuckGo blocks the search (HTTP 202 with a challenge page, as on the build machines): Wikipedia answers
+    r, seen = run(lambda req: httpx.Response(202, text="<div class='anomaly-modal'>Unfortunately, bots use DuckDuckGo too</div>"))
+    assert seen == ["html.duckduckgo.com", "en.wikipedia.org"]
+    assert r == [{"title": "Boiling point", "url": "https://en.wikipedia.org/wiki/Boiling_point",
+                  "snippet": "Temperature at which a liquid boils. water boils at 100 °C", "source": "Wikipedia"}]
+    # DuckDuckGo fails outright: Wikipedia still answers
+    r, _ = run(lambda req: httpx.Response(503, text="down"))
+    assert r[0]["source"] == "Wikipedia"
+
+
+def test_web_search_says_where_results_came_from(monkeypatch, tmp_path):
+    import asyncio
+
+    from atlas import builtin
+
+    async def wiki_only(q, client=None):
+        return [{"title": "Boiling point", "url": "https://en.wikipedia.org/wiki/Boiling_point", "snippet": "100 °C",
+                 "source": "Wikipedia"}]
+
+    monkeypatch.setattr(builtin, "search", wiki_only)
+    out = asyncio.run(builtin.build_builtin_tools(builtin.Memory(tmp_path / "m.json"))["web_search"].run({"query": "x"}))
+    assert out.ok and out.output.startswith("These results are from Wikipedia: DuckDuckGo did not answer")

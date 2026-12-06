@@ -179,23 +179,23 @@ try:
     r, asked, used = fresh("Remind me to stretch in 10 minutes.", allow=True)
     rem = [x for x in call("GET", "/api/reminders") if "stretch" in x["text"].lower()]
     check("reminder at the right time", any(4 * 60 <= x["due"] - time.time() <= 16 * 60 for x in rem),
-          f"tools {used}, reminders {[(x['text'], round((x['due'] - time.time()) / 60)) for x in rem]}")
+          f"tools {used}, reminders {[(x['text'], round((x['due'] - time.time()) / 60)) for x in rem]}, answer {r['answer'][:120]!r}")
 
     r, asked, used = fresh("Put lunch with Sam on my calendar tomorrow at 1pm for one hour.", allow=True)
     tomorrow = (datetime.now() + timedelta(days=1)).date()
     ev = [e for e in call("GET", "/api/calendar?days=3") if "lunch" in e["title"].lower()]
     check("calendar event on the right day and hour", any(datetime.fromisoformat(e["start"]).date() == tomorrow
-          and datetime.fromisoformat(e["start"]).hour == 13 for e in ev), f"tools {used}, events {[(e['title'], e['start']) for e in ev]}")
+          and datetime.fromisoformat(e["start"]).hour == 13 for e in ev), f"tools {used}, events {[(e['title'], e['start']) for e in ev]}, answer {r['answer'][:120]!r}")
 
     r, asked, used = fresh("Save Sam Rivera as a contact with the phone number +1 555 0100.", allow=True)
     digits = lambda x: re.sub(r"\D", "", str(x or ""))  # noqa: E731
     people = [c for c in call("GET", "/api/contacts") if "sam" in c["name"].lower()]
-    check("contact saved", any("5550100" in digits(c.get("phone")) for c in people), f"tools {used}, contacts {people}")
+    check("contact saved", any("5550100" in digits(c.get("phone")) for c in people), f"tools {used}, contacts {people}, answer {r['answer'][:160]!r}")
     r, asked, used = fresh("Call Sam Rivera.", allow=False)
     calls = [a["arguments"] for a in asked if a["tool"] == "call_start"]
     check("\"find someone in my contacts and call them\" asks to call the right person",
           any("5550100" in digits(a.get("number")) or "sam" in str(a.get("contact", "")).lower() for a in calls),
-          f"tools {used}, call requests {calls}")
+          f"tools {used}, call requests {calls}, answer {r['answer'][:120]!r}")
 
     proj = work / "Project"
     proj.mkdir(parents=True, exist_ok=True)
@@ -208,12 +208,13 @@ try:
     r, asked, used = fresh("Move the file Project/notes copy.txt into the folder Project/Duplicates.", allow=True)
     check("...and moves the copy with permission", (proj / "Duplicates" / "notes copy.txt").exists()
           and (proj / "notes.txt").exists() and not (proj / "notes copy.txt").exists(),
-          f"tools {used}, asked {[a['tool'] for a in asked]}, Project now {sorted(x.relative_to(proj).as_posix() for x in proj.rglob('*'))}")
+          f"tools {used}, asked {[a['tool'] for a in asked]}, Project now {sorted(x.relative_to(proj).as_posix() for x in proj.rglob('*'))}, "
+          f"answer {r['answer'][:160]!r}")
 
     r, asked, used = fresh("Watch the file Project/notes.txt and alert me when it changes.", allow=True)
     ws = call("GET", "/api/watches")
     check("\"watch this until it changes\" sets up a real watch", any("notes.txt" in w["target"] for w in ws),
-          f"tools {used}, watches {[w['target'] for w in ws]}")
+          f"tools {used}, watches {[w['target'] for w in ws]}, answer {r['answer'][:120]!r}")
 
     r, asked, used = fresh("Make a PowerPoint presentation called solar.pptx with three slides about solar power.", allow=True)
     decks = sorted(work.rglob("solar*.pptx"), key=lambda x: -x.stat().st_mtime)
@@ -224,7 +225,7 @@ try:
         slides = len(deck.slides)
         text = " ".join(sh.text_frame.text for sl in deck.slides for sh in sl.shapes if sh.has_text_frame).lower()
     check("\"make me a presentation\" makes a real deck", slides >= 3 and "solar" in text,
-          f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}")
+          f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}, answer {r['answer'][:160]!r}")
 
     r, asked, used = fresh("Search the web for the boiling point of water at sea level in degrees Celsius, and give me "
                            "the answer with the link to your source.", allow=True)

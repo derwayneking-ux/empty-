@@ -110,7 +110,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
     if tool == "web_read":
         return f"Read the web page {args.get('url', '?')}."
     if tool == "web_search":
-        return f"Search the web for \"{args.get('query', '?')}\"."
+        return (f"Search the web for \"{args.get('query', '?')}\" (DuckDuckGo, or Wikipedia if DuckDuckGo does not "
+                "answer).")
     server = args.get("server", "?")
     if tool == "mcp_call":
         return f"Use the tool \"{args.get('tool', '?')}\" on the MCP server \"{server}\"."

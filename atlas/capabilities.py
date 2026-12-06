@@ -113,9 +113,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_camera.py, test_local_models.py::test_the_camera_uses_the_local_model_that_can_see; robot: camera "
      "(fake camera device); real-AI check: a real picture through the camera path, read by moondream"},
     # 5. Research
-    {"group": "Research", "name": "Web search (DuckDuckGo) and reading pages", "status": "tested",
-     "note": "Asks every time; local-network pages refused. Live search could not be run from the build machine.",
-     "test": "test_builtin.py"},
+    {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
+     "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
+     "the build machines); Atlas then searches Wikipedia and says so. The real-AI check searches the live web.",
+     "test": "test_builtin.py::test_search_falls_back_to_wikipedia_when_duckduckgo_does_not_answer; real-AI check"},
     {"group": "Research", "name": "Deep research report with numbered citations, saved as a file", "status": "tested", "note": "",
      "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
     {"group": "Research", "name": "Watch web pages and files for changes, with alerts", "status": "tested",

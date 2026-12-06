@@ -16,6 +16,7 @@ import json
 import math
 import operator
 import os
+import re
 import socket
 import time
 import uuid
@@ -23,7 +24,7 @@ from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 
@@ -398,23 +399,57 @@ def parse_results(html: str, limit: int = 8) -> list[dict[str, str]]:
     return out[:limit]
 
 
+WIKIPEDIA_SEARCH = "https://en.wikipedia.org/w/rest.php/v1/search/page"
+
+
+async def _wikipedia(client: httpx.AsyncClient, query: str) -> list[dict[str, str]]:
+    """Wikipedia's own free search API: what Atlas uses when DuckDuckGo does not answer."""
+    r = await client.get(WIKIPEDIA_SEARCH, params={"q": query, "limit": 8})
+    if r.status_code != 200:
+        return []
+    out = []
+    for page in r.json().get("pages") or []:
+        key = str(page.get("key") or "")
+        if not key:
+            continue
+        snippet = re.sub(r"<[^>]+>", "", str(page.get("excerpt") or ""))
+        if page.get("description"):
+            snippet = f"{page['description']}. {snippet}"
+        out.append({"title": str(page.get("title") or key), "url": f"https://en.wikipedia.org/wiki/{quote(key)}",
+                    "snippet": " ".join(snippet.split()), "source": "Wikipedia"})
+    return out
+
+
 async def search(query: str, client: httpx.AsyncClient | None = None) -> list[dict[str, str]]:
+    """DuckDuckGo first. DuckDuckGo blocks automated searches at times (HTTP 202 or a challenge page instead of
+    results, seen on the build machines); then Wikipedia's search answers instead, and each result says its source."""
     query = " ".join(query.split())[:300]
     if not query:
         raise ToolError("What should I search for?")
     own = client is None
     client = client or httpx.AsyncClient(timeout=20.0, follow_redirects=True,
                                          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0) Atlas/1.0"})
+    problem = ""
     try:
-        r = await client.post("https://html.duckduckgo.com/html/", data={"q": query})
-    except httpx.HTTPError as exc:
-        raise ToolError(f"The web search did not answer ({type(exc).__name__}).") from exc
+        try:
+            r = await client.post("https://html.duckduckgo.com/html/", data={"q": query})
+            results = parse_results(r.text) if r.status_code < 400 else []
+            if r.status_code >= 400:
+                problem = f"The web search answered with an error (HTTP {r.status_code})."
+        except httpx.HTTPError as exc:
+            results, problem = [], f"The web search did not answer ({type(exc).__name__})."
+        if results:
+            return [x | {"source": "DuckDuckGo"} for x in results]
+        try:
+            results = await _wikipedia(client, query)
+        except (httpx.HTTPError, ValueError, AttributeError):
+            results = []
     finally:
         if own:
             await client.aclose()
-    if r.status_code >= 400:
-        raise ToolError(f"The web search answered with an error (HTTP {r.status_code}).")
-    return parse_results(r.text)
+    if not results and problem:
+        raise ToolError(problem)
+    return results
 
 
 # --------------------------------------------------------------------------- the tools
@@ -504,11 +539,13 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         if not results:
             return ToolResult(True, "The search found nothing.")
         text = "\n\n".join(f"{i}. {r['title']}\n{r['url']}\n{r['snippet']}" for i, r in enumerate(results, 1))
-        return ToolResult(True, wrap_untrusted("web:search", text).render()
+        where = ("These results are from Wikipedia: DuckDuckGo did not answer (it blocks automated searches at times).\n"
+                 if results[0].get("source") == "Wikipedia" else "")
+        return ToolResult(True, where + wrap_untrusted("web:search", text).render()
                           + "\nRead a result with web_read when the snippet is not enough.")
 
     return {
-        "web_search": Tool("web_search", "Search the web (DuckDuckGo) for current information; returns titles, "
+        "web_search": Tool("web_search", "Search the web (DuckDuckGo, or Wikipedia when DuckDuckGo does not answer) for current information; returns titles, "
                            "addresses and snippets. The user approves every search.", _obj({"query": s}, ["query"]),
                            lambda a: Risk.EXTERNAL, find),
         "time_now": Tool("time_now", "The current local date, time and time zone.", _obj({}, []), lambda a: Risk.READ, now),
