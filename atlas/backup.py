@@ -32,7 +32,7 @@ FILES = ["settings.json", "memory.json", "calendar.json", "contacts.json", "conv
 FOLDERS = ["missions", "conversations", "library"]
 KEEP_DAYS = 7
 MAX_IMPORT = 60 * 1024 * 1024
-SECRET_SETTINGS = ("keys", "mail_password", "home_token")
+SECRET_SETTINGS = ("keys", "mail_password", "home_token", "telegram_token")
 
 
 def _members(root: Path) -> list[tuple[Path, str]]:

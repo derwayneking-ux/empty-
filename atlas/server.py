@@ -42,6 +42,7 @@ from .home import build_home_tools
 from .audiobook import build_audio_tools
 from .clipboard import ClipboardHistory, build_clipboard_tools
 from .pictures import Pictures, build_picture_tools
+from .telegram import Telegram
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -83,7 +84,7 @@ ERASABLE = {
     "camera": ["camera", "pictures.json"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
-    "story_bible": ["story.json"], "writing_style": ["style.json"], "offline_library": ["library"], "triggers": ["triggers.json"],
+    "story_bible": ["story.json"], "writing_style": ["style.json"], "telegram_pairing": ["telegram.json"], "offline_library": ["library"], "triggers": ["triggers.json"],
     "ai_usage": ["usage.json", "trust.json"],
 }
 
@@ -179,6 +180,10 @@ class SettingsBody(BaseModel):
 class HomeBody(BaseModel):
     url: str = Field(default="", max_length=200, pattern=r"^$|^https?://[A-Za-z0-9.:\[\]_-]+(/[A-Za-z0-9._/-]*)?$")
     token: str | None = Field(default=None, max_length=600, pattern=r"^[\x21-\x7e]*$")  # None keeps the saved one
+
+
+class TelegramBody(BaseModel):
+    token: str = Field(max_length=200, pattern=r"^$|^\d{5,15}:[A-Za-z0-9_-]{30,80}$")  # "" removes it
 
 
 class TrialBody(BaseModel):
@@ -365,6 +370,20 @@ async def _lifespan(app: FastAPI):
                 pass
     ctask = asyncio.get_running_loop().create_task(clipboard_watch())
 
+    async def telegram_watch():  # only while a Telegram bot is set up
+        while True:
+            tg = getattr(app.state, "telegram", None)
+            handlers = getattr(app.state, "telegram_handlers", None)
+            try:
+                if tg is not None and handlers and tg.token():
+                    await tg.poll_once(*handlers)
+                    continue
+            except Exception:  # noqa: BLE001 - offline, or a bad token: try again later
+                await asyncio.sleep(30)
+                continue
+            await asyncio.sleep(5)
+    gtask = asyncio.get_running_loop().create_task(telegram_watch())
+
     async def inbox_watch():
         while True:
             await asyncio.sleep(60)
@@ -388,6 +407,7 @@ async def _lifespan(app: FastAPI):
     ttask.cancel()
     itask.cancel()
     ctask.cancel()
+    gtask.cancel()
     for t in (task, wtask):
         if t:
             t.cancel()
@@ -627,6 +647,74 @@ def create_app(port: int = 8765) -> FastAPI:
             s.home_token = body.token
         audit("home.setup", {"url": s.home_url, "token": "saved" if s.home_token else "none"})
         return save(s)
+
+    # ------------------------------------------------------------------ Telegram
+    telegram = Telegram(data_dir() / "telegram.json", lambda: settings().telegram_token)
+    app.state.telegram = telegram
+
+    def phone_decide(text: str) -> str | None:
+        """From the phone: "no" refuses a waiting request; "yes" allows only a lookup."""
+        waiting = assistant.pending()
+        t = text.strip().lower().rstrip(".!")
+        if len(waiting) != 1 or t not in ("yes", "y", "ok", "allow", "no", "n", "don't", "deny", "stop"):
+            return None
+        a = waiting[0]
+        if t in ("no", "n", "don't", "deny", "stop"):
+            assistant.decide(a["id"], False)
+            return f"Refused: {a['explain']}"
+        if a.get("trustable"):
+            assistant.decide(a["id"], True)
+            return f"Allowed: {a['explain']}"
+        return f"That one needs your OK on the computer: {a['explain']}"
+
+    async def phone_chat(text: str) -> str:
+        audit("telegram.message", {"length": len(text)})
+        told: set[str] = set()
+
+        async def tell_about_permissions():
+            while True:
+                await asyncio.sleep(1.0)
+                for a in assistant.pending():
+                    if a["id"] not in told:
+                        told.add(a["id"])
+                        how = "Reply yes or no." if a.get("trustable") else "Reply no to refuse, or approve it on the computer."
+                        try:
+                            await telegram.send(telegram.paired(), f"Atlas wants to: {a['explain']} {how}")
+                        except Exception:  # noqa: BLE001
+                            pass
+        watcher = asyncio.get_running_loop().create_task(tell_about_permissions())
+        try:
+            r = await chat(ChatBody(text=text))
+            return r["answer"]
+        except HTTPException as exc:
+            return f"Atlas could not answer: {exc.detail}"
+        finally:
+            watcher.cancel()
+
+    app.state.telegram_handlers = (phone_chat, phone_decide)
+
+    @app.get("/api/telegram")
+    async def telegram_view() -> dict[str, Any]:
+        s = settings()
+        paired = telegram.paired()
+        return {"set": bool(s.telegram_token), "paired": paired is not None,
+                "code": telegram.pairing_code() if s.telegram_token and paired is None else ""}
+
+    @app.post("/api/telegram")
+    async def telegram_setup(body: TelegramBody) -> dict[str, Any]:
+        s = settings()
+        s.telegram_token = body.token
+        if not body.token:
+            telegram.unpair()
+        save(s)
+        audit("telegram.setup", {"token": "saved" if body.token else "removed"})
+        return await telegram_view()
+
+    @app.delete("/api/telegram/pairing")
+    async def telegram_unpair() -> dict[str, Any]:
+        telegram.unpair()
+        audit("telegram.unpaired", {})
+        return await telegram_view()
 
     @app.post("/api/brains/test")
     async def brain_trial(body: TrialBody) -> dict[str, Any]:

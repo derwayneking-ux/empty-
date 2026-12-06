@@ -252,6 +252,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
     {"group": "Daily", "name": "Mini mode: only the conversation, for a small window at the side", "status": "tested",
      "note": "From the command palette (Ctrl+K); it stays until you press Full window.", "test": "robot: push to talk and mini mode"},
+    {"group": "Daily", "name": "Chat with Atlas on Telegram from your phone (your own bot, paired with a code)",
+     "status": "tested", "note": "Only the paired chat is answered; others are ignored. From the phone, no refuses a "
+     "waiting request and yes allows only lookups; anything else needs your OK on the computer. The bot token is kept "
+     "protected.", "test": "test_telegram.py::test_through_the_app_with_a_permission_refused_from_the_phone"},
     {"group": "Daily", "name": "First-time tour: seven short stops after the welcome", "status": "tested",
      "note": "Points at each part of Atlas; skip any time; Ctrl+K, 'Show the tour again'.", "test": "robot: first-time tour"},
     {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",

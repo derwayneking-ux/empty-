@@ -995,7 +995,21 @@ function loadSettings() {
   for (const p of ["anthropic", "openai", "openrouter"]) $("s-price-" + p).value = (settings.prices || {})[p] || "";
   loadUsage();
   loadTrust();
+  loadTelegram();
 }
+async function loadTelegram() {
+  try {
+    const t = await api("/api/telegram");
+    $("s-tg-state").textContent = !t.set ? "Not set up." : t.paired ? "Paired: your Telegram chat talks to Atlas."
+      : "Send this to your bot in Telegram: /pair " + t.code + " (the code changes every 10 minutes).";
+    $("s-tg-unpair").disabled = !t.paired;
+  } catch { /* offline */ }
+}
+$("s-tg-save").addEventListener("click", async () => {
+  try { await api("/api/telegram", { method: "POST", body: { token: $("s-tg-token").value.trim() } }); $("s-tg-token").value = ""; loadTelegram(); settingsMsg("Telegram saved."); }
+  catch (e) { settingsMsg(e.message, true); }
+});
+$("s-tg-unpair").addEventListener("click", async () => { await api("/api/telegram/pairing", { method: "DELETE" }); loadTelegram(); });
 async function loadTrust() {
   try {
     const t = await api("/api/trust");

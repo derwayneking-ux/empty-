@@ -390,6 +390,18 @@
         <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
           Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>
+      <div class="card" id="telegram-card">
+        <h3>Telegram (chat with Atlas from your phone)</h3>
+        <p class="muted small">Make your own bot with @BotFather in Telegram, paste its token here, then send your bot
+          the pairing code. Only that one chat can talk to Atlas. From the phone, "no" refuses a waiting request and
+          "yes" allows only lookups; anything else needs your OK on the computer.</p>
+        <div class="row">
+          <label class="field grow">Bot token <input id="s-tg-token" type="password" autocomplete="off" placeholder="123456789:AA…"></label>
+          <button id="s-tg-save">Save</button>
+          <button id="s-tg-unpair" class="danger">Unpair</button>
+        </div>
+        <p class="small" id="s-tg-state"></p>
+      </div>
       <div class="card" id="home-card">
         <h3>Smart home (Home Assistant)</h3>
         <p class="muted small">Atlas can see your devices and switch lights, fans, switches, media players, climate and
@@ -456,6 +468,7 @@
           <label class="check"><input type="checkbox" value="journal_goals"> Journal and goals</label>
           <label class="check"><input type="checkbox" value="story_bible"> Story bible</label>
           <label class="check"><input type="checkbox" value="writing_style"> Your writing style</label>
+          <label class="check"><input type="checkbox" value="telegram_pairing"> Telegram pairing</label>
           <label class="check"><input type="checkbox" value="offline_library"> Offline library</label>
           <label class="check"><input type="checkbox" value="ai_usage"> AI use counts</label>
           <label class="check"><input type="checkbox" value="feedback"> Answer ratings</label>

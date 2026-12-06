@@ -121,6 +121,7 @@ class Settings:
     clipboard_history: bool = False  # keep the last copied texts, in memory only (Windows)
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
+    telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
     daily_token_cap: int = 0      # tokens a day the paid brains may use (Claude, OpenAI, OpenRouter); 0 = no cap
     daily_limits: dict[str, int] = field(default_factory=dict)  # requests a day per brain, e.g. {"groq": 1000}
     prices: dict[str, float] = field(default_factory=dict)      # the user's price per million tokens, per brain
@@ -155,6 +156,7 @@ class Settings:
         s.trusted_lookups = [t for t in s.trusted_lookups if t in TRUSTABLE] if isinstance(s.trusted_lookups, list) else []
         s.mail_password = unprotect_key(s.mail_password) if isinstance(s.mail_password, str) and s.mail_password else ""
         s.home_token = unprotect_key(s.home_token) if isinstance(s.home_token, str) and s.home_token else ""
+        s.telegram_token = unprotect_key(s.telegram_token) if isinstance(s.telegram_token, str) and s.telegram_token else ""
         return s
 
     def save(self) -> None:
@@ -162,6 +164,7 @@ class Settings:
         data["keys"] = {k: protect_key(v) for k, v in self.keys.items()}
         data["mail_password"] = protect_key(self.mail_password) if self.mail_password else ""
         data["home_token"] = protect_key(self.home_token) if self.home_token else ""
+        data["telegram_token"] = protect_key(self.telegram_token) if self.telegram_token else ""
         write_private(self.path(), json.dumps(data, indent=2))
 
     # ------------------------------------------------------------------ AI provider
@@ -181,7 +184,7 @@ class Settings:
 
     def secrets(self) -> list[str]:
         return ([self.key_for(p) for p in PROVIDERS if self.key_for(p)] + ([self.mail_password] if self.mail_password else [])
-                + ([self.home_token] if self.home_token else []))
+                + ([self.home_token] if self.home_token else []) + ([self.telegram_token] if self.telegram_token else []))
 
     def public(self) -> dict[str, Any]:
         """For the window: never the keys themselves."""
@@ -192,7 +195,7 @@ class Settings:
             "verify_answers": self.verify_answers, "simulate": self.simulate,
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
-            "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "home_url": self.home_url, "home_token_set": bool(self.home_token),
+            "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

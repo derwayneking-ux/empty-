@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 98 |
+| 🆕 New this session | 99 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 41 |
+| ⏳ Not yet (free to build) | 40 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -274,7 +274,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A152 | Music control. | 🆕 New this session | media keys: play, next, volume, mute |
 | A153 | GitHub. | ◐ Partly |  |
 | A154 | Cloud files. | ⏳ Not yet (free to build) |  |
-| A155 | Chat with JARVIS on Telegram. | ⏳ Not yet (free to build) |  |
+| A155 | Chat with JARVIS on Telegram. | 🆕 New this session | your own bot, paired by code; no refuses, yes only for lookups |
 | A156 | Contacts. | ✅ In Atlas, tested |  |
 | A157 | Weather and travel. | 🆕 New this session | weather with backups |
 | A158 | Notes apps. | ⏳ Not yet (free to build) |  |
