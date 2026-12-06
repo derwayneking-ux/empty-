@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 96 |
+| 🆕 New this session | 97 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 43 |
+| ⏳ Not yet (free to build) | 42 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -265,7 +265,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A143 | Memory recall test. | 🆕 New this session | in the self-benchmark: 10 old facts under 150 newer ones |
 | A144 | Speed tracking. | ✅ In Atlas, tested |  |
 | A145 | Cost per task. | 🆕 New this session | per task: chats and each mission, in Settings |
-| A146 | No release that scores worse. | ⏳ Not yet (free to build) |  |
+| A146 | No release that scores worse. | 🆕 New this session | every capability must name a real test; floors on capabilities and ideas |
 | A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
 | A148 | Thumbs up or down on answers. | 🆕 New this session |  |
 | A149 | Why things fail. | ✅ In Atlas, tested |  |

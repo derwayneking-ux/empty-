@@ -222,6 +222,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Watchdog: if Atlas stops answering for about three minutes, it restarts itself",
      "status": "tested", "note": "At most three times an hour; after that it is left for you (and safe mode).",
      "test": "test_app.py::test_the_watchdog_restarts_a_stuck_atlas_but_not_endlessly"},
+    {"group": "System", "name": "No release that scores worse: every listed capability must name a test that exists, and the list never quietly shrinks",
+     "status": "tested", "note": "Checked on every build; a claim without a real test fails it.",
+     "test": "test_capabilities_honest.py::test_every_capability_names_a_test_that_exists"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
