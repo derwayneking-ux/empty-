@@ -49,7 +49,7 @@ def check(tool: str, args: dict[str, Any], output: str) -> str:
             return "the fact is not in memory"
         return ""
     if tool == "contact_save":
-        m = re.search(r"Saved contact (.+?)\.?$", output.strip())
+        m = re.search(r"Saved contact (.+?)\.(?:\s|$)", output.strip() + " ")
         if m and m.group(1).strip().lower() not in _ids("contacts.json", "name"):
             return f"{m.group(1)} is not in the contacts"
         return ""

@@ -382,6 +382,7 @@ class Assistant:
     async def _turn(self, s: Settings, provider: str, text: str, missed: list[tuple[str, str]]) -> dict[str, Any]:
         """One message, answered by one brain (with its tools)."""
         builtin.BRAIN.set(provider)  # private notes reach only the brains allowed to see them
+        builtin.USER_TEXT.set(text)  # tools may fill in what the user said and the brain left out
         if provider != self.history_provider:
             self._rebuild(provider)
         kind = PROVIDERS[provider]["kind"]

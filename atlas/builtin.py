@@ -92,6 +92,7 @@ def _stems(text: str) -> set[str]:
 
 # The brain answering right now (set by the assistant for each turn), so private notes only reach the brains allowed
 BRAIN: ContextVar[str] = ContextVar("atlas_brain", default="")
+USER_TEXT: ContextVar[str] = ContextVar("atlas_user_text", default="")  # the user's own words this turn
 PRIVACY = {"any": "any AI brain", "local": "the local brain only (never sent online)", "me": "only you (no AI sees it)"}
 
 

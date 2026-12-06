@@ -240,3 +240,33 @@ def test_contacts_saved_with_the_field_names_models_use(tmp_path):
     tools = build_knowledge_tools(None, None, contacts, None, None, lambda: [], None, None)
     asyncio.run(tools["contact_save"].run({"full_name": "Sam Rivera", "phone_number": "+1 555 0100"}))
     assert [(c["name"], c["phone"]) for c in contacts.all()] == [("Sam Rivera", "+1 555 0100")]
+
+
+def test_a_contact_keeps_the_number_the_user_said(tmp_path, monkeypatch):
+    """A real model saved 'Sam Rivera' and dropped the phone number the user gave."""
+    import asyncio
+
+    from atlas import builtin
+    from atlas.contracts import check
+    from atlas.knowledge import Contacts
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path))
+    contacts = Contacts(tmp_path / "contacts.json")
+    from atlas.knowledge import build_knowledge_tools
+
+    tools = build_knowledge_tools(None, None, contacts, None, None, lambda: [], None, None)
+    builtin.USER_TEXT.set("Save Sam Rivera as a contact, phone +1 555 0100, email sam@example.org")
+    try:
+        out = asyncio.run(tools["contact_save"].run({"name": "Sam Rivera"})).output
+    finally:
+        builtin.USER_TEXT.set("")
+    assert out == "Saved contact Sam Rivera. (The phone and email came from your message.)"
+    c = contacts.all()[0]
+    assert (c["phone"], c["email"]) == ("+1 555 0100", "sam@example.org")
+    assert check("contact_save", {}, out) == ""
+    builtin.USER_TEXT.set("Call 868-555-0101 or 868-555-0102 for Ana")  # two numbers: Atlas does not guess
+    try:
+        asyncio.run(tools["contact_save"].run({"name": "Ana"}))
+    finally:
+        builtin.USER_TEXT.set("")
+    assert next(x for x in contacts.all() if x["name"] == "Ana")["phone"] == ""

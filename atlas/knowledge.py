@@ -462,10 +462,22 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
 
     async def contact_save(a):
         pick = lambda *keys: next((str(a[k]) for k in keys if a.get(k)), "")  # noqa: E731 - names real models used
-        c = contacts.save(pick("name", "full_name", "contact_name", "contact", "person"),
-                          pick("phone", "phone_number", "number", "tel", "mobile"), pick("email", "email_address"),
-                          pick("note", "notes"))
-        return ToolResult(True, f"Saved contact {c['name']}.")
+        name = pick("name", "full_name", "contact_name", "contact", "person")
+        phone, email = pick("phone", "phone_number", "number", "tel", "mobile"), pick("email", "email_address")
+        filled = []
+        said = builtin.USER_TEXT.get()
+        if name and said and name.split()[0].lower() in said.lower():  # what the user said, if the brain left it out
+            phones = re.findall(r"\+?\d[\d ()-]{5,}\d", said)
+            emails = re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", said)
+            if not phone and len(phones) == 1:
+                phone = phones[0].strip()
+                filled.append("phone")
+            if not email and len(emails) == 1:
+                email = emails[0]
+                filled.append("email")
+        c = contacts.save(name, phone, email, pick("note", "notes"))
+        return ToolResult(True, f"Saved contact {c['name']}."
+                          + (f" (The {' and '.join(filled)} came from your message.)" if filled else ""))
 
     async def contact_find(a):
         found = contacts.find(str(a.get("query", "")))
