@@ -165,6 +165,41 @@ def start_finished() -> None:
     _starts_file().write_text(json.dumps({"failed": 0}), encoding="utf-8")
 
 
+class Watchdog:
+    """Notices when Atlas has stopped answering on this computer (every `every` seconds, `misses` times in a row) and
+    restarts it, at most `limit` times an hour, so one stuck moment does not leave you without Atlas."""
+
+    def __init__(self, ping, restart, every: float = 45.0, misses: int = 4, limit: int = 3, clock=time.monotonic):
+        self.ping, self.restart, self.every, self.misses, self.limit, self.clock = ping, restart, every, misses, limit, clock
+        self.missed, self.restarts = 0, []
+
+    def check(self) -> bool:
+        """One look; True when it restarted Atlas."""
+        if self.ping():
+            self.missed = 0
+            return False
+        self.missed += 1
+        if self.missed < self.misses:
+            return False
+        now = self.clock()
+        self.restarts = [t for t in self.restarts if now - t < 3600]
+        if len(self.restarts) >= self.limit:
+            return False  # restarting again would not help: leave it for the user (and safe mode)
+        self.restarts.append(now)
+        self.missed = 0
+        self.restart()
+        return True
+
+
+def _restart_atlas(show: bool) -> None:
+    """Start a fresh Atlas, then end this stuck one."""
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Atlas stopped answering: the watchdog restarts it.", flush=True)
+    me = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "atlas"]
+    subprocess.Popen(me + ([] if show else ["--background"]), close_fds=True,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0))
+    os._exit(3)
+
+
 def serve(port: int, show: bool) -> None:
     import uvicorn
 
@@ -206,6 +241,18 @@ def serve(port: int, show: bool) -> None:
 
     if show:
         threading.Thread(target=window_watch, daemon=True).start()
+
+    def watch() -> None:  # the watchdog: is Atlas still answering?
+        dog = Watchdog(lambda: atlas_on(port), lambda: (_port_file().unlink(missing_ok=True), _restart_atlas(show)))
+        while not server.started:
+            time.sleep(1)
+        while not server.should_exit:
+            time.sleep(dog.every)
+            if not server.should_exit:
+                dog.check()
+
+    if not os.environ.get("ATLAS_NO_WATCHDOG"):
+        threading.Thread(target=watch, daemon=True).start()
     _port_file().write_text(str(port), encoding="utf-8")
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Atlas is running at {url} (data: {data_dir()})", flush=True)
     try:

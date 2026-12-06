@@ -671,3 +671,24 @@ def test_thumbs_become_training_examples(client):
     assert rows[0] | {"at": 0} == {"question": "Capital of Australia?", "answer": "Sydney.", "good": False,
                                    "correction": "It is Canberra.", "at": 0}
     assert rows[1]["good"] is True and len(rows) == 2
+
+
+def test_the_watchdog_restarts_a_stuck_atlas_but_not_endlessly():
+    answers, restarts, now = [], [], [0.0]
+    dog = launcher.Watchdog(lambda: answers.pop(0) if answers else False, lambda: restarts.append(now[0]),
+                            misses=3, limit=2, clock=lambda: now[0])
+    answers[:] = [True, False, False, True, False]  # a slow moment is not a stuck Atlas
+    assert not any(dog.check() for _ in range(5)) and restarts == []
+    for _ in range(3):
+        dog.check()  # three misses in a row: restart
+    assert restarts == [0.0]
+    for _ in range(3):
+        dog.check()
+    assert restarts == [0.0, 0.0]
+    for _ in range(6):
+        dog.check()  # the limit (2 an hour) is reached: restarting again would not help
+    assert len(restarts) == 2
+    now[0] = 3700.0
+    for _ in range(3):
+        dog.check()
+    assert len(restarts) == 3  # an hour later it may try again

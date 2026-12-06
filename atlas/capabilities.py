@@ -219,6 +219,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Activity page: tool calls, permissions, or only what went wrong.", "test": "robot: activity log"},
     {"group": "Memory", "name": "Hot and cold storage: conversations older than 90 days are compressed, still searched and backed up",
      "status": "tested", "note": "By the overnight tidy-up.", "test": "test_tidy.py::test_old_conversations_go_cold_and_are_still_found"},
+    {"group": "System", "name": "Watchdog: if Atlas stops answering for about three minutes, it restarts itself",
+     "status": "tested", "note": "At most three times an hour; after that it is left for you (and safe mode).",
+     "test": "test_app.py::test_the_watchdog_restarts_a_stuck_atlas_but_not_endlessly"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},

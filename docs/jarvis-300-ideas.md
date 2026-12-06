@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 95 |
+| 🆕 New this session | 96 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 44 |
+| ⏳ Not yet (free to build) | 43 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -20,7 +20,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 2 | Safe-mode start. | 🆕 New this session | after two failed starts in a row, only the core; --safe |
 | 3 | Automatic port choice. | ✅ In Atlas, tested | picks a free port by itself |
 | 4 | Only one JARVIS at a time. | ◐ Partly |  |
-| 5 | Watchdog restart. | ⏳ Not yet (free to build) |  |
+| 5 | Watchdog restart. | 🆕 New this session | restarts a stuck Atlas, at most 3 times an hour |
 | 6 | Health check with status lights. | ✅ In Atlas, tested | status light, /api/health, the Guardian |
 | 7 | Daily database backup. | 🆕 New this session | a backup a day, kept a week |
 | 8 | Repair option. | ◐ Partly |  |
