@@ -35,6 +35,8 @@ def test_chapters_scripts_and_the_cast():
     roles = cast([sp for sp, _ in lines], ["Microsoft David", "Microsoft Zira", "Microsoft Mark"])
     assert roles == {"NARRATOR": "Microsoft David", "ANA": "Microsoft Zira", "MARCUS": "Microsoft Mark"}
     assert cast(["A", "B", "C"], ["Only One"])["C"] == "Only One"
+    two = cast(["NARRATOR", "ANA", "MARCUS"], ["David", "Zira"])  # what a real Windows runner has
+    assert two["ANA"] != two["MARCUS"]  # the two characters sound different from each other
 
 
 def test_an_audiobook_and_a_cast_reading(ws):

@@ -101,7 +101,8 @@ def cast(speakers: list[str], voices: list[str]) -> dict[str, str]:
         return {}
     order = [s for s in dict.fromkeys(speakers) if s != "NARRATOR"]
     out = {"NARRATOR": voices[0]}
-    rest = voices[1:] or voices
+    # characters should sound different from each other first; sharing the narrator's voice matters less
+    rest = (voices[1:] or voices) if len(order) < len(voices) else voices[1:] + voices[:1]
     for i, sp in enumerate(order):
         out[sp] = rest[i % len(rest)]
     return out
