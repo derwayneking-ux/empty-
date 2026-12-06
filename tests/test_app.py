@@ -611,3 +611,21 @@ def test_guest_mode_keeps_personal_things_off_limits(tmp_path, monkeypatch):
         assert "dog's name" in asyncio.run(a.run_tool("memory_list", {}))[0]
     s = Settings()
     assert "say how sure you are" in system_prompt(s) and "say so politely and why" in system_prompt(s)
+
+
+def test_safe_mode_after_two_failed_starts(data, monkeypatch):
+    monkeypatch.delenv("ATLAS_SAFE", raising=False)
+    data.mkdir(parents=True, exist_ok=True)
+    assert launcher.begin_start() is False  # first start: counted as failed until it finishes
+    assert launcher.begin_start() is False  # the first never finished: one failed start
+    assert launcher.begin_start() is True   # two failed starts in a row: safe mode
+    assert os.environ["ATLAS_SAFE"] == "1"
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert c.get("/api/health").json()["safe_mode"] is True
+        assert not any(t.startswith("mcp") for t in c.app.state.assistant.tools)  # no MCP servers in safe mode
+        assert c.post("/api/chat/reset", headers=H).status_code == 200  # the core still works
+    launcher.start_finished()
+    monkeypatch.delenv("ATLAS_SAFE")
+    assert launcher.begin_start() is False  # a start that finished resets the count
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert c.get("/api/health").json()["safe_mode"] is False

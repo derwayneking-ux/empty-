@@ -203,3 +203,10 @@ input, textarea, select { color: inherit; }
 .rate { display: flex; gap: 6px; margin-top: 6px; opacity: 0.55; }
 .msg:hover .rate { opacity: 1; }
 .rate .small-btn { padding: 2px 8px; font-size: 0.85em; }
+
+.tour { position: fixed; right: 22px; bottom: 22px; width: min(380px, 90vw); background: var(--panel); z-index: 40;
+  border: 1px solid var(--blue); border-radius: 14px; padding: 14px 16px; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.45); }
+.tour.hidden { display: none; }
+.tour h3 { margin: 4px 0 6px; }
+.tour .row { display: flex; gap: 8px; justify-content: flex-end; }
+.tour-spot { outline: 2px solid var(--blue) !important; outline-offset: 2px; border-radius: 8px; }

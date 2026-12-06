@@ -43,6 +43,20 @@
         <ul id="palette-list"></ul>
       </div>
     </div>
+    <div class="tour hidden" id="tour" role="dialog" aria-label="A quick tour of Atlas">
+      <div class="muted small" id="tour-count"></div>
+      <h3 id="tour-title"></h3>
+      <p id="tour-text"></p>
+      <div class="row">
+        <button class="link" id="tour-skip">Skip the tour</button>
+        <button id="tour-back">Back</button>
+        <button class="primary" id="tour-next">Next</button>
+      </div>
+    </div>
+    <div class="stopped-banner hidden" id="safe-banner" role="status">
+      <strong>Safe mode.</strong> Atlas started with only its core (no MCP servers or background checks), because it did
+      not start properly twice in a row. Details are in the log in Atlas's data folder; restart Atlas to start normally.
+    </div>
     <div class="stopped-banner hidden" id="stopped-banner" role="alert">
       <strong>Atlas is stopped.</strong> No mission, tool or watch runs until you unlock it. You can still chat.
       <button id="unlock">Unlock</button>

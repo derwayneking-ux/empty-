@@ -16,7 +16,7 @@ const PORT = Number(process.env.ATLAS_E2E_PORT || 8765);
 const URL = `http://127.0.0.1:${PORT}`;
 const PY = process.env.ATLAS_PYTHON || "python";
 const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
-const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
+const FEATURES = ["start", "welcome/key", "first-time tour", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
   "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
@@ -96,6 +96,23 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       }
       await page.locator("#setup").waitFor({ state: "hidden" });
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+    });
+    await step("first-time tour", async () => {
+      await page.locator("#tour").waitFor();
+      if (!/1 of 7/.test(await page.locator("#tour-count").textContent())) throw new Error("the tour did not start at its first stop");
+      for (let i = 0; i < 3; i++) await page.click("#tour-next");
+      if ((await page.locator("#tour-title").textContent()) !== "Missions") throw new Error("the tour lost its place");
+      if (!(await page.locator('.tab[data-page="missions"]').getAttribute("class")).includes("tour-spot")) throw new Error("the tour did not point at the tab");
+      await page.click("#tour-back");
+      if ((await page.locator("#tour-title").textContent()) !== "Chat") throw new Error("Back did not go back");
+      if (round % 2) await page.click("#tour-skip");
+      else { for (let i = 0; i < 5; i++) await page.click("#tour-next"); }  // from Chat (2 of 7) to Done
+      await page.locator("#tour").waitFor({ state: "hidden" });
+      if (await page.locator(".tour-spot").count()) throw new Error("the tour left a highlight behind");
+      await page.reload();
+      await page.locator("#brand-status", { hasText: "Online" }).waitFor();
+      await sleep(300);
+      if (await page.locator("#tour").isVisible()) throw new Error("the tour came back after it was finished");
     });
     await step("home dashboard", async () => {
       await tab("Home");

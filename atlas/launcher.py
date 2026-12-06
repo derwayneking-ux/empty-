@@ -139,17 +139,53 @@ def show_error(title: str, text: str) -> None:
             pass
 
 
+SAFE_AFTER = 2  # failed starts in a row before Atlas starts in safe mode
+
+
+def _starts_file():
+    return data_dir() / "starts.json"
+
+
+def begin_start() -> bool:
+    """Count this start as failed until it finishes; after SAFE_AFTER failed starts in a row, use safe mode.
+
+    Returns True when this start is in safe mode."""
+    try:
+        failed = int(json.loads(_starts_file().read_text(encoding="utf-8")).get("failed", 0))
+    except (OSError, ValueError, AttributeError, TypeError):
+        failed = 0
+    if failed >= SAFE_AFTER:
+        os.environ["ATLAS_SAFE"] = "1"
+        print(f"{failed} starts in a row did not finish: starting in safe mode (the core only).", flush=True)
+    _starts_file().write_text(json.dumps({"failed": failed + 1}), encoding="utf-8")
+    return os.environ.get("ATLAS_SAFE") == "1"
+
+
+def start_finished() -> None:
+    _starts_file().write_text(json.dumps({"failed": 0}), encoding="utf-8")
+
+
 def serve(port: int, show: bool) -> None:
     import uvicorn
 
     from .server import create_app, first_run_note
 
     first_run_note()
+    begin_start()
     app = create_app(port)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None,
                                           timeout_graceful_shutdown=3))
     app.state.server = server
     url = f"http://127.0.0.1:{port}"
+
+    def started_ok() -> None:  # it started: the count of failed starts goes back to 0
+        for _ in range(240):
+            if server.started:
+                start_finished()
+                return
+            time.sleep(0.25)
+
+    threading.Thread(target=started_ok, daemon=True).start()
 
     def window_watch() -> None:
         for _ in range(120):
@@ -199,6 +235,8 @@ def main(argv: list[str] | None = None) -> None:
             print("Atlas stopped." if stop() else "Atlas was not running.", flush=True)
             return
         show = "--background" not in args and not os.environ.get("ATLAS_NO_WINDOW")
+        if "--safe" in args:
+            os.environ["ATLAS_SAFE"] = "1"
         already = running_port()
         if already:
             if show:

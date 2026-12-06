@@ -99,6 +99,7 @@ $("setup-save").addEventListener("click", async () => {
     await api("/api/keys", { method: "POST", body: { provider: $("setup-provider").value, key: $("setup-key").value.trim() } });
     $("setup-key").value = "";
     await refreshStatus();
+    if (settings && settings.active_provider && store.get("atlas.toured", "") !== "1") startTour();
   } catch (e) {
     $("setup-error").textContent = e.message;
     $("setup-error").classList.remove("hidden");
@@ -435,6 +436,7 @@ const COMMANDS = [
   ["Go to Capabilities", () => show("capabilities")], ["Go to Activity", () => show("activity")], ["Go to Settings", () => show("settings")],
   ["New conversation", () => { show("chat"); $("new-chat")?.click(); }],
   ["Stop everything", () => stopEverything()],
+  ["Show the tour again", () => startTour()],
   ["Switch light or dark theme", () => { store.set("atlas.theme", store.get("atlas.theme", "dark") === "light" ? "dark" : "light"); applyTheme(); }],
   ["Read answers aloud on or off", () => { $("speak").checked = !$("speak").checked; $("speak").dispatchEvent(new Event("change")); }],
   ["Back up now", () => { show("settings"); $("backup-now").click(); }],
@@ -488,7 +490,11 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.altKey && (e.key === "x" || e.key === "X")) { e.preventDefault(); stopEverything(); }
 });
 async function pollStopped() {
-  try { showStopped(!!(await api("/api/health")).stopped); } catch { /* offline: leave as is */ }
+  try {
+    const h = await api("/api/health");
+    showStopped(!!h.stopped);
+    $("safe-banner").classList.toggle("hidden", !h.safe_mode);
+  } catch { /* offline: leave as is */ }
 }
 
 async function pollApprovals() {
@@ -937,12 +943,47 @@ $("turn-off").addEventListener("click", async () => {
     el("p", { class: "muted", text: "You can close this window. Start Atlas again from its desktop icon." }))));
 });
 
+// ------------------------------------------------------------------ first-time tour
+const TOUR = [
+  ["Welcome to Atlas", "A quick look around: seven short stops. Atlas runs on this computer and asks before it does anything that matters.", null],
+  ["Home", "Your day at a glance: reminders, the briefing, and what Atlas did while you were away.", "home"],
+  ["Chat", "Ask anything, by typing or with the microphone. Atlas uses its tools (files, web, calendar…) and says where answers came from.", "chat"],
+  ["Missions", "Give Atlas a bigger job. It plans the steps, does them, checks the result itself, and reports honestly.", "missions"],
+  ["Permissions", "Anything that changes files, sends something or goes online waits here for your yes or no.", "approvals"],
+  ["Memory", "What Atlas remembers about you. You can read, correct or delete every item.", "memory"],
+  ["Stop everything", "One press (or Ctrl+Alt+X) stops every mission and action until you unlock. Ctrl+K opens the command palette.", "stop"],
+];
+let tourAt = 0;
+function tourSpot(on) {
+  document.querySelectorAll(".tour-spot").forEach((e) => e.classList.remove("tour-spot"));
+  if (!on) return;
+  const key = TOUR[tourAt][2];
+  const target = key === "stop" ? $("stop-all") : key ? document.querySelector(`.tab[data-page="${key}"]`) : null;
+  if (target) target.classList.add("tour-spot");
+}
+function tourShow() {
+  const [title, text] = TOUR[tourAt];
+  $("tour-count").textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $("tour-title").textContent = title;
+  $("tour-text").textContent = text;
+  $("tour-back").disabled = tourAt === 0;
+  $("tour-next").textContent = tourAt === TOUR.length - 1 ? "Done" : "Next";
+  $("tour").classList.remove("hidden");
+  tourSpot(true);
+}
+function tourEnd() { store.set("atlas.toured", "1"); $("tour").classList.add("hidden"); tourSpot(false); }
+function startTour() { tourAt = 0; tourShow(); }
+$("tour-next").addEventListener("click", () => { if (tourAt >= TOUR.length - 1) tourEnd(); else { tourAt++; tourShow(); } });
+$("tour-back").addEventListener("click", () => { if (tourAt > 0) { tourAt--; tourShow(); } });
+$("tour-skip").addEventListener("click", tourEnd);
+
 // ------------------------------------------------------------------ start
 refreshStatus().then(() => {
   loadTranscript();
   pollStopped();
   if (settings) $("speak").checked = !!settings.voice_replies;
   show(settings && settings.active_provider ? "home" : "chat");
+  if (settings && settings.active_provider && store.get("atlas.toured", "") !== "1") startTour();  // after the welcome
 });
 const timers = [
   setInterval(pollApprovals, 1000),

@@ -164,6 +164,11 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Formatted answers: headings, lists, bold, code, tables and links", "status": "tested",
      "note": "Built safely: nothing in an answer is read as HTML; only http(s) links are clickable.",
      "test": "robot: formatted answers (with an HTML-injection attempt)"},
+    {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
+     "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
+     "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
+    {"group": "Daily", "name": "First-time tour: seven short stops after the welcome", "status": "tested",
+     "note": "Points at each part of Atlas; skip any time; Ctrl+K, 'Show the tour again'.", "test": "robot: first-time tour"},
     {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",
      "note": "Missions finished or failed, alerts, watch changes, reminders that came due, Stop everything; from the "
      "activity log, not written by the AI.", "test": "test_app.py::test_while_you_were_away"},

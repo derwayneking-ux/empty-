@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 37 |
+| 🆕 New this session | 39 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 102 |
+| ⏳ Not yet (free to build) | 100 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -17,7 +17,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | # | Idea | Status | Note |
 |---|---|---|---|
 | 1 | "Copy my log" | ◐ Partly |  |
-| 2 | Safe-mode start. | ⏳ Not yet (free to build) |  |
+| 2 | Safe-mode start. | 🆕 New this session | after two failed starts in a row, only the core; --safe |
 | 3 | Automatic port choice. | ✅ In Atlas, tested | picks a free port by itself |
 | 4 | Only one JARVIS at a time. | ◐ Partly |  |
 | 5 | Watchdog restart. | ⏳ Not yet (free to build) |  |
@@ -103,7 +103,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 85 | Properly formatted answers. | 🆕 New this session |  |
 | 86 | Mission timeline. | ✅ In Atlas, tested |  |
 | 87 | Accessibility. | ◐ Partly |  |
-| 88 | First-time tour. | ⏳ Not yet (free to build) |  |
+| 88 | First-time tour. | 🆕 New this session | a seven-stop tour after the welcome; again from Ctrl+K |
 | 89 | Tray icon with status. | ⏳ Not yet (free to build) |  |
 | 90 | Other languages. | ◐ Partly |  |
 | 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |

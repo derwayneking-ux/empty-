@@ -11,6 +11,7 @@ import asyncio
 import base64
 import binascii
 import json
+import os
 import re
 import time
 from contextlib import asynccontextmanager
@@ -231,9 +232,17 @@ def _late_bytes_after_close(exc: BaseException | None) -> bool:
     return isinstance(exc, h11.LocalProtocolError) and "state=CLOSED" in str(exc)
 
 
+def safe_mode() -> bool:
+    """Started after two failed starts in a row (or with --safe): the core only, no background work or MCP servers."""
+    return os.environ.get("ATLAS_SAFE") == "1"
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     asyncio.get_running_loop().set_exception_handler(quiet_disconnects)
+    if safe_mode():
+        yield
+        return
     guardian = getattr(app.state, "guardian", None)
     task = None
     if guardian is not None:
@@ -271,7 +280,7 @@ def create_app(port: int = 8765) -> FastAPI:
     registry = McpRegistry(data_dir() / "mcp_servers.json")
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
     memory = Memory(data_dir() / "memory.json")
-    tools = {**build_builtin_tools(memory), **build_mcp_tools(registry)}
+    tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
     tools.update(build_computer_tools(assistant.look))
     reminders = Reminders(data_dir() / "reminders.json")
@@ -403,7 +412,7 @@ def create_app(port: int = 8765) -> FastAPI:
         s = settings()
         return {"ok": True, "app": "atlas", "version": __version__, "assistant_name": s.assistant_name,
                 "ready": bool(s.active_provider()), "pending_approvals": len(assistant.pending()),
-                "stopped": state["stopped"]}
+                "stopped": state["stopped"], "safe_mode": safe_mode()}
 
     @app.post("/api/quit")
     async def quit_() -> dict[str, Any]:
