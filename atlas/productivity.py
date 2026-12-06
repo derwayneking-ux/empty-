@@ -122,6 +122,19 @@ def make_sheet(path: str, rows: list[list[Any]], sheet: str = "Sheet1") -> Path:
     return p
 
 
+def _salvage_slides(text: str) -> list[dict[str, Any]]:
+    """Slides from JSON text too broken to read (a real model sent '"bullets": "["solar power is...'): each "title"
+    starts a slide, and the quoted phrases after it, up to the next title, are its bullets."""
+    parts = re.split(r'"(?:title|heading)"\s*:\s*', text)[1:]
+    out = []
+    for part in parts:
+        quoted = [q.strip() for q in re.findall(r'"((?:[^"\\]|\\.){2,})"', part)]
+        words = [q for q in quoted if q.strip("[]{}:, ") and q not in ("bullets", "points", "content", "notes", "text")]
+        if words:
+            out.append({"title": words[0], "bullets": words[1:13]})
+    return out
+
+
 def _slides(raw: Any) -> list[dict[str, Any]]:
     """The slides in the shapes models really send: the list itself, the list as JSON text, plain titles, "points" or
     "content" instead of "bullets", bullets as one string, or {title: bullets}."""
@@ -129,7 +142,7 @@ def _slides(raw: Any) -> list[dict[str, Any]]:
         try:
             raw = json.loads(raw)
         except ValueError:
-            raw = [x for x in re.split(r"\n\s*\n|\n(?=\S)", raw) if x.strip()]
+            raw = _salvage_slides(raw) or [x for x in re.split(r"\n\s*\n|\n(?=\S)", raw) if x.strip()]
     if isinstance(raw, dict):
         raw = raw.get("slides") if isinstance(raw.get("slides"), list) else [
             {"title": k, "bullets": v} for k, v in raw.items()]
@@ -297,30 +310,77 @@ def move(src: str, dst: str) -> str:
 _UNITS = {"minute": 60, "min": 60, "hour": 3600, "hr": 3600, "day": 86400, "week": 604800}
 
 
+_COUNT = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "ten": 10, "fifteen": 15,
+          "twenty": 20, "thirty": 30, "forty-five": 45, "half an": 0.5, "half a": 0.5}
+_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+                                       1)}
+_PARTS = {"noon": (12, 0), "midday": (12, 0), "midnight": (0, 0), "morning": (9, 0), "afternoon": (15, 0),
+          "evening": (18, 0), "tonight": (20, 0)}
+_SAY_WHEN = "Say when like 'in 10 minutes', 'tomorrow at 9:00', 'Monday at 2pm', 'at 18:30' or 2026-12-06T09:00."
+
+
 def parse_when(text: str, now: datetime | None = None) -> datetime:
-    """'in 10 minutes', 'in 2 hours', 'tomorrow at 9:00', 'at 18:30', or an ISO date-time such as 2026-12-06T09:00."""
+    """When something should happen, in the ways people (and AI models) say it: 'in 10 minutes', 'in an hour',
+    'tomorrow at 9:00', '1pm tomorrow', 'today at 3pm', 'Monday at 2pm', 'December 7 at 1pm', 'noon', 'at 18:30',
+    '... for one hour' (the length is ignored here), or an ISO date-time such as 2026-12-06T09:00 (with Z or an offset
+    too)."""
     now = now or datetime.now()
-    t = text.strip().lower()
-    m = re.fullmatch(r"in\s+(\d+(?:\.\d+)?)\s*(minute|min|hour|hr|day|week)s?", t)
-    if m:
-        return now + timedelta(seconds=float(m.group(1)) * _UNITS[m.group(2)])
-    m = re.fullmatch(r"(tomorrow\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", t)
-    if m:
-        h, mi = int(m.group(2)), int(m.group(3) or 0)
-        if m.group(4) == "pm" and h < 12:
-            h += 12
-        if m.group(4) == "am" and h == 12:
-            h = 0
-        if h > 23 or mi > 59:
-            raise ToolError("That time does not exist.")
-        when = now.replace(hour=h, minute=mi, second=0, microsecond=0)
-        if m.group(1) or when <= now:
-            when += timedelta(days=1)
-        return when
+    raw = text.strip()
     try:
-        return datetime.fromisoformat(text.strip())
-    except ValueError as exc:
-        raise ToolError("Say when like 'in 10 minutes', 'tomorrow at 9:00', 'at 18:30' or 2026-12-06T09:00.") from exc
+        when = datetime.fromisoformat(raw.replace("Z", "+00:00").replace("z", "+00:00"))
+        return when.astimezone().replace(tzinfo=None) if when.tzinfo else when
+    except ValueError:
+        pass
+    t = raw.lower().replace("a.m.", "am").replace("p.m.", "pm").replace("o'clock", "")
+    t = re.sub(r"\bfor\s+(?:an?|one|two|three|half an|\d+(?:\.\d+)?)\s*(?:hours?|hrs?|minutes?|mins?)\b.*$", "", t)
+    t = " ".join(re.sub(r"[,;!?]|\.(?!\d)", " ", t).split())
+    count = "|".join(sorted(map(re.escape, _COUNT), key=len, reverse=True))
+    m = re.fullmatch(rf"in\s+(\d+(?:\.\d+)?|{count})\s*(minute|min|hour|hr|day|week)s?", t)
+    if m:
+        n = float(m.group(1)) if m.group(1)[0].isdigit() else _COUNT[m.group(1)]
+        return now + timedelta(seconds=n * _UNITS[m.group(2)])
+    day = None
+    if re.search(r"\btomorrow\b", t):
+        day, t = (now + timedelta(days=1)).date(), re.sub(r"\btomorrow\b", " ", t)
+    elif re.search(r"\b(today|tonight)\b", t):
+        day = now.date()
+        t = re.sub(r"\btoday\b", " ", t)
+    wd = re.search(r"\b(?:(next|this|on)\s+)?(" + "|".join(_WEEKDAYS) + r")\b", t)
+    if wd and day is None:
+        ahead = (_WEEKDAYS.index(wd.group(2)) - now.weekday()) % 7 or 7  # the next one, never today
+        day, t = (now + timedelta(days=ahead)).date(), t[:wd.start()] + " " + t[wd.end():]
+    months = "|".join(_MONTHS)
+    md = (re.search(rf"\b({months})[a-z]*\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?![:.]\d)", t)  # not "dec 13:00"
+          or re.search(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({months})[a-z]*\b", t))
+    if md and day is None:
+        a, b = md.group(1), md.group(2)
+        month, dom = (_MONTHS[a[:3]], int(b)) if a[:3] in _MONTHS else (_MONTHS[b[:3]], int(a))
+        try:
+            day = now.replace(month=month, day=dom).date()
+        except ValueError as exc:
+            raise ToolError("That date does not exist.") from exc
+        if day < now.date():
+            day = day.replace(year=day.year + 1)
+        t = t[:md.start()] + " " + t[md.end():]
+    t = " ".join(re.sub(r"\b(at|on|the|in the|of)\b", " ", t).split())
+    if t in _PARTS or (not t and day is not None):
+        h, mi = _PARTS.get(t, (9, 0))
+    else:
+        m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?", t)
+        if not m:
+            raise ToolError(_SAY_WHEN)
+        h, mi = int(m.group(1)), int(m.group(2) or 0)
+        if m.group(3) == "pm" and h < 12:
+            h += 12
+        if m.group(3) == "am" and h == 12:
+            h = 0
+    if h > 23 or mi > 59:
+        raise ToolError("That time does not exist.")
+    if day is not None:
+        return datetime.combine(day, datetime.min.time()).replace(hour=h, minute=mi)
+    when = now.replace(hour=h, minute=mi, second=0, microsecond=0)
+    return when + timedelta(days=1) if when <= now else when
 
 
 class Reminders:

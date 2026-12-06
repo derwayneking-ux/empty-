@@ -215,18 +215,28 @@ def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
 
 
 def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None:
-    """{"name": "system_diagnose", "parameters": {...}} written as the whole answer (optionally in a code fence),
-    naming a tool that was offered: that is a tool call. Anything else is just text."""
+    """{"name": "system_diagnose", "parameters": {...}} written as text instead of as a tool call, naming a tool that
+    was offered: that is a tool call. Small models do this in a few ways, all seen with a real one: the whole answer,
+    in a code fence, at the end of a sentence ("Here is the revised output: {...}"), or with '"parameters{' for
+    '"parameters": {'. Anything else is just text. What the call does still asks the user when it should."""
     body = text.strip()
-    if body.startswith("```"):
-        body = re.sub(r"^```(?:json)?\s*|\s*```$", "", body)
-    if not (body.startswith("{") and body.endswith("}")):
+    body = re.sub(r"```(?:json)?\s*|\s*```", "", body).strip()
+    start = body.find('{"name"') if not body.startswith("{") else 0
+    if start < 0 or not body.endswith("}"):
         return None
-    try:
-        obj = json.loads(body)
-    except ValueError:
+    body = body[start:]
+    obj = None
+    for attempt in (body, body.replace('\\"', '"')):  # also with \" for " (a real reminder_add)
+        try:
+            obj = json.loads(re.sub(r'"(parameters|arguments)"?\s*:?\s*\{', r'"\1": {', attempt))
+            break
+        except ValueError:
+            continue
+    if obj is None:
         return None
     if not isinstance(obj, dict) or obj.get("name") not in offered:
+        return None
+    if start and not ({"parameters", "arguments"} & set(obj)):  # after a sentence, only a full call counts
         return None
     args = obj.get("parameters", obj.get("arguments", {}))
     return {"name": obj["name"], "arguments": args if isinstance(args, dict) else {}}
@@ -236,7 +246,8 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
                   timeout: float) -> Reply:
     body: dict[str, Any] = {"model": model, "stream": False,
                             "options": ollama_options(),
-                            "messages": [{"role": "system", "content": system}, *map(_for_ollama, history)]}
+                            "messages": [*([{"role": "system", "content": system}] if system else []),
+                                         *map(_for_ollama, history)]}
     if tools:
         body["tools"] = [{"type": "function", "function": t} for t in tools]
     try:
@@ -299,7 +310,9 @@ async def look(provider: str, key: str, model: str, prompt: str, png: bytes, tim
     else:
         content = [{"type": "text", "text": prompt},
                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}}]
-    r = await complete(provider, key, model, "You look at images and answer precisely. When asked where something "
-                       "is, give pixel coordinates of its centre in the image as x,y.",
-                       [{"role": "user", "content": content}], [], timeout)
+    # Small local vision models (moondream) answer the question best on its own: with a system prompt a real one
+    # answered "urn" to "what colour is the circle?"
+    system = "" if provider == "ollama" else ("You look at images and answer precisely. When asked where something "
+                                              "is, give pixel coordinates of its centre in the image as x,y.")
+    r = await complete(provider, key, model, system, [{"role": "user", "content": content}], [], timeout)
     return r.text

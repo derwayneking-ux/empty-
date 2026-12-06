@@ -101,7 +101,9 @@ def test_small_brains_get_core_tools_plus_the_relevant_ones():
 def test_vision_sends_the_image_the_way_ollama_expects(fake):
     fake.replies.append((200, {"message": {"role": "assistant", "content": "A red square."}, "done_reason": "stop"}))
     answer = asyncio.run(llm.look("ollama", "", "llava", "What is this?", b"\x89PNG fake"))
-    msg = fake.requests[0][1]["messages"][1]
+    msgs = fake.requests[0][1]["messages"]
+    assert len(msgs) == 1  # the question alone, no system prompt: small local vision models answer it best
+    msg = msgs[0]
     assert answer == "A red square." and fake.requests[0][1]["model"] == "llava"
     assert msg["content"] == "What is this?" and msg["images"] == [__import__("base64").b64encode(b"\x89PNG fake").decode()]
 
@@ -157,3 +159,24 @@ def test_temperature_setting(monkeypatch):
         assert llm.ollama_options()["temperature"] == want, raw
     monkeypatch.setenv("ATLAS_OLLAMA_TEMPERATURE", "default")
     assert "temperature" not in llm.ollama_options()
+
+
+def test_tool_calls_written_as_text_the_ways_a_real_model_wrote_them():
+    from atlas.llm import _call_written_as_text as written
+
+    offered = {"contact_save", "doc_slides", "system_diagnose"}
+    # a missing ": " after "parameters" (a real contact_save)
+    assert written('{"name":"contact_save","parameters{"name":"Sam Rivera","phone":"+1 555 0100"}}', offered) == {
+        "name": "contact_save", "arguments": {"name": "Sam Rivera", "phone": "+1 555 0100"}}
+    # a sentence first, the call at the end (a real doc_slides)
+    got = written('Here is the revised output:\n\n{"name": "doc_slides", "parameters": {"path": "solar.pptx", '
+                  '"slides": [{"title": "Sun"}]}}', offered)
+    assert got == {"name": "doc_slides", "arguments": {"path": "solar.pptx", "slides": [{"title": "Sun"}]}}
+    assert written('```json\n{"name": "system_diagnose", "parameters": {}}\n```', offered)["name"] == "system_diagnose"
+    # quotes written as \" (a real reminder_add)
+    assert written('{"name":"contact_save","parameters\\":{\\"name":"Sam","phone":"1"}}', offered) == {
+        "name": "contact_save", "arguments": {"name": "Sam", "phone": "1"}}
+    # not calls: a tool that was not offered, other JSON, text, a call in the middle of an answer
+    for text in ('{"name": "files_delete", "parameters": {}}', 'Example: {"a": 1}', "Plain text.",
+                 'I could run {"name": "system_diagnose", "parameters": {}} if you like.'):
+        assert written(text, offered) is None, text

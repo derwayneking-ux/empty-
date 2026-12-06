@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -92,9 +92,22 @@ def test_when_parsing():
     assert pr.parse_when("9am", now) == datetime(2026, 12, 6, 9, 0)  # already past today: tomorrow
     assert pr.parse_when("7pm", now) == datetime(2026, 12, 5, 19, 0)
     assert pr.parse_when("2026-12-24T08:00", now) == datetime(2026, 12, 24, 8, 0)
-    for bad in ["someday", "at 25:00"]:
+    for bad in ["someday", "at 25:00", "February 30 at 9am"]:
         with pytest.raises(ToolError):
             pr.parse_when(bad, now)
+    # the ways people and AI models say it (2026-12-05 is a Saturday); a real model's calendar_add failed on one
+    said = {"in an hour": (12, 5, 11, 0), "in half an hour": (12, 5, 10, 30), "1pm tomorrow": (12, 6, 13, 0),
+            "tomorrow at 1pm for one hour": (12, 6, 13, 0), "tomorrow, 1:00 PM": (12, 6, 13, 0),
+            "today at 3pm": (12, 5, 15, 0), "Monday at 2pm": (12, 7, 14, 0), "next friday 10am": (12, 11, 10, 0),
+            "December 7 at 1pm": (12, 7, 13, 0), "7 December 13:00": (12, 7, 13, 0), "Dec 7th at 1 p.m.": (12, 7, 13, 0),
+            "noon": (12, 5, 12, 0), "tomorrow": (12, 6, 9, 0), "2026-12-07 13:00": (12, 7, 13, 0),
+            "Saturday at 9am": (12, 12, 9, 0), "January 3 at 8:00": (1, 3, 8, 0)}
+    for text, (mo, d, h, mi) in said.items():
+        got = pr.parse_when(text, now)
+        assert (got.month, got.day, got.hour, got.minute) == (mo, d, h, mi), (text, got)
+    assert pr.parse_when("January 3 at 8:00", now).year == 2027  # a date already past this year is next year's
+    utc = pr.parse_when("2026-12-07T13:00:00Z", now)
+    assert utc == datetime(2026, 12, 7, 13, 0, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
 
 
 def test_reminders_come_due_once(dirs):
@@ -188,6 +201,8 @@ def test_slides_in_the_shapes_models_really_send(monkeypatch, tmp_path):
         '[{"title": "Sun", "bullets": ["Light"]}, {"title": "Panels"}]',  # the list as JSON text
         {"Sun": ["Light"], "Panels": ["Cells"]},  # title: bullets
         {"slides": [{"title": "Sun"}, {"title": "Panels"}]},
+        # JSON text too broken to read, as a real model sent it: titles and bullets are salvaged
+        '[{"title": "Sun", "bullets": "["Light from the sun", "Renewable"]"}, {"title": "Panels", "bullets": "["Cells"]"}]',
     ]
     for i, raw in enumerate(shapes):
         p = productivity.make_slides(f"deck{i}", "Solar", raw)

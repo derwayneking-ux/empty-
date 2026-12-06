@@ -142,6 +142,7 @@ def test_the_camera_uses_the_local_model_that_can_see(fake, tmp_path, monkeypatc
         assert r.status_code == 200 and r.json()["answer"] == "A red circle on white."
     sent = [b for m, path, b in fake.calls if path == "/api/chat"][-1]
     assert sent["model"] == "moondream:latest" and sent["messages"][-1]["images"]
+    assert [m["role"] for m in sent["messages"]] == ["user"]  # the question alone: a system prompt confused a real one
 
 
 def test_an_empty_answer_from_a_vision_model_is_asked_again(monkeypatch, tmp_path):
