@@ -273,10 +273,16 @@ def build_daily_tools(cal: Calendar, settings: Callable[[], Settings], contacts:
     s = {"type": "string"}
 
     async def ev_add(a):
-        start = parse_when(str(a.get("when", "")))
-        e = cal.add(str(a.get("title", "")), start, a.get("minutes") or 60, str(a.get("location") or ""),
-                    str(a.get("note") or ""))
-        return ToolResult(True, f"Added '{e['title']}' on {when_text(e)} (id {e['id']}).")
+        said = str(a.get("when", ""))
+        start = parse_when(said, daytime=True)
+        guessed = start != parse_when(said)
+        try:
+            minutes = float(a.get("minutes") or 60)
+        except (TypeError, ValueError):
+            minutes = 60
+        e = cal.add(str(a.get("title", "")), start, minutes, str(a.get("location") or ""), str(a.get("note") or ""))
+        return ToolResult(True, f"Added '{e['title']}' on {when_text(e)} (id {e['id']})."
+                          + (f" ('{said}' was read as the afternoon; say 'am' for the night.)" if guessed else ""))
 
     async def ev_list(a):
         evs = cal.upcoming(float(a.get("days") or 7))

@@ -361,11 +361,14 @@ _PARTS = {"noon": (12, 0), "midday": (12, 0), "midnight": (0, 0), "morning": (9,
 _SAY_WHEN = "Say when like 'in 10 minutes', 'tomorrow at 9:00', 'Monday at 2pm', 'at 18:30' or 2026-12-06T09:00."
 
 
-def parse_when(text: str, now: datetime | None = None) -> datetime:
+def parse_when(text: str, now: datetime | None = None, daytime: bool = False) -> datetime:
     """When something should happen, in the ways people (and AI models) say it: 'in 10 minutes', 'in an hour',
     'tomorrow at 9:00', '1pm tomorrow', 'today at 3pm', 'Monday at 2pm', 'December 7 at 1pm', 'noon', 'at 18:30',
     '... for one hour' (the length is ignored here), or an ISO date-time such as 2026-12-06T09:00 (with Z or an offset
-    too)."""
+    too).
+
+    daytime: for events, an hour from 1 to 6 with no am or pm ("tomorrow at 1:00") is the afternoon, as calendars
+    read it; "01:00" (with the zero) or "1am" stays at night."""
     now = now or datetime.now()
     raw = text.strip()
     try:
@@ -424,6 +427,8 @@ def parse_when(text: str, now: datetime | None = None) -> datetime:
             h += 12
         if m.group(3) == "am" and h == 12:
             h = 0
+        if daytime and not m.group(3) and 1 <= h <= 6 and not m.group(1).startswith("0"):
+            h += 12
     if h > 23 or mi > 59:
         raise ToolError("That time does not exist.")
     if day is not None:

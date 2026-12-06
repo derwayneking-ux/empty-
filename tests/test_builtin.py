@@ -224,6 +224,12 @@ def test_a_list_can_be_written_as_lines(tmp_path, monkeypatch):
     assert (tmp_path / "ws" / "b.txt").read_text(encoding="utf-8") == ""
     with pytest.raises(ToolError, match="did not erase it"):
         asyncio.run(w.run({"path": "fruits.txt", "lines": []}))
+    with pytest.raises(ToolError, match="did not erase it"):  # the word "false" is not a yes (a real-AI mission)
+        asyncio.run(w.run({"path": "fruits.txt", "replace_with_nothing": "false"}))
+    asyncio.run(w.run({"path": "c.txt", "content": "\nApples\nBananas", "lines": ["Apples", "Bananas"]}))
+    assert (tmp_path / "ws" / "c.txt").read_text(encoding="utf-8") == "Apples\nBananas\n"  # the same list: lines win
+    asyncio.run(w.run({"path": "d.txt", "content": "\n\nTitle\nbody"}))
+    assert (tmp_path / "ws" / "d.txt").read_text(encoding="utf-8") == "Title\nbody"  # no stray blank first lines
 
 
 def test_search_falls_back_to_wikipedia_when_duckduckgo_does_not_answer():

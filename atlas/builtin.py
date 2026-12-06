@@ -649,18 +649,21 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
     async def write(a):
         p = inside(str(a.get("path", "")))
         lines = a.get("lines")
-        if isinstance(lines, list) and lines and not a.get("content"):
+        content = str(a.get("content", "") or "")
+        if isinstance(lines, list) and lines and (not content.strip() or
+                                                  [x.strip() for x in content.strip().splitlines()] == [str(x).strip() for x in lines]):
             # A list of lines needs no line breaks inside a JSON string, which small models garble ("\u00a9" for
-            # "\u000a" came out as "© apples" in a real-AI mission)
+            # "\u000a" came out as "© apples" in a real-AI mission); when both say the same, the lines win
             content = "\n".join(str(x) for x in lines) + "\n"
-        else:
-            content = str(a.get("content", ""))
+        elif content.startswith(("\n", "\r\n")) and content.strip():
+            content = content.lstrip("\r\n")  # a stray blank first line (a real-AI mission wrote "\nApples...")
+        empty_on_purpose = str(a.get("replace_with_nothing", "")).strip().lower() in ("true", "1", "yes")  # not "false"
         if len(content) > 2_000_000:
             raise ToolError("That is too much text for one file.")
         if ("\n" not in content and content.count("\\n") >= 2
                 and p.suffix.lower() in (".txt", ".md", ".csv", "")):  # a model wrote "\n" instead of line breaks
             content = content.replace("\\r\\n", "\n").replace("\\n", "\n")
-        if not content.strip() and p.is_file() and p.stat().st_size and a.get("replace_with_nothing") is not True:
+        if not content.strip() and p.is_file() and p.stat().st_size and not empty_on_purpose:
             # a small model "creating a new file" blanked a finished one in a real-AI mission
             raise ToolError(f"{p.name} already has content, and the new content is empty, so Atlas did not erase it. "
                             "To add to the file, write its full new content; to empty it on purpose, set "

@@ -306,3 +306,15 @@ def test_business_research_templates(monkeypatch):
     assert "Not found in the sources" in seen["system"]
     with pytest.raises(ToolError, match="Templates: competitors, swot, market, pricing, suppliers, customers"):
         run(tools(ask)["research_report"].run({"question": "x", "template": "horoscope"}))
+
+
+def test_event_times_from_1_to_6_are_the_afternoon():
+    from datetime import datetime as dt
+
+    now = dt(2026, 12, 6, 17, 0)
+    assert pr.parse_when("tomorrow at 1:00", now, daytime=True) == dt(2026, 12, 7, 13, 0)  # what a real model sent for 1pm
+    assert pr.parse_when("tomorrow at 1:00", now) == dt(2026, 12, 7, 1, 0)  # reminders keep the plain reading
+    assert pr.parse_when("tomorrow at 01:00", now, daytime=True) == dt(2026, 12, 7, 1, 0)
+    assert pr.parse_when("tomorrow at 1am", now, daytime=True) == dt(2026, 12, 7, 1, 0)
+    assert pr.parse_when("tomorrow at 9:30", now, daytime=True) == dt(2026, 12, 7, 9, 30)
+    assert pr.parse_when("tomorrow at 7", now, daytime=True) == dt(2026, 12, 7, 7, 0)
