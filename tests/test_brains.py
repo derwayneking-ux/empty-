@@ -222,3 +222,39 @@ def test_reasons_are_said_plainly():
     assert short_reason("The local AI did not answer (ReadTimeout).") == "it took too long"
     assert short_reason("The local AI (Ollama) is not running.") == "it could not be reached"
     assert short_reason("weird") == "an error"
+
+
+def test_tools_that_ask_nothing_run_at_the_same_time(tmp_path, monkeypatch):
+    import asyncio
+    import time as _t
+
+    from atlas import llm
+    from atlas.security import Risk
+    from atlas.server import create_app
+    from atlas.tools import Tool, ToolResult
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    a = create_app().state.assistant
+    order = []
+
+    def slow(name, risk):
+        async def run(args):
+            order.append(f"{name} start")
+            await asyncio.sleep(0.3)
+            order.append(f"{name} end")
+            return ToolResult(True, name)
+        return Tool(name, "slow", {"type": "object"}, lambda args: risk, run)
+
+    a.tools.update({"read_a": slow("read_a", Risk.READ), "read_b": slow("read_b", Risk.READ),
+                    "write_c": slow("write_c", Risk.READ)})
+    calls = [llm.ToolCall("1", "read_a", {}), llm.ToolCall("2", "read_b", {})]
+    t0 = _t.monotonic()
+    assert asyncio.run(a.run_tools(calls)) == [("read_a", False), ("read_b", False)]  # results stay in order
+    assert _t.monotonic() - t0 < 0.5 and order[:2] == ["read_a start", "read_b start"]
+    # one that asks: all one by one, as asked (simulation mode answers the question, so nothing waits)
+    a.tools["write_c"] = slow("write_c", Risk.WRITE)
+    monkeypatch.setattr(a, "settings", lambda: __import__("atlas.config", fromlist=["Settings"]).Settings(simulate=True))
+    order.clear()
+    asyncio.run(a.run_tools([llm.ToolCall("1", "read_a", {}), llm.ToolCall("3", "write_c", {})]))
+    assert order == ["read_a start", "read_a end"]  # the write was simulated, after the read finished

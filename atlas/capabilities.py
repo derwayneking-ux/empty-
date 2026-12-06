@@ -172,6 +172,11 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "", "test": "robot: command palette and theme"},
     {"group": "System", "name": "Light and dark themes", "status": "tested", "note": "Settings, or the command palette.",
      "test": "robot: command palette and theme"},
+    {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
+     "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
+     "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
+    {"group": "Research", "name": "Summarise any document in Atlas's folder or a web page", "status": "tested",
+     "note": "A web page asks first.", "test": "test_life.py::test_summarise_a_document_or_a_web_page"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "

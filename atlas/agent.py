@@ -121,6 +121,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         return f"Look up public holidays in {args.get('country', '?')}."
     if tool == "news_headlines":
         return f"Get today's {args.get('topic') or 'top'} headlines (BBC, NPR, The Guardian, Al Jazeera, DW)."
+    if tool == "summarize":
+        return f"Read {args.get('source', '?')} and summarise it."
     if tool == "study_cards":
         return f"Make flashcards and practice questions from {args.get('source') or 'your notes'} and save them in Study."
     if tool == "service_status":
@@ -253,6 +255,19 @@ class Assistant:
             a.future.set_result(False)
         return len(waiting)
 
+    async def run_tools(self, calls: list[Any]) -> list[tuple[str, bool]]:
+        """Several tool calls from one answer. Ones that ask nothing (reading, looking up) run at the same time;
+        if any of them needs the user's permission, they all run one by one, in order, as asked."""
+        def asks(c: Any) -> bool:
+            t = self.tools.get(c.name)
+            try:
+                return t is None or needs_approval(t.risk(c.arguments))
+            except Exception:  # noqa: BLE001 - when in doubt, one by one
+                return True
+        if len(calls) > 1 and not any(asks(c) for c in calls):
+            return list(await asyncio.gather(*(self.run_tool(c.name, c.arguments) for c in calls)))
+        return [await self.run_tool(c.name, c.arguments) for c in calls]
+
     async def run_tool(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
         if self.stopped():  # Stop everything: no tool runs, reading included, until the user unlocks
             return self.STOPPED, True
@@ -348,8 +363,7 @@ class Assistant:
                 if not reply.tool_calls:
                     break
                 results = []
-                for call in reply.tool_calls:
-                    out, err = await self.run_tool(call.name, call.arguments)
+                for call, (out, err) in zip(reply.tool_calls, await self.run_tools(reply.tool_calls)):
                     used.append({"tool": call.name, "ok": not err})
                     outcomes.append({"tool": call.name, "ok": not err, "denied": out.startswith(DENIED), "why": out[:160]})
                     results.append((call, out, err))
@@ -432,8 +446,7 @@ class Assistant:
             if not reply.tool_calls:
                 return reply.text, used
             results = []
-            for call in reply.tool_calls:
-                out, err = await self.run_tool(call.name, call.arguments)
+            for call, (out, err) in zip(reply.tool_calls, await self.run_tools(reply.tool_calls)):
                 used.append({"tool": call.name, "ok": not err, **({"path": str(call.arguments["path"])[:300]}
                              if isinstance(call.arguments.get("path"), str) else {})})  # evidence for the mission check
                 results.append((call, out, err))

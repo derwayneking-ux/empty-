@@ -66,6 +66,7 @@ INTENTS = [
     ({"spent", "spend", "spend", "cost", "paid", "budge", "money"}, ["spend_add", "spend_report"]),
     ({"habit", "strea", "exerc", "worko", "medit", "prayed", "pray"}, ["habit_done", "habit_report"]),
     ({"idea", "ideas"}, ["idea_add", "idea_list"]),
+    ({"summa", "gist", "tldr", "short", "brief"}, ["summarize"]),
     ({"study", "flash", "exam", "cxc", "cape", "revis", "quiz", "pract"}, ["study_cards", "doc_read"]),
 ]
 

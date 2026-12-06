@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 85 |
-| 🆕 New this session | 20 |
+| 🆕 New this session | 22 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 120 |
+| ⏳ Not yet (free to build) | 118 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -166,7 +166,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
 | A45 | Knows what changed today. | ◐ Partly |  |
 | A46 | "When this happens, do that." | ◐ Partly |  |
-| A47 | "Summarise this" | ⏳ Not yet (free to build) |  |
+| A47 | "Summarise this" | 🆕 New this session |  |
 | A48 | Run untrusted scripts in a sandbox. | ⏳ Not yet (free to build) |  |
 | A49 | Knows its hardware. | ✅ In Atlas, tested |  |
 | A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
@@ -296,7 +296,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A174 | Background work at idle times. | ⏳ Not yet (free to build) |  |
 | A175 | Free-tier guard. | ⏳ Not yet (free to build) |  |
 | A176 | Start likely lookups early. | ⏳ Not yet (free to build) |  |
-| A177 | Run independent tools at once. | ⏳ Not yet (free to build) |  |
+| A177 | Run independent tools at once. | 🆕 New this session |  |
 | A178 | Starts in under 3 seconds. | ◐ Partly |  |
 | A179 | Low memory use. | ✅ In Atlas, tested |  |
 | A180 | Spending cap. | ⏳ Not yet (free to build) |  |
