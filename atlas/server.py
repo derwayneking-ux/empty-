@@ -45,6 +45,7 @@ from .pictures import Pictures, build_picture_tools
 from .telegram import Telegram
 from .meaning import Meaning
 from .stt import build_stt_tools
+from .ebook import build_ebook_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -501,6 +502,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_home_tools(lambda: state["settings"]))
     tools.update(build_audio_tools())
     tools.update(build_stt_tools())
+    tools.update(build_ebook_tools())
     clip = ClipboardHistory(lambda: bool(state["settings"].clipboard_history) and not state["settings"].guest)
     app.state.clipboard = clip
     tools.update(build_clipboard_tools(clip))

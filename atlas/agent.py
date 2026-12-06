@@ -216,6 +216,7 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "clipboard_copy": lambda: (f"Put item {args.get('number')} from your clipboard history on the clipboard." if args.get('number')
                                    else f"Put {len(str(args.get('text', '')))} characters on the clipboard."),
         "app_end": lambda: f"End the app \"{args.get('name', '?')}\": ask it to close, then end it if it does not. Unsaved work in it may be lost.",
+        "ebook_make": lambda: f"Make an EPUB ebook of {args.get('source') or 'the manuscript'}" + (f" titled \"{args.get('title')}\"" if args.get('title') else "") + ", in Studio/Ebooks.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."

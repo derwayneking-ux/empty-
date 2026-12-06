@@ -81,6 +81,7 @@ INTENTS = [
      ["social_drafts"]),
     ({"launc", "relea", "promo", "blurb", "press", "premi"}, ["launch_kit", "social_drafts"]),
     ({"cover", "thumb", "artwo", "poste", "image", "pictu", "graph"}, ["cover_make"]),
+    ({"ebook", "epub", "kindl", "publi", "book", "manus", "novel"}, ["ebook_make", "cover_make"]),
     ({"audio", "audib", "narra", "read", "aloud", "voice", "voices", "recor", "podca", "cast"},
      ["audiobook_make", "script_read", "voices_list"]),
     ({"trans", "recor", "dicta", "wav", "audio", "speec", "offli"}, ["transcribe_offline", "meeting_notes"]),
