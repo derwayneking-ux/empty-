@@ -110,6 +110,10 @@ def _garbled(text: str, objective: str) -> bool:
     return False
 
 
+# Step titles that change something, so a tool must have done them (thinking steps such as "choose" need none)
+ACTS = re.compile(r"\b(create|write|save|add|append|type|delete|remove|move|rename|edit|update|change|send|email|"
+                  r"install|uninstall|copy|download|fill|press|click|schedule|book|draft|export|record|remember|store|"
+                  r"put|insert|replace|close|start|launch|run)\b", re.I)
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20}
 
@@ -359,12 +363,16 @@ class Missions:
             # count.
             looks_like_a_call = bool(re.fullmatch(r'\s*(```\w*)?\s*\{\s*"name"\s*:.*\}\s*(```)?\s*', answer, re.S))
             unmarked = not res and not fail and answer.strip() and used and not failed_tools and not looks_like_a_call
-            if (res and not fail) or unmarked:
+            # A step that changes something (create, save, send...) is done only if a tool really did it: small
+            # models often report "RESULT: created fruits.txt" with no tool run at all.
+            claim_only = ACTS.search(st["title"]) and not any(u.get("ok") for u in used)
+            if ((res and not fail) or unmarked) and not claim_only:
                 st["status"], st["result"] = "done", (res.group(1) if res else answer).strip()[:2000]
                 self._log(m, f"Step {st['n']} done.")
                 self.save(m)
                 return True
-            problem = (fail.group(1).strip() if fail else "The step did not report a result.")[:500]
+            problem = (fail.group(1).strip() if fail else "The step says it was done, but no tool did it; use a tool to "
+                       "really do it." if claim_only and res else "The step did not report a result.")[:500]
             if failed_tools:
                 problem += f" (tools that failed or were not allowed: {', '.join(failed_tools)})"
             st["result"] = problem

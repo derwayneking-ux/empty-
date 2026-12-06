@@ -99,7 +99,7 @@ def test_verification_can_say_not_complete(dirs):
 
     async def go():
         # the check keeps finding the file missing: two plans for the missing work, then the mission fails honestly
-        d = director(dirs, [("RESULT: a", [])] * 6, verdict=nope)
+        d = director(dirs, [("RESULT: a", [{"tool": "files_write", "ok": True}])] * 6, verdict=nope)
         return await finish(d, d.start("Objective"))
 
     m = asyncio.run(go())
@@ -601,3 +601,27 @@ def test_atlas_counts_the_lines_the_objective_asks_for(dirs):
     m = run("orange\n")  # what a real small model wrote, and called complete
     assert m["status"] == "failed" and "fruits.txt has 1 lines, not the 3" in m["verdict"]["verdict"]
     assert run("apple\n\nbanana\ncherry\n")["status"] == "done"
+
+
+def test_a_step_that_changes_something_needs_a_tool_that_did_it(dirs):
+    plan = json.dumps({"steps": [{"title": "Choose three fruits", "check": "chosen"},
+                                 {"title": "Create fruits.txt with them", "check": "saved"}]})
+    prompts = []
+    answers = [("RESULT: apple, pear, plum", []),  # thinking: no tool needed
+               ("RESULT: created fruits.txt", []),  # a claim, as a real small model made it: not done
+               ("RESULT: created fruits.txt", [{"tool": "files_write", "ok": True}])]
+
+    async def go():
+        async def ask_ai(system, prompt):
+            return plan if "plan missions" in system else COMPLETE
+
+        async def work(prompt, role="generalist"):
+            prompts.append(prompt)
+            return answers.pop(0)
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Make a fruit list"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and [s["attempts"] for s in m["steps"]] == [1, 2]
+    assert "The step says it was done, but no tool did it" in prompts[2]

@@ -44,8 +44,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "1 of 10 runs before the fact check was added. Use a stronger brain (Claude or OpenAI) for missions that matter; "
      "Atlas says so when the local AI is the only brain.", "test": "test_missions.py; Soak real-ai (10 runs)"},
     {"group": "Missions", "name": "Recover from a failed step with a different approach", "status": "tested",
-     "note": "Two retries; a retry may use any tool.",
-     "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool"},
+     "note": "Two retries; a retry may use any tool. A step that changes something (create, save, send...) is done "
+     "only when a tool really did it: a bare claim is retried with that problem named.",
+     "test": "test_missions.py::test_a_failed_step_is_retried_with_a_different_approach, test_a_retry_may_use_any_tool, "
+     "test_a_step_that_changes_something_needs_a_tool_that_did_it"},
     {"group": "Missions", "name": "Completion is checked against facts, not just the AI's word", "status": "tested",
      "note": "The check sees the real contents of the files the tools wrote; files the objective names must exist, "
      "must not be empty or garbled and must have the number of lines the objective asks for, and some tool must have "
