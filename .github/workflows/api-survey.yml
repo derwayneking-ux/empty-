@@ -1,0 +1,31 @@
+name: API survey
+
+# A live survey of the free public APIs Atlas uses as sources and backups (and many it does not), judged for safety:
+# HTTPS, no key, a trusted operator, nothing privacy-sensitive sent, and a correct answer right now. Weekly, so a
+# source that dies or changes is noticed; also started by hand (Actions tab > API survey > Run workflow).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install . -c packaging/constraints.txt
+      - name: Survey the APIs live
+        run: python tests/api_survey.py api-survey.json | tee survey.txt
+      - name: Check Atlas's own sources and their backups, live
+        if: hashFiles('tests/sources_check.py') != ''
+        run: python tests/sources_check.py | tee sources.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat survey.txt sources.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
