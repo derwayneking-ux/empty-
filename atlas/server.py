@@ -38,6 +38,7 @@ from .notes import build_notes_tools
 from .library import build_library_tools
 from .covers import build_cover_tools
 from .home import build_home_tools
+from .audiobook import build_audio_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -455,6 +456,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_library_tools())
     tools.update(build_cover_tools())
     tools.update(build_home_tools(lambda: state["settings"]))
+    tools.update(build_audio_tools())
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:

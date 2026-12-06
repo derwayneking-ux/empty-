@@ -209,6 +209,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
                                 + (f" at {args.get('brightness')}% brightness" if args.get('brightness') else "") + ".",
         "media_control": lambda: f"Press the media key: {str(args.get('action', '?')).replace('_', ' ')}"
                                  + (f" ({args.get('times')} times)" if args.get('times') else "") + ".",
+        "audiobook_make": lambda: f"Make audio files of {args.get('source') or 'the text'} with a Windows voice, in Studio/Audiobooks.",
+        "script_read": lambda: f"Read {args.get('source') or 'the script'} aloud with a cast of Windows voices into one audio file.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."

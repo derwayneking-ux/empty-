@@ -297,6 +297,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Creative", "name": "Covers and thumbnails made on the computer: book, YouTube thumbnail, square post, podcast, story",
      "status": "tested", "note": "A palette gradient with the title fitted to the space; no paid image service. "
      "Saved in Studio/Covers.", "test": "test_studio.py::test_covers_and_thumbnails"},
+    {"group": "Creative", "name": "Audiobooks with the free Windows voices, offline: one audio file per chapter",
+     "status": "tested", "note": "Chapters start at headings or 'Chapter ...' lines. Saved in Studio/Audiobooks.",
+     "test": "test_audiobook.py::test_an_audiobook_and_a_cast_reading; windows_audio_check.py (real Windows voices, in CI)"},
+    {"group": "Creative", "name": "A script read aloud by a cast: each character gets their own voice, the narrator another",
+     "status": "tested", "note": "Lines like 'ANA: words'; joined into one file.",
+     "test": "test_audiobook.py::test_chapters_scripts_and_the_cast; windows_audio_check.py"},
     {"group": "Creative", "name": "Story bible: characters, places and things with their facts, and a timeline of events",
      "status": "tested", "note": "One bible per story world; people named in an event join it; kept in Atlas's data "
      "folder, backed up, and erasable on its own.", "test": "test_story.py::test_a_bible_with_facts_notes_aliases_and_worlds"},

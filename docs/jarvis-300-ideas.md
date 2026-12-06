@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 89 |
+| 🆕 New this session | 92 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 50 |
+| ⏳ Not yet (free to build) | 47 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -185,7 +185,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
 | A64 | Small acknowledgements (optional). | 🆕 New this session | optional spoken On it |
 | A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |
-| A66 | A different voice for each agent. | ⏳ Not yet (free to build) |  |
+| A66 | A different voice for each agent. | 🆕 New this session | script_read gives each character its own voice |
 | A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
 | A68 | JARVIS in meetings. | ⏳ Not yet (free to build) |  |
 | A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
@@ -282,8 +282,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A160 | Triggers from other services. | 🆕 New this session | triggers: watch, mission, reminder, inbox; steps still ask |
 | A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
 | A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
-| A163 | A cast of character voices. | ⏳ Not yet (free to build) |  |
-| A164 | Audiobook production. | ⏳ Not yet (free to build) |  |
+| A163 | A cast of character voices. | 🆕 New this session | script_read: a voice per character |
+| A164 | Audiobook production. | 🆕 New this session | audiobook_make: Windows voices, a file per chapter |
 | A165 | Music under narration. | ⏳ Not yet (free to build) |  |
 | A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
 | A167 | Consistent illustration style for kids' books. | ⏳ Not yet (free to build) |  |

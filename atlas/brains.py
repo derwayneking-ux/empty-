@@ -81,6 +81,8 @@ INTENTS = [
      ["social_drafts"]),
     ({"launc", "relea", "promo", "blurb", "press", "premi"}, ["launch_kit", "social_drafts"]),
     ({"cover", "thumb", "artwo", "poste", "image", "pictu", "graph"}, ["cover_make"]),
+    ({"audio", "audib", "narra", "read", "aloud", "voice", "voices", "recor", "podca", "cast"},
+     ["audiobook_make", "script_read", "voices_list"]),
     ({"light", "lamp", "switc", "fan", "therm", "heat", "air", "aircon", "devic", "smart", "home", "scene", "tv",
       "turn", "dim", "brigh"}, ["home_devices", "home_control"]),
     ({"music", "song", "play", "pause", "track", "volum", "louder", "quiet", "mute", "skip"}, ["media_control"]),
