@@ -347,10 +347,9 @@ def parse_when(text: str, now: datetime | None = None) -> datetime:
     elif re.search(r"\b(today|tonight)\b", t):
         day = now.date()
         t = re.sub(r"\btoday\b", " ", t)
-    wd = re.search(r"\b(?:(next|this|on)\s+)?(" + "|".join(_WEEKDAYS) + r")\b", t)
-    if wd and day is None:
-        ahead = (_WEEKDAYS.index(wd.group(2)) - now.weekday()) % 7 or 7  # the next one, never today
-        day, t = (now + timedelta(days=ahead)).date(), t[:wd.start()] + " " + t[wd.end():]
+    t = re.sub(r"\b(20\d\d)\b(?![:.]\d)", lambda m: " " if int(m.group(1)) == now.year or int(m.group(1)) == now.year + 1
+               else m.group(0), t)  # "7 December 2026": the year is read with the date below
+    year_said = re.search(r"\b(20\d\d)\b", text)
     months = "|".join(_MONTHS)
     md = (re.search(rf"\b({months})[a-z]*\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?![:.]\d)", t)  # not "dec 13:00"
           or re.search(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({months})[a-z]*\b", t))
@@ -361,9 +360,17 @@ def parse_when(text: str, now: datetime | None = None) -> datetime:
             day = now.replace(month=month, day=dom).date()
         except ValueError as exc:
             raise ToolError("That date does not exist.") from exc
-        if day < now.date():
+        if year_said and int(year_said.group(1)) in (now.year, now.year + 1):
+            day = day.replace(year=int(year_said.group(1)))
+        elif day < now.date():
             day = day.replace(year=day.year + 1)
         t = t[:md.start()] + " " + t[md.end():]
+    wd = re.search(r"\b(?:(next|this|on)\s+)?(" + "|".join(_WEEKDAYS) + r")\b", t)
+    if wd:  # "Monday at 2pm"; with a date as well ("Monday 7 December"), the date decides
+        if day is None:
+            ahead = (_WEEKDAYS.index(wd.group(2)) - now.weekday()) % 7 or 7  # the next one, never today
+            day = (now + timedelta(days=ahead)).date()
+        t = t[:wd.start()] + " " + t[wd.end():]
     t = " ".join(re.sub(r"\b(at|on|the|in the|of)\b", " ", t).split())
     if t in _PARTS or (not t and day is not None):
         h, mi = _PARTS.get(t, (9, 0))

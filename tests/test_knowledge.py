@@ -229,3 +229,14 @@ def test_improvement_proposals_come_with_evidence(tmp_path):
     assert "Save a repeated mission as a workflow" not in [p["title"] for p in proposals(rec, bench, missions, health, saved)]
     # nothing to say when all is well
     assert proposals(ToolRecord(tmp_path / "empty.json"), [], [], [], []) == []
+
+
+def test_contacts_saved_with_the_field_names_models_use(tmp_path):
+    import asyncio
+
+    from atlas.knowledge import Contacts, build_knowledge_tools
+
+    contacts = Contacts(tmp_path / "c.json")
+    tools = build_knowledge_tools(None, None, contacts, None, None, lambda: [], None, None)
+    asyncio.run(tools["contact_save"].run({"full_name": "Sam Rivera", "phone_number": "+1 555 0100"}))
+    assert [(c["name"], c["phone"]) for c in contacts.all()] == [("Sam Rivera", "+1 555 0100")]

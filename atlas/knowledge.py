@@ -429,7 +429,10 @@ def build_knowledge_tools(memory: Any, decisions: Decisions, contacts: Contacts,
         return ToolResult(True, f"Decision recorded (id {d['id']}).")
 
     async def contact_save(a):
-        c = contacts.save(str(a.get("name", "")), str(a.get("phone") or ""), str(a.get("email") or ""), str(a.get("note") or ""))
+        pick = lambda *keys: next((str(a[k]) for k in keys if a.get(k)), "")  # noqa: E731 - names real models used
+        c = contacts.save(pick("name", "full_name", "contact_name", "contact", "person"),
+                          pick("phone", "phone_number", "number", "tel", "mobile"), pick("email", "email_address"),
+                          pick("note", "notes"))
         return ToolResult(True, f"Saved contact {c['name']}.")
 
     async def contact_find(a):

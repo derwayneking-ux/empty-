@@ -221,8 +221,11 @@ def currency_code(text: str) -> str:
 async def convert(amount: float, frm: str, to: str) -> str:
     try:
         amount = float(amount)
-    except (TypeError, ValueError) as exc:
-        raise ToolError("How much? Give a number.") from exc
+    except (TypeError, ValueError):
+        m = re.search(r"\d[\d,]*(?:\.\d+)?", str(amount))  # "100 US dollars", "$1,250.50"
+        if not m:
+            raise ToolError("How much? Give a number.")
+        amount = float(m.group(0).replace(",", ""))
     frm, to = currency_code(frm), currency_code(to)
     if frm == to:
         return f"{amount:,.2f} {frm} is {amount:,.2f} {to}."

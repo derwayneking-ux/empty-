@@ -174,3 +174,9 @@ def test_every_lookup_asks_first_and_says_what_it_does():
         assert t.risk({}) is Risk.EXTERNAL and needs_approval(t.risk({})), name
         assert not explain(name, {}).startswith("Run "), name
     assert json.loads(json.dumps(tools["weather"].spec()))["parameters"]["required"] == ["place"]
+
+
+def test_an_amount_written_out_is_read(monkeypatch):
+    use(monkeypatch, {"api.frankfurter.dev": {"rates": {"EUR": 0.9}, "date": "2026-12-04"}})
+    assert asyncio.run(sources.convert("100 US dollars", "USD", "EUR")).startswith("100.00 USD is 90.00 EUR")
+    assert asyncio.run(sources.convert("$1,250.50", "USD", "EUR")).startswith("1,250.50 USD is 1,125.45 EUR")
