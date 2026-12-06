@@ -192,3 +192,14 @@ def test_a_call_cut_off_mid_way_is_closed_and_run():
         {"title": "What is solar power?", "bullets": [], "notes": ""}, {"title": "Benefits", "bullets": ["Clean"]}]}}
     assert written('{"name":"other","parameters":{"a":', {"doc_slides"}) is None
     assert written('Here: {"name":"doc_slides","parameters":{"path":"x"', {"doc_slides"}) is None  # cut, after a sentence
+
+
+def test_more_real_slips_in_written_calls():
+    from atlas.llm import _call_written_as_text as written
+
+    assert written('{"name":"web_search","parameters={"query":"boiling point"}}', {"web_search"}) == {
+        "name": "web_search", "arguments": {"query": "boiling point"}}
+    # a quote slip inside the last slide: everything up to the last good part is kept
+    got = written('{"name":"doc_slides","parameters":{"path":"s.pptx","slides":[{"title":"Intro","bullets":[]},'
+                  '{"title":"Benefits","bullets":["Clean "energy""]}]}}', {"doc_slides"})
+    assert got["name"] == "doc_slides" and got["arguments"]["slides"][0] == {"title": "Intro", "bullets": []}

@@ -248,9 +248,14 @@ def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None
         body = _closed(body)
     body = body[start:]
     obj = None
-    for attempt in (body, body.replace('\\"', '"')):  # also with \" for " (a real reminder_add)
+    fix = lambda t: re.sub(r'"(parameters|arguments)"?\s*[:=]?\s*\{', r'"\1": {', t)  # noqa: E731 - '"parameters={'
+    tries = [body, body.replace('\\"', '"')]  # also with \" for " (a real reminder_add)
+    # still broken somewhere inside: the longest part that closes properly (back to an earlier finished item)
+    cuts = [m.end() for m in re.finditer(r'[}\]"]\s*(?=,)', body)][::-1][:40]
+    tries += [_closed(body[:c]) for c in cuts]
+    for attempt in tries:
         try:
-            obj = json.loads(re.sub(r'"(parameters|arguments)"?\s*:?\s*\{', r'"\1": {', attempt))
+            obj = json.loads(fix(attempt))
             break
         except ValueError:
             continue

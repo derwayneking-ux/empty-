@@ -225,7 +225,7 @@ try:
         slides = len(deck.slides)
         text = " ".join(sh.text_frame.text for sl in deck.slides for sh in sl.shapes if sh.has_text_frame).lower()
     check("\"make me a presentation\" makes a real deck", slides >= 3 and "solar" in text,
-          f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}, answer {r['answer'][:160]!r}")
+          f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}, answer {r['answer'][:1200]!r}")
 
     r, asked, used = fresh("Search the web for the boiling point of water at sea level in degrees Celsius, and give me "
                            "the answer with the link to your source.", allow=True)
