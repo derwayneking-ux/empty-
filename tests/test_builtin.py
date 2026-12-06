@@ -179,3 +179,25 @@ def test_a_literal_backslash_n_becomes_line_breaks_in_text_files_only(tmp_path, 
     assert (tmp_path / "ws" / "code.py").read_text(encoding="utf-8") == 'print("a\\nb\\nc")'
     asyncio.run(w.run({"path": "mixed.txt", "content": "real\nline and a literal \\n and \\n"}))  # real breaks: untouched
     assert "\\n" in (tmp_path / "ws" / "mixed.txt").read_text(encoding="utf-8")
+
+
+def test_a_finished_file_is_not_blanked_by_mistake(tmp_path, monkeypatch):
+    import asyncio
+
+    import pytest
+
+    from atlas import builtin
+    from atlas.tools import ToolError
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    w = builtin.build_builtin_tools(builtin.Memory(tmp_path / "m.json"))["files_write"]
+    f = tmp_path / "ws" / "fruits.txt"
+    asyncio.run(w.run({"path": "fruits.txt", "content": "apple\nbanana\norange\n"}))
+    # what a real small model did in a mission: "create a new file" over the finished one, with nothing in it
+    with pytest.raises(ToolError, match="did not erase it"):
+        asyncio.run(w.run({"path": "fruits.txt", "content": ""}))
+    assert f.read_text(encoding="utf-8") == "apple\nbanana\norange\n"
+    asyncio.run(w.run({"path": "new.txt", "content": ""}))  # a new empty file is fine
+    asyncio.run(w.run({"path": "fruits.txt", "content": "", "replace_with_nothing": True}))  # and emptying on purpose
+    assert f.read_text(encoding="utf-8") == ""

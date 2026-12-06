@@ -2,7 +2,8 @@
 
 Starts Atlas the way a user does, chooses the local brain, and checks each answer against what really happened:
 the calculator's run is in the tool record, the memory holds the fact, the file is on disk, a refused write left no
-file, and a mission planned and worked by the model produced its file and a report.
+file, a mission planned and worked by the model produced its file and a report, and ten real-world requests
+were done for real (undo, reminder, calendar, contact and call, duplicates, watch, presentation, web research).
 
     python tests/real_ai_check.py [model]       (Ollama must be running with the model pulled)
 """
@@ -18,6 +19,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "llama3.2"
@@ -62,6 +64,13 @@ def chat_with_approvals(text: str, allow: bool | None) -> tuple[dict, list[dict]
     return out["r"], asked
 
 
+def fresh(text: str, allow: bool | None) -> tuple[dict, list[dict], list[str]]:
+    """A new conversation, so each real-world request is judged on its own."""
+    call("POST", "/api/chat/reset", {})
+    r, asked = chat_with_approvals(text, allow)
+    return r, asked, [t["tool"] for t in r["tools"]]
+
+
 env = {**os.environ, "ATLAS_DATA_DIR": str(data), "ATLAS_WORKSPACE": str(work), "ATLAS_NO_WINDOW": "1",
        "OLLAMA_ENABLED": "1"}
 proc = subprocess.Popen([sys.executable, "-m", "atlas"], env=env)
@@ -104,6 +113,11 @@ try:
     check("refused write leaves nothing, and Atlas says so whatever the AI claims",
           bool(asked) and not (work / "secret.txt").exists() and "was not run because you did not allow it" in r["answer"],
           f"asked {[a['tool'] for a in asked]}, answer {r['answer'][-160:]!r}")
+
+    shopping = [x for x in work.rglob("shopping.txt")]
+    r, asked, used = fresh("Undo the last file change.", allow=True)
+    check("undo the last file change", "undo_last" in used + [a["tool"] for a in asked]
+          and not any(x.exists() for x in shopping), f"tools {used}, shopping.txt {'gone' if not any(x.exists() for x in shopping) else 'still there'}")
 
     m = call("POST", "/api/missions", {"objective": "Create a text file named fruits.txt that lists three fruits, "
                                                     "one per line."})
@@ -158,6 +172,64 @@ try:
     used = [t["tool"] for t in r["tools"]]
     check("\"prepare my day\" reads the real calendar", any(t in used for t in ("daily_briefing", "calendar_list"))
           and "dentist" in r["answer"].lower(), f"tools {used}, answer {r['answer'][:200]!r}")
+
+    # More of the real-world missions, each in a new conversation, each judged by what really happened
+    r, asked, used = fresh("Remind me to stretch in 10 minutes.", allow=True)
+    rem = [x for x in call("GET", "/api/reminders") if "stretch" in x["text"].lower()]
+    check("reminder at the right time", any(4 * 60 <= x["due"] - time.time() <= 16 * 60 for x in rem),
+          f"tools {used}, reminders {[(x['text'], round((x['due'] - time.time()) / 60)) for x in rem]}")
+
+    r, asked, used = fresh("Put lunch with Sam on my calendar tomorrow at 1pm for one hour.", allow=True)
+    tomorrow = (datetime.now() + timedelta(days=1)).date()
+    ev = [e for e in call("GET", "/api/calendar?days=3") if "lunch" in e["title"].lower()]
+    check("calendar event on the right day and hour", any(datetime.fromisoformat(e["start"]).date() == tomorrow
+          and datetime.fromisoformat(e["start"]).hour == 13 for e in ev), f"tools {used}, events {[(e['title'], e['start']) for e in ev]}")
+
+    r, asked, used = fresh("Save Sam Rivera as a contact with the phone number +1 555 0100.", allow=True)
+    digits = lambda x: re.sub(r"\D", "", str(x or ""))  # noqa: E731
+    people = [c for c in call("GET", "/api/contacts") if "sam" in c["name"].lower()]
+    check("contact saved", any("5550100" in digits(c.get("phone")) for c in people), f"tools {used}, contacts {people}")
+    r, asked, used = fresh("Call Sam Rivera.", allow=False)
+    calls = [a["arguments"] for a in asked if a["tool"] == "call_start"]
+    check("\"find someone in my contacts and call them\" asks to call the right person",
+          any("5550100" in digits(a.get("number")) or "sam" in str(a.get("contact", "")).lower() for a in calls),
+          f"tools {used}, call requests {calls}")
+
+    proj = work / "Project"
+    proj.mkdir(parents=True, exist_ok=True)
+    (proj / "notes.txt").write_text("Budget: 1200\nDeadline: Friday\n", encoding="utf-8")
+    (proj / "notes copy.txt").write_text("Budget: 1200\nDeadline: Friday\n", encoding="utf-8")
+    (proj / "plan.txt").write_text("Step one: buy paint\n", encoding="utf-8")
+    r, asked, used = fresh("Find duplicate files in my Project folder.", allow=False)
+    check("\"organize my project\" finds the duplicates", "files_duplicates" in used and "notes" in r["answer"].lower(),
+          f"tools {used}, answer {r['answer'][:160]!r}")
+    r, asked, used = fresh("Move the file Project/notes copy.txt into the folder Project/Duplicates.", allow=True)
+    check("...and moves the copy with permission", (proj / "Duplicates" / "notes copy.txt").exists()
+          and (proj / "notes.txt").exists() and not (proj / "notes copy.txt").exists(),
+          f"tools {used}, asked {[a['tool'] for a in asked]}, Project now {sorted(x.relative_to(proj).as_posix() for x in proj.rglob('*'))}")
+
+    r, asked, used = fresh("Watch the file Project/notes.txt and alert me when it changes.", allow=True)
+    ws = call("GET", "/api/watches")
+    check("\"watch this until it changes\" sets up a real watch", any("notes.txt" in w["target"] for w in ws),
+          f"tools {used}, watches {[w['target'] for w in ws]}")
+
+    r, asked, used = fresh("Make a PowerPoint presentation called solar.pptx with three slides about solar power.", allow=True)
+    decks = sorted(work.rglob("solar*.pptx"), key=lambda x: -x.stat().st_mtime)
+    slides, text = 0, ""
+    if decks:
+        from pptx import Presentation
+        deck = Presentation(str(decks[0]))
+        slides = len(deck.slides)
+        text = " ".join(sh.text_frame.text for sl in deck.slides for sh in sl.shapes if sh.has_text_frame).lower()
+    check("\"make me a presentation\" makes a real deck", slides >= 3 and "solar" in text,
+          f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}")
+
+    r, asked, used = fresh("Search the web for the boiling point of water at sea level in degrees Celsius, and give me "
+                           "the answer with the link to your source.", allow=True)
+    worked = [t["tool"] for t in r["tools"] if t.get("ok")]  # the web must really have answered, not the model's memory
+    check("\"research this\" answers from the real web with a source",
+          any(t in worked for t in ("web_search", "web_read", "research_report")) and "100" in r["answer"]
+          and "http" in r["answer"], f"tools {r['tools']}, answer {r['answer'][:200]!r}")
 
     print(f"\nReal AI ({MODEL} via Ollama): {sum(ok for _, ok, _ in results)} of {len(results)} checks passed "
           f"in {time.time() - t0:.0f} s")

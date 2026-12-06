@@ -476,6 +476,11 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         if ("\n" not in content and content.count("\\n") >= 2
                 and p.suffix.lower() in (".txt", ".md", ".csv", "")):  # a model wrote "\n" instead of line breaks
             content = content.replace("\\r\\n", "\n").replace("\\n", "\n")
+        if not content.strip() and p.is_file() and p.stat().st_size and a.get("replace_with_nothing") is not True:
+            # a small model "creating a new file" blanked a finished one in a real-AI mission
+            raise ToolError(f"{p.name} already has content, and the new content is empty, so Atlas did not erase it. "
+                            "To add to the file, write its full new content; to empty it on purpose, set "
+                            "replace_with_nothing.")
         p.parent.mkdir(parents=True, exist_ok=True)
         kept = before_write(p)
         p.write_text(content, encoding="utf-8")
@@ -516,7 +521,9 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         "files_read": Tool("files_read", "Read a text file in Atlas's own folder.", _obj({"path": s}, ["path"]),
                            lambda a: Risk.READ, read),
         "files_write": Tool("files_write", "Save a text file in Atlas's own folder (creates or replaces it). The user "
-                            "approves every write.", _obj({"path": s, "content": s}, ["path", "content"]),
+                            "approves every write.", _obj({"path": s, "content": s, "replace_with_nothing": {
+                                "type": "boolean", "description": "Only to empty a file on purpose"}},
+                                ["path", "content"]),
                             lambda a: Risk.WRITE, write),
         "web_read": Tool("web_read", "Read a public web page and get its text. The user approves every page.",
                          _obj({"url": s}, ["url"]), lambda a: Risk.EXTERNAL, web),

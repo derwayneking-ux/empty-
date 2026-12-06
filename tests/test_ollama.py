@@ -134,6 +134,16 @@ def test_requests_bring_in_the_tools_for_the_job():
     assert {"browser_tabs", "browser_tab_close"} <= set(names("close the YouTube tab in Edge"))
     assert "email_send" in names("email Sam the report")
     assert len(names("Find out what's wrong with my computer.")) <= 20
+    # the other real-world missions the real-AI check runs
+    assert "files_duplicates" in names("Find duplicate files in my Project folder.")
+    assert {"contact_save", "contact_find"} <= set(names("Save Sam Rivera as a contact, phone +1 555 0100."))
+    assert {"call_start", "contact_find"} <= set(names("Call Sam Rivera."))
+    assert "watch_add" in names("Watch the file Project/notes.txt and tell me when it changes.")
+    assert "doc_slides" in names("Make a PowerPoint presentation called solar.pptx about solar power.")
+    assert "reminder_add" in names("Remind me to stretch in 10 minutes.")
+    assert "calendar_add" in names("Put lunch with Sam on my calendar tomorrow at 1pm.")
+    assert "undo_last" in names("Undo the last file change.")
+    assert {"web_search", "web_read"} <= set(names("Research the boiling point of water on the web."))
 
 
 def test_temperature_setting(monkeypatch):

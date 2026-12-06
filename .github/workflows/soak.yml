@@ -125,7 +125,7 @@ jobs:
   real-ai-10:
     if: inputs.part == 'all' || inputs.part == 'real-ai'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 355  # GitHub allows 360; ten runs of 19 checks with a real model on a CPU
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

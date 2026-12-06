@@ -32,7 +32,9 @@ anything not built yet says so.
   the brain changes. **Council** (tick it in Chat): several brains answer independently and the strongest compares,
   checks and merges their answers. **Double-check answers** (Settings): a second pass corrects mistakes.
   Every build runs Atlas against a **real AI brain** (llama3.2 through Ollama): a real answer, real calculator use,
-  memory, a write after permission, a refused write that leaves nothing, a mission, and two real-world requests.
+  memory, a write after permission, a refused write that leaves nothing, undo, a mission, and real-world requests
+  judged by what really happened: a computer diagnosis, "prepare my day", a reminder, a calendar event, saving a
+  contact and calling them, finding and moving duplicates, watching a file, a PowerPoint deck and web research.
 - **Missions.** Give Atlas one objective. It plans the steps, does the work with all its tools (asking before
   anything sensitive), retries a failed step with a different approach, makes a new plan when a step keeps failing,
   verifies the result and writes a report with evidence (saved in `Documents\Atlas\Missions`). The verdict rests on

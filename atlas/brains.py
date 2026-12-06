@@ -49,6 +49,11 @@ INTENTS = [
     ({"undo", "rever", "resto", "back"}, ["undo_list", "undo_last", "files_restore"]),
     ({"resea", "sourc", "cite", "repor"}, ["research_report", "web_search"]),
     ({"missi", "proje", "objec", "plan"}, ["mission_start"]),
+    ({"dupli", "organ", "tidy", "clean", "sort", "copie", "copy"}, ["files_duplicates", "files_find", "files_move",
+                                                                    "files_list"]),
+    ({"conta", "addre", "numbe"}, ["contact_save", "contact_find"]),
+    ({"watch", "monit", "track", "chang", "alert", "notif"}, ["watch_add", "watch_list", "watch_remove"]),
+    ({"remin", "remem", "alarm"}, ["reminder_add", "reminder_list"]),
 ]
 
 
