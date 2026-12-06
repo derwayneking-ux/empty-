@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 74 |
+| 🆕 New this session | 77 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 65 |
+| ⏳ Not yet (free to build) | 62 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -74,7 +74,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 56 | Study helper. | 🆕 New this session |  |
 | 57 | Spending tracker. | 🆕 New this session |  |
 | 58 | Habit tracker. | 🆕 New this session |  |
-| 59 | Lecture and meeting notes. | ⏳ Not yet (free to build) |  |
+| 59 | Lecture and meeting notes. | 🆕 New this session | meeting_notes from .vtt/.srt captions or text |
 | 60 | Web chores on autopilot. | ◐ Partly |  |
 | 61 | Story bible for your fictional universe. | 🆕 New this session | story_add, story_event, story_show, story_timeline; one bible per world |
 | 62 | Writing room. | ◐ Partly |  |
@@ -279,7 +279,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A157 | Weather and travel. | 🆕 New this session | weather with backups |
 | A158 | Notes apps. | ⏳ Not yet (free to build) |  |
 | A159 | Social media drafts. | 🆕 New this session | social_drafts: limits checked by Atlas, never posted |
-| A160 | Triggers from other services. | ⏳ Not yet (free to build) |  |
+| A160 | Triggers from other services. | 🆕 New this session | triggers: watch, mission, reminder, inbox; steps still ask |
 | A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
 | A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
 | A163 | A cast of character voices. | ⏳ Not yet (free to build) |  |
@@ -300,7 +300,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A178 | Starts in under 3 seconds. | ◐ Partly |  |
 | A179 | Low memory use. | ✅ In Atlas, tested |  |
 | A180 | Spending cap. | 🆕 New this session | a daily token cap for the paid brains |
-| A181 | Event bus. | ⏳ Not yet (free to build) |  |
+| A181 | Event bus. | 🆕 New this session | the activity log is the event bus |
 | A182 | Missions that survive restarts. | ✅ In Atlas, tested |  |
 | A183 | Several machines, one JARVIS. | 💻 Needs your laptop or hardware |  |
 | A184 | Always-on home base. | 💻 Needs your laptop or hardware |  |

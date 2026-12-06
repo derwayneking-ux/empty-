@@ -764,6 +764,14 @@ async function loadKnowledge() {
       el("span", { class: "muted", text: (d.project ? d.project + " · " : "") + new Date(d.at * 1000).toLocaleDateString() })], "decisions", "No decisions recorded.");
     listRows("contact-list", await api("/api/contacts"), (c) => [c.name, el("span", { class: "muted", text: [c.phone, c.email, c.note].filter(Boolean).join(" · ") })],
       "contacts", "No contacts yet.");
+    try {
+      const tr = await api("/api/triggers");
+      $("trigger-list").replaceChildren(...(tr.triggers.length ? tr.triggers.map((t) => el("tr", {},
+        el("td", { text: "When " + tr.events[t.event] + (t.match ? " (with \"" + t.match + "\")" : "") + ": run \"" + t.workflow + "\"" }),
+        el("td", { class: "muted", text: (t.fired || []).length ? "fired " + t.fired.length + "× this hour" : "" }),
+        el("td", {}, el("button", { class: "danger", text: "Remove", onclick: async () => { await api("/api/triggers/" + t.id, { method: "DELETE" }); loadKnowledge(); } }))))
+        : [el("tr", {}, el("td", { class: "muted", text: "No triggers yet." }))]));
+    } catch { /* offline */ }
     listRows("workflow-list", await api("/api/workflows"), (w) => [w.name, el("span", { class: "muted", text: `${w.steps.length} steps · run ${w.runs} time(s)` })],
       "workflows", "No workflows yet.", (w) => el("button", { text: "Run", onclick: async () => {
         const m = await api(`/api/workflows/${w.id}/run`, { method: "POST" }); selectedMission = m.id; show("missions"); } }));

@@ -71,6 +71,8 @@ INTENTS = [
     ({"goal", "goals", "aim", "targe", "progr"}, ["goal_set", "goal_board"]),
     ({"week", "weekl", "revie", "recap"}, ["weekly_review"]),
     ({"year", "yearl", "annua", "wrapp"}, ["yearly_review"]),
+    ({"meeti", "minut", "lectu", "class", "trans", "capti", "zoom", "teams", "notes"}, ["meeting_notes", "files_list"]),
+    ({"whene", "trigg", "autom", "every", "inbox", "arriv"}, ["trigger_add", "trigger_list", "trigger_remove", "workflow_run"]),
     ({"compe", "swot", "marke", "prici", "suppl", "custo", "busin"}, ["research_report"]),
     ({"criti", "feedb", "hones", "revie", "edito", "draft", "poem", "lyric", "song", "scrip", "pitch"}, ["critique"]),
     ({"style", "voice", "sound", "like"}, ["style_learn", "write_like_me"]),

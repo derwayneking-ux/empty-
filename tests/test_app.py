@@ -625,7 +625,7 @@ def test_safe_mode_after_two_failed_starts(data, monkeypatch):
         assert not any(t.startswith("mcp") for t in c.app.state.assistant.tools)  # no MCP servers in safe mode
         assert c.post("/api/chat/reset", headers=H).status_code == 200  # the core still works
     launcher.start_finished()
-    monkeypatch.delenv("ATLAS_SAFE")
+    os.environ.pop("ATLAS_SAFE", None)  # begin_start set it directly; it must not leak into later tests
     assert launcher.begin_start() is False  # a start that finished resets the count
     with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
         assert c.get("/api/health").json()["safe_mode"] is False

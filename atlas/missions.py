@@ -276,7 +276,7 @@ class Missions:
                     break
             self._report(m)
             self.save(m)
-            self.audit("mission.finished", {"id": mid, "status": m["status"]})
+            self.audit("mission.finished", {"id": mid, "status": m["status"], "objective": m["objective"][:200]})
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - the mission records why it stopped

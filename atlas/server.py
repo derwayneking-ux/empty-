@@ -32,7 +32,9 @@ from . import backup
 from .backup import Todos, build_todo_tools
 from .life import Store, build_life_tools
 from .story import Bible, build_story_tools
+from .triggers import Triggers, build_trigger_tools, event_of
 from .studio import build_studio_tools
+from .notes import build_notes_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -74,7 +76,7 @@ ERASABLE = {
     "camera": ["camera"], "todos": ["todos.json"], "backups": ["backups"],
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
-    "story_bible": ["story.json"], "writing_style": ["style.json"],
+    "story_bible": ["story.json"], "writing_style": ["style.json"], "triggers": ["triggers.json"],
     "ai_usage": ["usage.json", "trust.json"],
 }
 
@@ -217,8 +219,17 @@ class Audit:
 
     def __init__(self, path: Path, secrets):
         self.path, self.secrets = path, secrets
+        self.listeners: list[Any] = []  # the event bus: triggers listen to what happens
 
     def __call__(self, action: str, detail: dict[str, Any]) -> None:
+        self._write(action, detail)
+        for listen in list(self.listeners):
+            try:
+                listen(action, detail)
+            except Exception:  # noqa: BLE001 - a listener must never break the log
+                pass
+
+    def _write(self, action: str, detail: dict[str, Any]) -> None:
         line = json.dumps({"at": time.time(), "action": action, "detail": detail}, default=str)
         try:
             # Keep the log small: past 2 MB, the older half is dropped.
@@ -327,6 +338,17 @@ async def _lifespan(app: FastAPI):
                 pass
             await asyncio.sleep(6 * 3600)
     btask = asyncio.get_running_loop().create_task(backups_daily())
+    app.state.loop = asyncio.get_running_loop()
+
+    async def inbox_watch():
+        while True:
+            await asyncio.sleep(60)
+            try:
+                if getattr(app.state, "inbox_check", None):
+                    app.state.inbox_check()
+            except Exception:  # noqa: BLE001
+                pass
+    itask = asyncio.get_running_loop().create_task(inbox_watch())
 
     async def tidy_when_idle():  # the overnight tidy-up: once a day, only when nobody is using Atlas
         while True:
@@ -339,6 +361,7 @@ async def _lifespan(app: FastAPI):
     yield
     btask.cancel()
     ttask.cancel()
+    itask.cancel()
     for t in (task, wtask):
         if t:
             t.cancel()
@@ -420,6 +443,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_life_tools(data_dir(), assistant.ask_ai))
     tools.update(build_story_tools(Bible(data_dir() / "story.json")))
     tools.update(build_studio_tools(data_dir(), assistant.ask_ai))
+    tools.update(build_notes_tools(assistant.ask_ai))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:
@@ -435,6 +459,45 @@ def create_app(port: int = 8765) -> FastAPI:
     calendar = Calendar(data_dir() / "calendar.json")
     tools.update(build_daily_tools(calendar, lambda: settings(), contacts))
     workflows = Workflows(data_dir() / "workflows.json")
+    triggers = Triggers(data_dir() / "triggers.json")
+    tools.update(build_trigger_tools(triggers, lambda: [w["name"] for w in workflows.all()]))
+    trigger_missions: set[str] = set()
+
+    def fire(t: dict[str, Any], what: str) -> None:
+        try:
+            w = workflows.get(t["workflow"])
+        except ToolError:
+            audit("trigger.failed", {"id": t["id"], "why": f"the workflow {t['workflow']!r} is gone"})
+            return
+        m = missions().start(workflows.objective_for(w, f"What happened: {what[:500]}"),
+                             note=f"Started by trigger {t['id']} (when {t['event']}).")
+        trigger_missions.add(m["id"])
+        audit("trigger.fired", {"id": t["id"], "event": t["event"], "workflow": w["name"], "mission": m["id"]})
+
+    def on_event(action: str, detail: dict[str, Any]) -> None:
+        if state["stopped"] or safe_mode():
+            return
+        ev = event_of(action, detail)
+        if ev is None or (ev[0] == "mission" and detail.get("id") in trigger_missions):
+            return  # a mission a trigger started never sets off another: no chains, no loops
+        for t in triggers.matching(*ev):
+            loop = getattr(app.state, "loop", None)
+            try:
+                asyncio.get_running_loop()
+                fire(t, ev[1])
+            except RuntimeError:  # from a worker thread: hand it to Atlas's own loop
+                if loop is not None:
+                    loop.call_soon_threadsafe(fire, t, ev[1])
+
+    audit.listeners.append(on_event)
+
+    def inbox_check() -> list[str]:
+        new = triggers.new_inbox_files(builtin.workspace() / "Inbox")
+        for name in new:
+            on_event("inbox.arrived", {"name": name})
+        return new
+
+    app.state.inbox_check = inbox_check
     bench = Benchmark(data_dir() / "benchmark.json")
     app.state.bench = bench
     def improve() -> list[dict[str, str]]:
@@ -442,7 +505,7 @@ def create_app(port: int = 8765) -> FastAPI:
 
     tools.update(build_knowledge_tools(memory, decisions, contacts, workflows, record, lambda: assistant.transcript,
                                        lambda objective: missions().start(objective), bench, improve))
-    watches = Watches(data_dir() / "watches.json", alert)
+    watches = Watches(data_dir() / "watches.json", lambda msg: alert(msg, "watch"))
     app.state.watches = watches
     tools.update(build_watch_tools(watches))
     tools["mission_start"] = Tool("mission_start", "Start a mission for a large, multi-step objective the user wants "
@@ -975,6 +1038,19 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.get("/api/contacts")
     async def contacts_list() -> list[dict[str, Any]]:
         return contacts.all()
+
+    @app.get("/api/triggers")
+    async def triggers_list() -> dict[str, Any]:
+        from .triggers import EVENTS
+
+        return {"triggers": triggers.all(), "events": EVENTS}
+
+    @app.delete("/api/triggers/{tid}")
+    async def trigger_remove(tid: str) -> dict[str, Any]:
+        if not triggers.remove(tid):
+            raise HTTPException(404, "No such trigger.")
+        audit("trigger.removed", {"id": tid})
+        return {"triggers": triggers.all()}
 
     @app.get("/api/workflows")
     async def workflows_list() -> list[dict[str, Any]]:

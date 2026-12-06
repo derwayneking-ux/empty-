@@ -82,6 +82,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
      "but no tool runs, reading included; it lasts through a restart until you unlock.",
      "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
+    {"group": "Missions", "name": "Triggers: when a watch changes, a mission finishes, a reminder is due or a file lands in the Inbox, run a workflow",
+     "status": "tested", "note": "Atlas's activity log is the event bus. The workflow's steps still ask; a mission a "
+     "trigger started never sets off another; at most 6 an hour per trigger; nothing while stopped.",
+     "test": "test_triggers.py::test_a_trigger_starts_its_workflow_and_never_chains"},
     {"group": "Missions", "name": "Tool contracts: what a tool says it saved must really be there",
      "status": "tested", "note": "Files 'saved as', calendar events, memories and contacts are looked for after the "
      "tool says it worked; if missing, it counts as failed and the AI is told it is not done.",
@@ -286,6 +290,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Thumbs up or down on every answer, counted", "status": "tested", "note": "Kept on this computer.",
      "test": "test_life.py::test_thumbs_up_or_down_on_answers; robot: chat"},
     # 5. Research
+    {"group": "Research", "name": "Meeting and lecture notes from captions (.vtt, .srt from Teams, Zoom, Meet, YouTube) or text",
+     "status": "tested", "note": "Atlas strips the timings and keeps who said what; meeting: decisions and action "
+     "items; lecture: key ideas, definitions, review questions. Saved in Notes/.", "test": "test_notes.py::test_notes_from_a_caption_file"},
     {"group": "Research", "name": "Business research templates: competitors, SWOT, market, pricing, suppliers, customers",
      "status": "tested", "note": "The same cited research report, with the part a business needs; gaps are said, "
      "not guessed.", "test": "test_productivity.py::test_business_research_templates"},
