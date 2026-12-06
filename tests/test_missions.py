@@ -708,3 +708,23 @@ def test_each_step_is_told_its_predicted_check_and_sees_what_came_before(dirs):
     assert "Done when: facts listed" in prompts[0] and "Finished steps:\n(none yet)" in prompts[0]
     assert "Done when: file saved" in prompts[1]
     assert "Step 1 (Find facts): 3 facts found: A, B, C" in prompts[1]  # what step 1 found, for step 2 to use
+
+
+def test_a_mission_stops_when_its_budget_is_spent(dirs):
+    used = {"n": 0}
+
+    async def ask_ai(system, prompt):
+        return PLAN if "plan missions" in system else COMPLETE
+
+    async def work(prompt, role="generalist"):
+        used["n"] += 6000  # each step uses 6,000 tokens
+        return ("Done. RESULT: step done", [{"tool": "web_search", "ok": True}])
+
+    async def go():
+        d = Missions(dirs / "missions", ask_ai, work, spent=lambda m: used["n"], budget=lambda: 5000)
+        return await finish(d, d.start("Summarise the facts about X into a file"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "stopped" and m["budget"] == 5000
+    assert [s["status"] for s in m["steps"]][:1] == ["done"] and m["steps"][1]["status"] == "pending"
+    assert "budget of 5,000 tokens is spent (6,000 used)" in m["log"][-1]["text"]

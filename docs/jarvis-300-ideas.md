@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 118 |
-| ◐ Partly | 41 |
+| 🆕 New this session | 119 |
+| ◐ Partly | 40 |
 | ⏳ Not yet (free to build) | 33 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -127,7 +127,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A5 | Say how sure it is. | 🆕 New this session |  |
 | A6 | Ask itself several times for important answers. | ✅ In Atlas, tested |  |
 | A7 | Break big goals into a mission tree. | ◐ Partly |  |
-| A8 | A budget for every mission. | ◐ Partly |  |
+| A8 | A budget for every mission. | 🆕 New this session | each mission stops when its token budget is spent |
 | A9 | Rehearse before acting. | ✅ In Atlas, tested | simulation mode |
 | A10 | Calculate, don't guess. | ✅ In Atlas, tested |  |
 | A11 | Build a test set before anything else here. | ✅ In Atlas, tested | the real-AI check with a real model |

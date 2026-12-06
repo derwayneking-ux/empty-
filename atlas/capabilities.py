@@ -82,6 +82,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
      "but no tool runs, reading included; it lasts through a restart until you unlock.",
      "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
+    {"group": "Missions", "name": "A budget for every mission: it stops when its tokens are spent, and can be resumed",
+     "status": "tested", "note": "Settings, AI use and limits: 'Each mission: at most N tokens'.",
+     "test": "test_missions.py::test_a_mission_stops_when_its_budget_is_spent"},
     {"group": "Missions", "name": "Predict, then confirm: each step's plan says how it will be known to be done; the end check confirms with Atlas's own evidence",
      "status": "tested", "note": "Later steps also read what earlier steps found (the mission's shared notes).",
      "test": "test_missions.py::test_each_step_is_told_its_predicted_check_and_sees_what_came_before"},

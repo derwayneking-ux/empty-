@@ -1028,6 +1028,7 @@ function loadSettings() {
   $("s-rate").value = store.get("atlas.rate", "1");
   $("s-cap").value = settings.daily_token_cap || "";
   $("s-groq-limit").value = (settings.daily_limits || {}).groq || "";
+  $("s-mission-budget").value = settings.mission_budget || "";
   for (const p of ["anthropic", "openai", "openrouter"]) $("s-price-" + p).value = (settings.prices || {})[p] || "";
   loadUsage();
   loadTrust();
@@ -1077,7 +1078,8 @@ $("s-limits-save").addEventListener("click", () => {
   const prices = {};
   for (const p of ["anthropic", "openai", "openrouter"]) if (num("s-price-" + p)) prices[p] = num("s-price-" + p);
   const groq = Math.round(num("s-groq-limit"));
-  saveSettings({ daily_token_cap: Math.round(num("s-cap")), daily_limits: groq ? { groq } : {}, prices }, "Limits saved.");
+  saveSettings({ daily_token_cap: Math.round(num("s-cap")), daily_limits: groq ? { groq } : {}, prices,
+                 mission_budget: Math.round(num("s-mission-budget")) }, "Limits saved.");
 });
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));

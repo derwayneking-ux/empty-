@@ -47,6 +47,12 @@ PLAN_PROMPT = (
 
 ROLES = {"researcher", "writer", "operator", "analyst"}
 
+
+class OverBudget(Exception):
+    def __init__(self, used: int, budget: int):
+        super().__init__(f"{used} of {budget} tokens")
+        self.used, self.budget = used, budget
+
 STEP_PROMPT = (
     "You are carrying out one step of a mission. Use your tools to do the work for real; never claim something was "
     "done unless a tool did it. Save files at the top of Atlas's folder unless the objective names a folder. When "
@@ -163,8 +169,10 @@ def _json(text: str) -> Any:
 class Missions:
     def __init__(self, folder: Path, ask_ai: Callable[[str, str], Awaitable[str]],
                  work: Callable[..., Awaitable[tuple[str, list[dict[str, Any]]]]],
-                 audit: Callable[[str, dict], None] = lambda a, d: None, hints: Callable[[], str] = lambda: ""):
+                 audit: Callable[[str, dict], None] = lambda a, d: None, hints: Callable[[], str] = lambda: "",
+                 spent: Callable[[dict[str, Any]], int] = lambda m: 0, budget: Callable[[], int] = lambda: 0):
         self.hints = hints
+        self.spent, self.default_budget = spent, budget  # a token budget for every mission (0 = none)
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
         self.ask_ai, self.work, self.audit = ask_ai, work, audit
@@ -200,12 +208,13 @@ class Missions:
         write_private(self._path(m["id"]), json.dumps(m, indent=1))
 
     # ------------------------------------------------------------------ control
-    def start(self, objective: str, note: str = "") -> dict[str, Any]:
+    def start(self, objective: str, note: str = "", budget: int | None = None) -> dict[str, Any]:
         objective = " ".join(objective.split())[:2000]
         if not objective:
             raise ValueError("What should the mission achieve?")
         m = {"id": uuid.uuid4().hex[:12], "objective": objective, "status": "planning", "steps": [], "log": [],
-             "verdict": None, "report": None, "created": time.time(), "updated": time.time()}
+             "verdict": None, "report": None, "created": time.time(), "updated": time.time(),
+             "budget": int(budget if budget is not None else self.default_budget() or 0)}
         if note:
             self._log(m, note)
         self.save(m)
@@ -279,6 +288,14 @@ class Missions:
             self.audit("mission.finished", {"id": mid, "status": m["status"], "objective": m["objective"][:200]})
         except asyncio.CancelledError:
             raise
+        except OverBudget as exc:
+            m["status"] = "stopped"
+            self._log(m, f"Stopped: its budget of {exc.budget:,} tokens is spent ({exc.used:,} used). Raise the budget "
+                         "and resume it to go on.")
+            self._report(m)
+            self.save(m)
+            self.audit("mission.finished", {"id": mid, "status": "stopped", "objective": m["objective"][:200],
+                                            "why": "budget"})
         except Exception as exc:  # noqa: BLE001 - the mission records why it stopped
             m["status"] = "failed"
             self._log(m, f"Stopped by an error: {type(exc).__name__}: {exc}")
@@ -293,6 +310,9 @@ class Missions:
             i += 1
             if st["status"] in ("done", "replaced", "skipped"):
                 continue
+            used = self.spent(m)
+            if m.get("budget") and used >= m["budget"]:  # the mission's budget is spent: stop before the next step
+                raise OverBudget(used, m["budget"])
             if await self._do_step(m, st):
                 if await self._met_early(m, st):
                     return None

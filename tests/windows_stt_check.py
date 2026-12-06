@@ -32,4 +32,14 @@ print(f"ok   heard offline in {time.monotonic() - t:.1f} s: {heard!r} ({share:.0
 if share < 0.6:
     print("FAIL too few words recognised")
     sys.exit(1)
+# captions with timings, from a recording with two sentences
+two = Path(tempfile.mkdtemp()) / "two.wav"
+audiobook.synthesize("The market opens at six. The rain stops by noon.", two, rate=-2)
+cues = stt.captions(two)
+print(f"ok   captions: {cues}")
+text = stt.srt(cues)
+if not cues or " --> " not in text or any(b < a for a, b, _ in cues) or cues[0][0] > 2.0:
+    print("FAIL the captions are not right")
+    sys.exit(1)
+print(text)
 print("Windows offline speech-to-text: check passed")

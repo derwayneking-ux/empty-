@@ -32,7 +32,14 @@ if ($r -eq $null) {
 $r.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))
 $r.SetInputToWaveFile($env:ATLAS_STT_IN)
 $parts = @()
-while ($true) { $res = $r.Recognize(); if ($res -eq $null) { break }; $parts += $res.Text }
+while ($true) {
+  $res = $r.Recognize(); if ($res -eq $null) { break }
+  $parts += $res.Text
+  if ($env:ATLAS_STT_CUES) {
+    $a = $res.Audio
+    Write-Output ('ATLAS_CUE:' + $a.AudioPosition.TotalSeconds + '|' + $a.Duration.TotalSeconds + '|' + $res.Text)
+  }
+}
 $r.Dispose()
 Write-Output ('ATLAS_TEXT:' + ($parts -join ' '))
 """
@@ -49,7 +56,7 @@ def check_wav(path: Path) -> float:
         raise ToolError("That is not a WAV recording Atlas can read.") from exc
 
 
-def transcribe(path: Path, lang: str = "en-US", timeout: float = 600) -> str:
+def _run(path: Path, lang: str, cues: bool, timeout: float) -> str:
     if sys.platform != "win32":
         raise ToolError("Offline speech-to-text uses the recogniser built into Windows, so it works on Windows only.")
     seconds = check_wav(path)
@@ -57,7 +64,8 @@ def transcribe(path: Path, lang: str = "en-US", timeout: float = 600) -> str:
         raise ToolError("That recording is longer than an hour; split it first.")
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _PS],
                        capture_output=True, text=True, timeout=timeout,
-                       env={**os.environ, "ATLAS_STT_IN": str(path), "ATLAS_STT_LANG": lang},
+                       env={**os.environ, "ATLAS_STT_IN": str(path), "ATLAS_STT_LANG": lang,
+                            **({"ATLAS_STT_CUES": "1"} if cues else {})},
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     out = r.stdout or ""
     if "ATLAS_NO_RECOGNIZER" in out:
@@ -65,6 +73,53 @@ def transcribe(path: Path, lang: str = "en-US", timeout: float = 600) -> str:
                         "(English), then try again.")
     if r.returncode != 0 or "ATLAS_TEXT:" not in out:
         raise ToolError("The Windows recogniser could not read the recording: " + (r.stderr or out).strip()[-300:])
+    return out
+
+
+def cues_from(out: str) -> list[tuple[float, float, str]]:
+    """(start, end, text) for each phrase the recogniser heard."""
+    cues = []
+    for line in out.splitlines():
+        if line.startswith("ATLAS_CUE:"):
+            try:
+                start, dur, text = line[len("ATLAS_CUE:"):].split("|", 2)
+                a = float(start.replace(",", "."))
+                cues.append((a, a + max(0.5, float(dur.replace(",", "."))), text.strip()))
+            except ValueError:
+                continue
+    return [c for c in cues if c[2]]
+
+
+def srt(cues: list[tuple[float, float, str]], width: int = 42) -> str:
+    """SubRip captions: numbered cues with times, at most two lines of about `width` characters each."""
+    def stamp(t: float) -> str:
+        ms = int(round(t * 1000))
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+    out, n = [], 0
+    for start, end, text in cues:
+        words, lines, line = text.split(), [], ""
+        for w in words:  # wrap; a long phrase becomes several cues of two lines
+            if len(line) + len(w) + 1 > width and line:
+                lines.append(line)
+                line = w
+            else:
+                line = f"{line} {w}".strip()
+        lines.append(line)
+        chunks = [lines[i:i + 2] for i in range(0, len(lines), 2)]
+        span = (end - start) / len(chunks)
+        for k, chunk in enumerate(chunks):
+            n += 1
+            out.append(f"{n}\n{stamp(start + k * span)} --> {stamp(start + (k + 1) * span)}\n" + "\n".join(chunk) + "\n")
+    return "\n".join(out)
+
+
+def captions(path: Path, lang: str = "en-US", timeout: float = 900) -> list[tuple[float, float, str]]:
+    return cues_from(_run(path, lang, True, timeout))
+
+
+def transcribe(path: Path, lang: str = "en-US", timeout: float = 600) -> str:
+    out = _run(path, lang, False, timeout)
     return out.split("ATLAS_TEXT:", 1)[1].strip()
 
 
@@ -81,7 +136,29 @@ def build_stt_tools() -> dict[str, Tool]:
         text = await asyncio.to_thread(transcribe, p, str(a.get("language") or "en-US"))
         return ToolResult(True, f"Transcribed offline ({check_wav(p):.0f} s of audio):\n{text or '(no words recognised)'}")
 
+    async def caption(a):
+        import asyncio
+
+        from . import builtin
+
+        src = str(a.get("source") or "").strip()
+        p = builtin.inside(src)
+        if not p.is_file():
+            raise builtin.missing(src)
+        cues = await asyncio.to_thread(captions, p, str(a.get("language") or "en-US"))
+        if not cues:
+            raise ToolError("No words were recognised in that recording, so there are no captions to make.")
+        out = p.with_suffix(".srt")
+        builtin.before_write(out)
+        out.write_text(srt(cues), encoding="utf-8")
+        return ToolResult(True, f"Saved {out.relative_to(builtin.workspace()).as_posix()} ({len(cues)} phrases, made "
+                          "offline). Video editors and YouTube take .srt captions; check the words before publishing.")
+
     return {
+        "captions_make": Tool("captions_make", "Make captions (an .srt file with timings) from a WAV recording in "
+                              "Atlas's folder, offline with the Windows recogniser.",
+                              _obj({"source": {"type": "string"}, "language": {"type": "string"}}, ["source"]),
+                              lambda a: Risk.WRITE, caption),
         "transcribe_offline": Tool("transcribe_offline", "Turn a WAV recording in Atlas's folder into text with the "
                                    "speech recogniser built into Windows, offline (nothing is sent anywhere).",
                                    _obj({"source": {"type": "string"}, "language": {"type": "string"}}, ["source"]),

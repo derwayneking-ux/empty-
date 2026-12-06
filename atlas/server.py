@@ -170,6 +170,7 @@ class SettingsBody(BaseModel):
     offline: bool | None = None
     speed: str | None = Field(default=None, pattern="^(fast|balanced|best)$")
     private_chat: bool | None = None
+    mission_budget: int | None = Field(default=None, ge=0, le=100_000_000)
     daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
     daily_limits: dict[str, int] | None = None
     prices: dict[str, float] | None = None
@@ -470,7 +471,12 @@ def create_app(port: int = 8765) -> FastAPI:
 
     def missions() -> Missions:  # created on first use, inside the running event loop
         if "m" not in missions_box:
-            missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit, plan_hints)
+            def spent(m: dict[str, Any]) -> int:  # the tokens this mission has used so far (its own task in usage)
+                t = usage.task(f"mission {m['id']}: {m['objective'][:60]}")
+                return int(t.get("in", 0)) + int(t.get("out", 0))
+
+            missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit, plan_hints,
+                                         spent, lambda: settings().mission_budget)
         return missions_box["m"]
 
     async def briefing_extra() -> str:
