@@ -186,6 +186,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Thumbs up or down on every answer, counted", "status": "tested", "note": "Kept on this computer.",
      "test": "test_life.py::test_thumbs_up_or_down_on_answers; robot: chat"},
     # 5. Research
+    {"group": "Research", "name": "Better sources first, the two-source rule, and citations in APA, MLA, Chicago or Harvard",
+     "status": "tested", "note": "Official, academic and reference sites are read first, forums last; a report with only "
+     "one readable source says so; claims only one source makes are marked.",
+     "test": "test_productivity.py::test_research_ranks_sources_and_keeps_the_two_source_rule"},
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
      "the build machines); Atlas then searches Wikipedia and says so. The real-AI check searches the live web.",

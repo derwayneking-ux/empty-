@@ -4,10 +4,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 
 | Status | Ideas |
 |---|---|
-| ✅ In Atlas, tested | 85 |
-| 🆕 New this session | 30 |
+| ✅ In Atlas, tested | 86 |
+| 🆕 New this session | 33 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 110 |
+| ⏳ Not yet (free to build) | 106 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -86,7 +86,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
 | 69 | Idea inbox. | 🆕 New this session |  |
 | 70 | Pre-publish checklist. | ◐ Partly |  |
-| 71 | Lock your API keys away. | ⏳ Not yet (free to build) |  |
+| 71 | Lock your API keys away. | ✅ In Atlas, tested | keys are encrypted for your Windows account (DPAPI) |
 | 72 | Activity log you can read. | ✅ In Atlas, tested |  |
 | 73 | Panic button. | 🆕 New this session | Stop everything, Ctrl+Alt+X |
 | 74 | Approvals expire instead of auto-approving. | ✅ In Atlas, tested | after 5 minutes it counts as no |
@@ -221,14 +221,14 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A99 | Predictable tool output. | ◐ Partly |  |
 | A100 | Safety tiers for tools. | ✅ In Atlas, tested |  |
 | A101 | Deep research mode. | ✅ In Atlas, tested |  |
-| A102 | Rank sources by quality. | ⏳ Not yet (free to build) |  |
-| A103 | Two-source rule. | ⏳ Not yet (free to build) |  |
+| A102 | Rank sources by quality. | 🆕 New this session |  |
+| A103 | Two-source rule. | 🆕 New this session |  |
 | A104 | Research is remembered. | ◐ Partly |  |
 | A105 | Paper reader. | ✅ In Atlas, tested |  |
 | A106 | Data analyst. | ◐ Partly |  |
 | A107 | Watchlists. | ✅ In Atlas, tested |  |
 | A108 | Business research templates. | ⏳ Not yet (free to build) |  |
-| A109 | Citations in any style. | ⏳ Not yet (free to build) |  |
+| A109 | Citations in any style. | 🆕 New this session |  |
 | A110 | Long-report writer. | ✅ In Atlas, tested |  |
 | A111 | "Watch me do this." | ⏳ Not yet (free to build) |  |
 | A112 | Turn a demonstration into a reusable skill. | ◐ Partly |  |

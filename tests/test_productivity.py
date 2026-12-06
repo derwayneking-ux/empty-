@@ -229,3 +229,36 @@ def test_moving_into_a_folder_that_does_not_exist_yet(monkeypatch, tmp_path):
     assert productivity.move("Project/notes copy.txt", "Project/Duplicates") == "Project/Duplicates/notes copy.txt"
     assert productivity.move("Project/plan.txt", "Project/Old/") == "Project/Old/plan.txt"
     assert productivity.move("Project/draft.md", "Project/final.md") == "Project/final.md"  # a rename stays a rename
+
+
+def test_research_ranks_sources_and_keeps_the_two_source_rule(monkeypatch):
+    from atlas import builtin
+    from atlas.productivity import source_quality
+
+    assert source_quality("https://www.health.gov.tt/x") == 3 and source_quality("https://en.wikipedia.org/wiki/X") == 3
+    assert source_quality("https://www.bbc.co.uk/news/1") == 2 and source_quality("https://newsday.co.tt/a") == 2
+    assert source_quality("https://someblog.example/x") == 1 and source_quality("https://www.reddit.com/r/x") == 0
+    order = []
+
+    async def search(q, client=None):
+        return [{"title": "Forum", "url": "https://www.reddit.com/r/a", "snippet": ""},
+                {"title": "Gov", "url": "https://www.cdc.gov/b", "snippet": ""}]
+
+    async def read_page(url, client=None):
+        order.append(url)
+        if "reddit" in url:
+            raise ToolError("HTTP 403")
+        return url, "Gov page", "Wash your hands."
+
+    seen = {}
+
+    async def ask(system, prompt):
+        seen["system"], seen["prompt"] = system, prompt
+        return "# Hands\\nWash them [1].\\n## Sources\\n[1] CDC"
+
+    monkeypatch.setattr(builtin, "search", search)
+    monkeypatch.setattr(builtin, "read_page", read_page)
+    out = run(tools(ask)["research_report"].run({"question": "Hand washing?", "citation_style": "apa"})).output
+    assert order[0] == "https://www.cdc.gov/b"  # the official source is read first
+    assert "trust: high" in seen["prompt"] and "APA 7th edition" in seen["system"] and "(one source)" in seen["system"]
+    assert "Only one source could be read" in out  # the two-source rule, said plainly
