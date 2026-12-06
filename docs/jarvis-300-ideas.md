@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 102 |
+| 🆕 New this session | 104 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 37 |
+| ⏳ Not yet (free to build) | 35 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -154,7 +154,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A32 | A reviewer that checks before you see it. | ✅ In Atlas, tested |  |
 | A33 | Debate for hard choices. | ✅ In Atlas, tested |  |
 | A34 | Research in parallel. | 🆕 New this session | research pages read at the same time |
-| A35 | Shared scratchpad. | ⏳ Not yet (free to build) |  |
+| A35 | Shared scratchpad. | 🆕 New this session | later steps read what earlier steps found |
 | A36 | A manager for long missions. | ✅ In Atlas, tested |  |
 | A37 | Speak the standard agent language (MCP). | ✅ In Atlas, tested | MCP |
 | A38 | A different brain for each agent. | ◐ Partly |  |
@@ -162,7 +162,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A40 | See who's doing what. | ◐ Partly |  |
 | A41 | A live snapshot of your computer. | ✅ In Atlas, tested | system status |
 | A42 | App knowledge cards. | ⏳ Not yet (free to build) |  |
-| A43 | Predict, then confirm. | ⏳ Not yet (free to build) |  |
+| A43 | Predict, then confirm. | 🆕 New this session | each step's check is given to it; the end check confirms with evidence |
 | A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
 | A45 | Knows what changed today. | ◐ Partly |  |
 | A46 | "When this happens, do that." | ◐ Partly |  |

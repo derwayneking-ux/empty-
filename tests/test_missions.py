@@ -692,3 +692,19 @@ def test_the_line_count_covers_the_whole_file():
     assert _exists("notes.txt", long).startswith("exists (40 non-empty lines, counted by Atlas)")
     assert _exists("one.md", "only\n\n").startswith("exists (1 non-empty line, counted by Atlas)")
     assert _exists("report.docx", "Title") == "exists, it contains:\nTitle"
+
+
+def test_each_step_is_told_its_predicted_check_and_sees_what_came_before(dirs):
+    """Predict, then confirm: the plan says how each step will be known to be done; the step is told; later steps
+    read what earlier ones found (the mission's shared scratchpad)."""
+    prompts = []
+
+    async def go():
+        d = director(dirs, [("Searched. RESULT: 3 facts found: A, B, C", [{"tool": "web_search", "ok": True}]),
+                            ("Saved. RESULT: summary.docx saved", [{"tool": "doc_word", "ok": True}])], prompts=prompts)
+        return await finish(d, d.start("Summarise the facts about X into a file"))
+
+    asyncio.run(go())
+    assert "Done when: facts listed" in prompts[0] and "Finished steps:\n(none yet)" in prompts[0]
+    assert "Done when: file saved" in prompts[1]
+    assert "Step 1 (Find facts): 3 facts found: A, B, C" in prompts[1]  # what step 1 found, for step 2 to use
