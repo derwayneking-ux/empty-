@@ -136,8 +136,7 @@ def test_a_failed_check_leads_to_a_plan_for_what_is_missing(dirs):
 
 
 def test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_anyway(dirs):
-    plan = json.dumps({"steps": [{"title": "Write fruits.txt", "check": "saved"},
-                                 {"title": "Open it in Notepad to admire it", "check": "open"}]})
+    plan = json.dumps({"steps": [{"title": "Write fruits.txt and open it in Notepad", "check": "saved and open"}]})
 
     def run(objective, write=True):
         async def go():
@@ -145,18 +144,17 @@ def test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_an
                 return plan if "plan missions" in system else COMPLETE
 
             async def work(prompt, role="generalist"):
-                if "Write fruits.txt" in prompt.split("This step")[1]:
-                    if write:
-                        (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
-                    return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
-                return "FAILED: no Notepad", [{"tool": "app_open", "ok": False}]
+                if write:  # the file is written, then the step fails on the part it cannot do
+                    (builtin.workspace() / "fruits.txt").write_text("apple\npear\nplum\n", encoding="utf-8")
+                return "FAILED: no Notepad", [{"tool": "files_write", "ok": write, "path": "fruits.txt"},
+                                              {"tool": "app_open", "ok": False}]
 
             builtin.workspace().mkdir(parents=True, exist_ok=True)
             d = Missions(dirs / "missions", ask_ai, work)
             return await finish(d, d.start(objective))
         return asyncio.run(go())
 
-    # the extra step failed every way, but the file the objective names is really there: done, and the log says so
+    # the step failed every way, even after new plans, but the file the objective names is really there: done
     m = run("Create fruits.txt with three fruits")
     assert m["status"] == "done" and any("but the objective is met" in x["text"] for x in m["log"])
     # an objective Atlas cannot check itself: the AI's word is not enough when a step failed
@@ -166,6 +164,60 @@ def test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_an
     (builtin.workspace() / "fruits.txt").unlink()
     m = run("Create fruits.txt with three fruits", write=False)
     assert m["status"] == "failed" and "fruits.txt does not exist" in m["verdict"]["verdict"]
+
+
+def test_finished_work_is_not_spoiled_by_extra_steps(dirs):
+    # what a real small model planned: the file was right after step 1, then it added two more fruits
+    plan = json.dumps({"steps": [{"title": "Create fruits.txt with apple, banana and orange", "check": "saved"},
+                                 {"title": "Add grape to fruits.txt", "check": "added"},
+                                 {"title": "Add pear to fruits.txt", "check": "added"}]})
+    ran = []
+
+    async def go():
+        async def ask_ai(system, prompt):
+            return plan if "plan missions" in system else COMPLETE
+
+        async def work(prompt, role="generalist"):
+            ran.append(prompt.split("This step")[1][:60])
+            (builtin.workspace() / "fruits.txt").write_text("apple\nbanana\norange\n", encoding="utf-8")
+            return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+
+        builtin.workspace().mkdir(parents=True, exist_ok=True)
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create a text file named fruits.txt that lists three fruits, one per line."))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and len(ran) == 1
+    assert [s["status"] for s in m["steps"]] == ["done", "skipped", "skipped"]
+    assert any("met after step 1; the 2 remaining steps are not needed" in x["text"] for x in m["log"])
+    report = (builtin.workspace() / m["report_file"]).read_text(encoding="utf-8")
+    assert "– **2. Add grape to fruits.txt** (skipped" in report
+
+
+def test_no_early_finish_while_the_facts_say_no(dirs):
+    plan = json.dumps({"steps": [{"title": "Create fruits.txt with one fruit", "check": "saved"},
+                                 {"title": "Add two more fruits to fruits.txt", "check": "added"}]})
+    checks = []
+
+    async def go():
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                return plan
+            checks.append(prompt)
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            text = "apple\n" if "one fruit" in prompt.split("This step")[1] else "apple\nbanana\norange\n"
+            (builtin.workspace() / "fruits.txt").write_text(text, encoding="utf-8")
+            return "RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}]
+
+        builtin.workspace().mkdir(parents=True, exist_ok=True)
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create a text file named fruits.txt that lists three fruits, one per line."))
+
+    m = asyncio.run(go())
+    # after step 1 the file has one line: Atlas's own count says no, so the AI is not even asked; step 2 runs
+    assert m["status"] == "done" and [s["status"] for s in m["steps"]] == ["done", "done"] and len(checks) == 1
 
 
 def test_empty_or_garbled_files_are_not_finished_work(dirs):

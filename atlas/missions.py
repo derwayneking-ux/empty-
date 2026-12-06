@@ -236,7 +236,8 @@ class Missions:
                 if stuck:
                     self._log(m, f"Step {stuck['n']} failed after {stuck['attempts']} attempts; checking whether the "
                                  "objective is met anyway.")
-                await self._verify(m, stuck)
+                if stuck or not (m.get("verdict") or {}).get("complete"):  # not already confirmed after an early check
+                    await self._verify(m, stuck)
                 if m["verdict"]["complete"]:
                     m["status"] = "done"
                     break
@@ -262,14 +263,34 @@ class Missions:
         while i < len(m["steps"]):
             st = m["steps"][i]
             i += 1
-            if st["status"] in ("done", "replaced"):
+            if st["status"] in ("done", "replaced", "skipped"):
                 continue
             if await self._do_step(m, st):
+                if await self._met_early(m, st):
+                    return None
                 continue
             if m.get("replans", 0) < MAX_REPLANS and await self._replan(m, st):
                 continue  # the new steps come right after the failed one
             return st
         return None
+
+    async def _met_early(self, m: dict[str, Any], st: dict[str, Any]) -> bool:
+        """After a step that wrote a file the objective names, check whether the objective is already met: small
+        models plan extra steps (add more lines, open the file, re-check it) that can spoil finished work."""
+        rest = [x for x in m["steps"] if x["status"] == "pending"]
+        wrote = any(u.get("ok") and u["tool"] in WRITE_TOOLS for u in st["tools"])
+        if not rest or not wrote or not NAMED_FILE.search(m["objective"]) or self._facts(m):
+            return False
+        await self._verify(m)
+        if not m["verdict"]["complete"]:
+            m["verdict"] = None
+            return False
+        for x in rest:
+            x["status"] = "skipped"
+        self._log(m, f"The objective is met after step {st['n']}; the {len(rest)} remaining step"
+                     f"{'s are' if len(rest) != 1 else ' is'} not needed.")
+        self.save(m)
+        return True
 
     async def _recover(self, m: dict[str, Any]) -> bool:
         """Verify, then recover: the check found the objective not met, so plan only the work that is missing."""
@@ -388,7 +409,7 @@ class Missions:
             return (f"Step {s['n']}: {s['title']}\nResult: {s['result']}\nTools: "
                     + (", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none"))
 
-        final = [describe(s) for s in m["steps"] if s["status"] != "replaced"]
+        final = [describe(s) for s in m["steps"] if s["status"] not in ("replaced", "pending", "skipped")]
         earlier = [describe(s) for s in m["steps"] if s["status"] == "replaced"]
         text = f"Objective: {m['objective']}"
         evidence = self._file_evidence(m)
@@ -505,7 +526,7 @@ class Missions:
         return "\n".join(out)
 
     def _report(self, m: dict[str, Any]) -> None:
-        mark = {"done": "✓", "failed": "✗", "pending": "·", "running": "…", "replaced": "↺"}
+        mark = {"done": "✓", "failed": "✗", "pending": "·", "running": "…", "replaced": "↺", "skipped": "–"}
         lines = [f"# Mission: {m['objective']}", "", f"Status: **{m['status']}**  ",
                  f"Started {datetime.fromtimestamp(m['created']):%d %b %Y %H:%M}", ""]
         if m.get("verdict"):

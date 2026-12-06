@@ -65,9 +65,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Verify, then recover: a plan for what the check found missing", "status": "tested",
      "note": "When the final check finds the objective not met, Atlas plans only the missing work and checks again "
      "(within the same two new plans). When a step cannot be done at all, Atlas checks whether the objective is met "
-     "anyway, and accepts that only when it can confirm the named files itself.",
+     "anyway, and accepts that only when it can confirm the named files itself. After a step that writes a file the "
+     "objective names, Atlas checks whether the objective is already met and skips the steps left, so extra steps "
+     "cannot spoil finished work (found by the real-AI soak: a model added grape and pear to a correct list of three).",
      "test": "test_missions.py::test_a_failed_check_leads_to_a_plan_for_what_is_missing, "
-     "test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_anyway"},
+     "test_when_a_step_cannot_be_done_atlas_checks_whether_the_objective_is_met_anyway, "
+     "test_finished_work_is_not_spoiled_by_extra_steps, test_no_early_finish_while_the_facts_say_no"},
     {"group": "Missions", "name": "Resume an interrupted mission after a restart", "status": "tested", "note": "",
      "test": "test_missions.py::test_interrupted_mission_resumes_from_its_next_step"},
     {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},

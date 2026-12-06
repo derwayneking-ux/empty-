@@ -369,7 +369,7 @@ async function loadMissions() {
 }
 async function showMission(id) {
   const m = await api(`/api/missions/${id}`);
-  const icon = { done: "✓", failed: "✗", running: "…", pending: "·", replaced: "↺" };
+  const icon = { done: "✓", failed: "✗", running: "…", pending: "·", replaced: "↺", skipped: "–" };
   const live = ["running", "planning", "verifying"].includes(m.status);
   $("mission-detail").replaceChildren(
     el("h3", {}, el("span", { text: m.objective }), el("span", { class: "status muted", text: m.status })),
