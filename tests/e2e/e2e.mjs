@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -452,6 +452,21 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Activity");
       await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
       await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+    });
+    await step("stop everything", async () => {
+      await page.click("#stop-all");
+      await page.locator("#stopped-banner").waitFor({ state: "visible" });
+      await tab("Chat");
+      await say(`use echo stopped-${round}`);  // with everything stopped, the tool is refused, not run or asked about
+      await lastAnswer().filter({ hasText: "Atlas is stopped" }).waitFor({ timeout: 15000 });
+      if (await page.locator("#pending-inline .approval").count()) throw new Error("asked for permission while stopped");
+      await page.click("#unlock");
+      await page.locator("#stopped-banner").waitFor({ state: "hidden" });
+      await page.keyboard.press("Control+Alt+X");  // the shortcut stops everything too
+      await page.locator("#stopped-banner").waitFor({ state: "visible" });
+      await page.click("#unlock");
+      await page.locator("#stopped-banner").waitFor({ state: "hidden" });
+      await tab("Activity");  // where the next step (undo) starts
     });
     await step("undo", async () => {
       const f = join(data, "workspace", "notes", `round-${round}.txt`);

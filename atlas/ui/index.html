@@ -30,11 +30,16 @@
       <div><span class="dot" id="status-dot"></span> <span id="brand-status">Starting…</span></div>
       <div class="muted small" id="status-brain"></div>
     </div>
+    <button class="danger stop-all" id="stop-all" title="Stop every mission and action now, until you unlock (Ctrl+Alt+X)">■ Stop everything</button>
     <button class="off" id="turn-off" title="Stop Atlas on this computer">⏻ Turn off Atlas</button>
   </nav>
 
   <main>
     <div class="toasts" id="toasts" aria-live="assertive"></div>
+    <div class="stopped-banner hidden" id="stopped-banner" role="alert">
+      <strong>Atlas is stopped.</strong> No mission, tool or watch runs until you unlock it. You can still chat.
+      <button id="unlock">Unlock</button>
+    </div>
 
     <!-- Home -->
     <section class="page" id="page-home">

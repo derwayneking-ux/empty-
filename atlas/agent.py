@@ -184,6 +184,7 @@ class Assistant:
         self.history_provider: str | None = None
         self.transcript: list[dict[str, Any]] = []  # what the window shows
         self.approvals: dict[str, Approval] = {}
+        self.stopped: Callable[[], bool] = lambda: False  # Stop everything; set by the server
         self.lock = asyncio.Lock()
         self._load()
 
@@ -241,7 +242,18 @@ class Assistant:
                 self.approvals.pop(k, None)
 
     # ------------------------------------------------------------------ tools
+    STOPPED = "Atlas is stopped: the user pressed Stop everything. Nothing runs until they unlock Atlas."
+
+    def deny_all(self) -> int:
+        """Answer every waiting permission request with no (Stop everything)."""
+        waiting = [a for a in self.approvals.values() if not a.future.done()]
+        for a in waiting:
+            a.future.set_result(False)
+        return len(waiting)
+
     async def run_tool(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
+        if self.stopped():  # Stop everything: no tool runs, reading included, until the user unlocks
+            return self.STOPPED, True
         tool = self.tools.get(name)
         if tool is None:
             return f"There is no tool called {name}.", True

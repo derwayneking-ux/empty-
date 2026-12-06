@@ -326,6 +326,31 @@ function approvalCard(a) {
       el("span", { class: "muted small", text: `Risk: ${a.risk}. Waits up to 5 minutes, then counts as no.` })));
 }
 let lastPending = "";
+// ------------------------------------------------------------------ stop everything (the panic button)
+function showStopped(on) {
+  $("stopped-banner").classList.toggle("hidden", !on);
+  $("stop-all").classList.toggle("hidden", on);
+}
+async function stopEverything() {
+  stopSpeaking();
+  try {
+    const r = await api("/api/stop-everything", { method: "POST", body: {} });
+    toast(`Stopped. ${r.missions_stopped} mission(s) stopped, ${r.approvals_refused} permission request(s) refused.`);
+    showStopped(true);
+  } catch (e) { toast(e.message); }
+}
+$("stop-all").addEventListener("click", stopEverything);
+$("unlock").addEventListener("click", async () => {
+  try { await api("/api/unlock", { method: "POST", body: {} }); showStopped(false); toast("Unlocked: Atlas can act again."); }
+  catch (e) { toast(e.message); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.altKey && (e.key === "x" || e.key === "X")) { e.preventDefault(); stopEverything(); }
+});
+async function pollStopped() {
+  try { showStopped(!!(await api("/api/health")).stopped); } catch { /* offline: leave as is */ }
+}
+
 async function pollApprovals() {
   let list = [];
   try { list = await api("/api/approvals"); } catch { return; }
@@ -744,11 +769,13 @@ $("turn-off").addEventListener("click", async () => {
 // ------------------------------------------------------------------ start
 refreshStatus().then(() => {
   loadTranscript();
+  pollStopped();
   if (settings) $("speak").checked = !!settings.voice_replies;
   show(settings && settings.active_provider ? "home" : "chat");
 });
 const timers = [
   setInterval(pollApprovals, 1000),
+  setInterval(pollStopped, 5000),
   setInterval(pollReminders, 15000),
   setInterval(refreshStatus, 15000),
   setInterval(() => { if (page === "home") loadHome(); if (page === "missions") loadMissions(); }, 4000),

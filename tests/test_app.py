@@ -442,3 +442,51 @@ def test_port_is_free_again_right_after_atlas_stops():
         assert not launcher.port_free(port)  # a real listener still counts as busy
     finally:
         held.close()
+
+
+def test_stop_everything_and_unlock(tmp_path, monkeypatch):
+    import asyncio
+    import threading
+    import time as _t
+
+    from fastapi.testclient import TestClient
+
+    from atlas import llm
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    calls = iter([_call("files_write", {"path": "a.txt", "content": "x"}), _answer("Done.")] * 3)
+
+    async def complete(*a, **k):
+        return next(calls)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    h = {"x-atlas-client": "1"}
+    app = create_app()
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        # a permission request is waiting when the user presses Stop everything
+        out = {}
+        t = threading.Thread(target=lambda: out.setdefault("r", c.post("/api/chat", json={"text": "save a"}, headers=h)))
+        t.start()
+        for _ in range(100):
+            if c.get("/api/approvals", headers=h).json():
+                break
+            _t.sleep(0.02)
+        r = c.post("/api/stop-everything", headers=h).json()
+        t.join(10)
+        assert r["stopped"] and r["approvals_refused"] == 1 and not (tmp_path / "ws" / "a.txt").exists()
+        assert "was not run because you did not allow it" in out["r"].json()["answer"]
+        assert c.get("/api/health").json()["stopped"] is True
+        # while stopped: no tool runs at all, reading included, and no mission starts
+        assert asyncio.run(app.state.assistant.run_tool("time_now", {}))[1] is True
+        assert "Stop everything" in asyncio.run(app.state.assistant.run_tool("time_now", {}))[0]
+        assert c.post("/api/missions", json={"objective": "tidy"}, headers=h).status_code == 409
+    # a restart does not undo it; unlocking does, and tools run again
+    again = create_app()
+    with TestClient(again, base_url="http://127.0.0.1:8765") as c:
+        assert c.get("/api/health").json()["stopped"] is True
+        assert c.post("/api/unlock", headers=h).json() == {"stopped": False}
+        assert c.get("/api/health").json()["stopped"] is False
+        assert asyncio.run(again.state.assistant.run_tool("time_now", {}))[1] is False

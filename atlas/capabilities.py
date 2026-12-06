@@ -78,6 +78,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Resume an interrupted mission after a restart", "status": "tested", "note": "",
      "test": "test_missions.py::test_interrupted_mission_resumes_from_its_next_step"},
     {"group": "Missions", "name": "Several missions at once; stop any time", "status": "tested", "note": "", "test": "test_missions.py::test_stop"},
+    {"group": "Missions", "name": "Stop everything (panic button): every mission, tool and watch stops until you unlock",
+     "status": "tested", "note": "A red button and Ctrl+Alt+X in the app. Waiting permissions are refused; chat still works "
+     "but no tool runs, reading included; it lasts through a restart until you unlock.",
+     "test": "test_app.py::test_stop_everything_and_unlock; robot: stop everything"},
     {"group": "Missions", "name": "Permission before sensitive actions, inside missions too", "status": "tested", "note": "",
      "test": "test_app.py::test_tool_calls_wait_for_permission, e2e robot"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",

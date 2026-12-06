@@ -92,12 +92,13 @@ class Watches:
         self._save(items)
         return alerts
 
-    async def loop(self, tick: float = 60.0) -> None:
+    async def loop(self, tick: float = 60.0, paused=lambda: False) -> None:
         import asyncio
 
         while True:
             try:
-                await self.check_due()
+                if not paused():  # Stop everything pauses watching too
+                    await self.check_due()
             except Exception:  # noqa: BLE001 - watching must never stop Atlas
                 pass
             await asyncio.sleep(tick)

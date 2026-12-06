@@ -226,7 +226,7 @@ async def _lifespan(app: FastAPI):
     if watches is not None:
         async def watch_later():
             await asyncio.sleep(30)
-            await watches.loop()
+            await watches.loop(paused=getattr(app.state, "stopped", lambda: False))
         wtask = asyncio.get_running_loop().create_task(watch_later())
     yield
     for t in (task, wtask):
@@ -250,6 +250,13 @@ def create_app(port: int = 8765) -> FastAPI:
 
     record = ToolRecord(data_dir() / "tool_record.json")
     assistant.record = record
+
+    # Stop everything (the panic button): no tool runs, no mission starts, watching pauses, every waiting permission
+    # is refused, until the user unlocks. Kept on disk, so a restart does not undo it.
+    stop_flag = data_dir() / "stopped.json"
+    state["stopped"] = stop_flag.exists()
+    assistant.stopped = lambda: state["stopped"]
+    app.state.stopped = lambda: state["stopped"]
 
     def plan_hints() -> str:
         bad = record.unreliable()
@@ -349,7 +356,8 @@ def create_app(port: int = 8765) -> FastAPI:
     async def health() -> dict[str, Any]:
         s = settings()
         return {"ok": True, "app": "atlas", "version": __version__, "assistant_name": s.assistant_name,
-                "ready": bool(s.active_provider()), "pending_approvals": len(assistant.pending())}
+                "ready": bool(s.active_provider()), "pending_approvals": len(assistant.pending()),
+                "stopped": state["stopped"]}
 
     @app.post("/api/quit")
     async def quit_() -> dict[str, Any]:
@@ -455,8 +463,28 @@ def create_app(port: int = 8765) -> FastAPI:
                     "missions; for important ones add a stronger brain (Claude or OpenAI) in Settings.")
         return ""
 
+    @app.post("/api/stop-everything")
+    async def stop_everything() -> dict[str, Any]:
+        state["stopped"] = True
+        write_private(stop_flag, json.dumps({"at": time.time()}))
+        stopped = [m["id"] for m in missions().all() if m["status"] in ("planning", "running", "verifying")]
+        for mid in stopped:
+            missions().stop(mid)
+        refused = assistant.deny_all()
+        audit("stop.everything", {"missions": stopped, "approvals_refused": refused})
+        return {"stopped": True, "missions_stopped": len(stopped), "approvals_refused": refused}
+
+    @app.post("/api/unlock")
+    async def unlock() -> dict[str, Any]:
+        state["stopped"] = False
+        stop_flag.unlink(missing_ok=True)
+        audit("stop.unlocked", {})
+        return {"stopped": False}
+
     @app.post("/api/missions")
     async def missions_start(body: MissionBody) -> dict[str, Any]:
+        if state["stopped"]:
+            raise HTTPException(409, "Atlas is stopped (Stop everything). Unlock it first.")
         try:
             return missions().start(body.objective, mission_note(body.objective))
         except ValueError as exc:
