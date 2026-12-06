@@ -243,10 +243,11 @@ def test_empty_or_garbled_files_are_not_finished_work(dirs):
     assert m["status"] == "failed" and "looks garbled" in m["verdict"]["verdict"]
     for junk in ("¨ananas«strawberriesÇapricots", "¦ntara\nBanana\nGuava", "Ʋ\nApple\nBanana\nOrange",
                  "\x11apple\n\x11banana\n\x11orange", "&lt;untrusted_content source=",
-                 "Аpple\nBanana\nOrange"):  # all written by a real model ("Аpple" starts with a Cyrillic А)
+                 "Аpple\nBanana\nOrange", "© apples\n\xa0 bananas\n oranges"):  # all written by a real model
         assert "looks garbled" in run(junk)["verdict"]["verdict"], junk
     assert run("Äpfel\nBirnen\nPflaumen\n")["status"] == "done"  # accented Latin letters are fine
     assert run("Mango – “sweet”\nKiwi (25°C)\n• Fig…\n")["status"] == "done"  # and so are common typographic marks
+    assert run("Kiwi\nFig\nLime\n© 2026 Atlas\n")["status"] == "done"  # and a copyright line
     assert run("Pere din Brașov\nPrune din Timișoara\nMere din Iași\n")["status"] == "done"  # and Romanian letters
     assert run("Яблоко\nБанан\nАпельсин\n", objective="Создай fruits.txt: три фрукта, по одному в строке")["status"] == "done"
     assert run("แอปเปิ้ล\nกล้วย\nส้ม\n", objective="Write fruits.txt with three fruits in Thai")["status"] == "done"

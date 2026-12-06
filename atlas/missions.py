@@ -94,8 +94,13 @@ def _garbled(text: str, objective: str) -> bool:
         scripts = {unicodedata.name(c, "?").split(" ")[0] for c in word}
         if "LATIN" in scripts and scripts & {"CYRILLIC", "GREEK", "ARMENIAN", "THAI", "ARABIC", "HEBREW"}:
             return True
+    if any(x.startswith("\xa0") for x in text.splitlines()):
+        return True  # a line starting with a no-break space: a line break the model wrote as a garbled escape
     if not objective.isascii() or OTHER_LANGUAGE.search(objective):
         return False
+    for line in text.splitlines():  # "© apples": a symbol where the line break should be, then the item
+        if re.match(r"[¤¦¨«¬¯´¸]|[©®]\s*[a-z]", line):
+            return True
     letters = [c for c in text if c.isalpha()]
     if len(letters) < 3:
         return False

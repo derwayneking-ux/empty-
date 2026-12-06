@@ -150,3 +150,10 @@ def test_atlas_adds_the_calculators_exact_result_when_the_answer_misquotes_it():
     assert exact_results("The result of 48271 * 913 is 44,070,723.", calc) == \
         "\n\n— Atlas: the calculator's exact result is 44071423."
     assert exact_results("It is about 44 million.", [{"tool": "calculate", "ok": False, "denied": False, "why": "bad"}]) == ""
+
+
+def test_the_approval_card_says_how_much_will_be_saved():
+    from atlas.agent import explain
+
+    assert explain("files_write", {"path": "a.txt", "content": "hello"}) == 'Save the file "a.txt" in Atlas\'s folder (5 characters).'
+    assert explain("files_write", {"path": "f.txt", "lines": ["apple", "pear"]}) == 'Save the file "f.txt" in Atlas\'s folder (2 lines).'

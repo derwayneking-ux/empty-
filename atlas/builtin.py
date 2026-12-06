@@ -470,7 +470,13 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
 
     async def write(a):
         p = inside(str(a.get("path", "")))
-        content = str(a.get("content", ""))
+        lines = a.get("lines")
+        if isinstance(lines, list) and lines and not a.get("content"):
+            # A list of lines needs no line breaks inside a JSON string, which small models garble ("\u00a9" for
+            # "\u000a" came out as "© apples" in a real-AI mission)
+            content = "\n".join(str(x) for x in lines) + "\n"
+        else:
+            content = str(a.get("content", ""))
         if len(content) > 2_000_000:
             raise ToolError("That is too much text for one file.")
         if ("\n" not in content and content.count("\\n") >= 2
@@ -520,10 +526,14 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
                            _obj({"path": s}, []), lambda a: Risk.READ, ls),
         "files_read": Tool("files_read", "Read a text file in Atlas's own folder.", _obj({"path": s}, ["path"]),
                            lambda a: Risk.READ, read),
-        "files_write": Tool("files_write", "Save a text file in Atlas's own folder (creates or replaces it). The user "
-                            "approves every write.", _obj({"path": s, "content": s, "replace_with_nothing": {
-                                "type": "boolean", "description": "Only to empty a file on purpose"}},
-                                ["path", "content"]),
+        "files_write": Tool("files_write", "Save a text file in Atlas's own folder (creates or replaces it). For a list, "
+                            "one item per line, give lines instead of content. The user approves every write.",
+                            _obj({"path": s, "content": s,
+                                  "lines": {"type": "array", "items": {"type": "string"},
+                                            "description": "The file's lines, one item each (best for lists)"},
+                                  "replace_with_nothing": {"type": "boolean",
+                                                           "description": "Only to empty a file on purpose"}},
+                                 ["path"]),
                             lambda a: Risk.WRITE, write),
         "web_read": Tool("web_read", "Read a public web page and get its text. The user approves every page.",
                          _obj({"url": s}, ["url"]), lambda a: Risk.EXTERNAL, web),

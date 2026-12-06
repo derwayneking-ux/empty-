@@ -84,7 +84,9 @@ class Approval:
 
 def explain(tool: str, args: dict[str, Any]) -> str:
     if tool == "files_write":
-        return f"Save the file \"{args.get('path', '?')}\" in Atlas's folder ({len(str(args.get('content', '')))} characters)."
+        lines = args.get("lines") if isinstance(args.get("lines"), list) and not args.get("content") else None
+        size = f"{len(lines)} line{'' if len(lines) == 1 else 's'}" if lines else f"{len(str(args.get('content', '')))} characters"
+        return f"Save the file \"{args.get('path', '?')}\" in Atlas's folder ({size})."
     if tool == "app_open":
         return f"Open the app \"{args.get('name', '?')}\"."
     if tool in ("window_focus", "window_close"):

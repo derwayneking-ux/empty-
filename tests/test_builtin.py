@@ -201,3 +201,26 @@ def test_a_finished_file_is_not_blanked_by_mistake(tmp_path, monkeypatch):
     asyncio.run(w.run({"path": "new.txt", "content": ""}))  # a new empty file is fine
     asyncio.run(w.run({"path": "fruits.txt", "content": "", "replace_with_nothing": True}))  # and emptying on purpose
     assert f.read_text(encoding="utf-8") == ""
+
+
+def test_a_list_can_be_written_as_lines(tmp_path, monkeypatch):
+    import asyncio
+
+    import pytest
+
+    from atlas import builtin
+    from atlas.tools import ToolError
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    w = builtin.build_builtin_tools(builtin.Memory(tmp_path / "m.json"))["files_write"]
+    assert "lines" in w.spec()["parameters"]["properties"] and w.spec()["parameters"]["required"] == ["path"]
+    # no line breaks inside a JSON string for a small model to garble
+    asyncio.run(w.run({"path": "fruits.txt", "lines": ["apple", "banana", "orange"]}))
+    assert (tmp_path / "ws" / "fruits.txt").read_text(encoding="utf-8") == "apple\nbanana\norange\n"
+    asyncio.run(w.run({"path": "a.txt", "content": "given content wins", "lines": ["x"]}))
+    assert (tmp_path / "ws" / "a.txt").read_text(encoding="utf-8") == "given content wins"
+    asyncio.run(w.run({"path": "b.txt"}))  # neither: an empty new file
+    assert (tmp_path / "ws" / "b.txt").read_text(encoding="utf-8") == ""
+    with pytest.raises(ToolError, match="did not erase it"):
+        asyncio.run(w.run({"path": "fruits.txt", "lines": []}))
