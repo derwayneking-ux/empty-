@@ -123,6 +123,12 @@ try:
                   f"    tools {[(u['tool'], u['ok']) for u in st['tools']]}\n    result {str(st['result'])[:300]!r}")
         for line in m["log"][-12:]:
             print("  log:", line["text"][:200])
+        # exactly what the model asked files_write to save, as Atlas received it, to tell model junk from Atlas bugs
+        for raw in (data / "activity.log").read_text(encoding="utf-8").splitlines():
+            ev = json.loads(raw)
+            if ev["action"] == "tool.run" and ev["detail"].get("tool") == "files_write":
+                a = ev["detail"].get("arguments") or {}
+                print(f"  files_write path={a.get('path')!r} content={str(a.get('content'))[:160]!r}")
     # the newest fruits.txt anywhere in Atlas's folder, as Atlas itself looks for it (the objective names no folder)
     found = sorted(work.rglob("fruits.txt"), key=lambda p: -p.stat().st_mtime) if work.is_dir() else []
     fruits = found[0] if found else work / "fruits.txt"
