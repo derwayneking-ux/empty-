@@ -1,0 +1,322 @@
+# The JARVIS 300 ideas, in Atlas
+
+Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it stands in Atlas. That document was written for a separate app; Atlas takes the ideas, not its code. The status is honest: an idea is only "in Atlas" when it works and has a test.
+
+| Status | Ideas |
+|---|---|
+| ✅ In Atlas, tested | 85 |
+| 🆕 New this session | 14 |
+| ◐ Partly | 53 |
+| ⏳ Not yet (free to build) | 126 |
+| 💻 Needs your laptop or hardware | 14 |
+| 💲 Paid: not without your OK | 3 |
+| ✗ Not for Atlas | 5 |
+
+## Part 1
+
+| # | Idea | Status | Note |
+|---|---|---|---|
+| 1 | "Copy my log" | ◐ Partly |  |
+| 2 | Safe-mode start. | ⏳ Not yet (free to build) |  |
+| 3 | Automatic port choice. | ✅ In Atlas, tested | picks a free port by itself |
+| 4 | Only one JARVIS at a time. | ◐ Partly |  |
+| 5 | Watchdog restart. | ⏳ Not yet (free to build) |  |
+| 6 | Health check with status lights. | ✅ In Atlas, tested | status light, /api/health, the Guardian |
+| 7 | Daily database backup. | 🆕 New this session | a backup a day, kept a week |
+| 8 | Repair option. | ◐ Partly |  |
+| 9 | First-run checklist. | ◐ Partly |  |
+| 10 | Manual update check. | ⏳ Not yet (free to build) |  |
+| 11 | Finish and test call mode. | ◐ Partly |  |
+| 12 | "Hey JARVIS" | ⏳ Not yet (free to build) |  |
+| 13 | Barge-in. | ◐ Partly |  |
+| 14 | Streaming speech. | ⏳ Not yet (free to build) |  |
+| 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
+| 16 | Free backup voice. | ✅ In Atlas, tested | Windows voices work offline |
+| 17 | Push-to-talk hotkey. | ⏳ Not yet (free to build) |  |
+| 18 | Spoken approvals for low-risk steps. | ⏳ Not yet (free to build) |  |
+| 19 | Call history. | ◐ Partly |  |
+| 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
+| 21 | Ready-made skills for your main apps. | ◐ Partly |  |
+| 22 | Find any file by describing it. | ✅ In Atlas, tested | files_find |
+| 23 | Clipboard history. | ⏳ Not yet (free to build) |  |
+| 24 | Window layouts by voice. | ⏳ Not yet (free to build) |  |
+| 25 | Screenshots and screen recording on command. | ◐ Partly |  |
+| 26 | Named macros. | ✅ In Atlas, tested | workflows |
+| 27 | Read my notifications. | ⏳ Not yet (free to build) |  |
+| 28 | Install apps by voice. | ✅ In Atlas, tested | winget, asks first |
+| 29 | Tidy a folder with undo. | ✅ In Atlas, tested | duplicates, move, undo |
+| 30 | "Why is my laptop slow?" | ✅ In Atlas, tested | system_diagnose |
+| 31 | Memory review screen. | ✅ In Atlas, tested |  |
+| 32 | "Remember this" | ✅ In Atlas, tested |  |
+| 33 | Search memory by meaning, not just words. | ⏳ Not yet (free to build) |  |
+| 34 | People cards. | ✅ In Atlas, tested | contacts |
+| 35 | Project memory. | ◐ Partly |  |
+| 36 | Quiet daily journal. | ⏳ Not yet (free to build) |  |
+| 37 | Read a document and remember it. | ◐ Partly |  |
+| 38 | Facts that expire. | ⏳ Not yet (free to build) |  |
+| 39 | Move your memory to a new PC. | 🆕 New this session | export, import |
+| 40 | Keep some memories local only. | ◐ Partly |  |
+| 41 | JARVIS app icon on your phone. | 💻 Needs your laptop or hardware | Atlas only answers on this computer by design |
+| 42 | HTTPS without the warning. | 💻 Needs your laptop or hardware |  |
+| 43 | Use JARVIS away from home, safely. | 💻 Needs your laptop or hardware |  |
+| 44 | Share from the phone to JARVIS. | 💻 Needs your laptop or hardware |  |
+| 45 | Send files from the PC to the phone. | 💻 Needs your laptop or hardware |  |
+| 46 | Phone as a remote control. | 💻 Needs your laptop or hardware |  |
+| 47 | View your PC screen from the phone. | 💻 Needs your laptop or hardware |  |
+| 48 | A separate login for each device. | 💻 Needs your laptop or hardware |  |
+| 49 | Offline queue on the phone. | 💻 Needs your laptop or hardware |  |
+| 50 | Wake the PC from the phone. | 💻 Needs your laptop or hardware |  |
+| 51 | Reminders and timers that respect your sleep. | 🆕 New this session | quiet hours |
+| 52 | "Brief me." | 🆕 New this session | with the weather for your home place |
+| 53 | To-do list by voice. | 🆕 New this session |  |
+| 54 | Calendar. | ✅ In Atlas, tested |  |
+| 55 | Email triage. | ◐ Partly |  |
+| 56 | Study helper. | ⏳ Not yet (free to build) |  |
+| 57 | Spending tracker. | ⏳ Not yet (free to build) |  |
+| 58 | Habit tracker. | ⏳ Not yet (free to build) |  |
+| 59 | Lecture and meeting notes. | ⏳ Not yet (free to build) |  |
+| 60 | Web chores on autopilot. | ◐ Partly |  |
+| 61 | Story bible for your fictional universe. | ⏳ Not yet (free to build) |  |
+| 62 | Writing room. | ◐ Partly |  |
+| 63 | Ebook builder. | ◐ Partly |  |
+| 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
+| 65 | Edit video by voice. | ⏳ Not yet (free to build) |  |
+| 66 | Automatic captions. | ⏳ Not yet (free to build) |  |
+| 67 | Covers and thumbnails. | ⏳ Not yet (free to build) |  |
+| 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
+| 69 | Idea inbox. | ⏳ Not yet (free to build) |  |
+| 70 | Pre-publish checklist. | ◐ Partly |  |
+| 71 | Lock your API keys away. | ⏳ Not yet (free to build) |  |
+| 72 | Activity log you can read. | ✅ In Atlas, tested |  |
+| 73 | Panic button. | 🆕 New this session | Stop everything, Ctrl+Alt+X |
+| 74 | Approvals expire instead of auto-approving. | ✅ In Atlas, tested | after 5 minutes it counts as no |
+| 75 | Folder allow-list. | ✅ In Atlas, tested | only Atlas's own folder |
+| 76 | Web pages can't give JARVIS orders. | ✅ In Atlas, tested | untrusted text is wrapped and never obeyed |
+| 77 | Phone login protection. | ✗ Not for Atlas |  |
+| 78 | Offline switch. | ◐ Partly |  |
+| 79 | Keys never appear in logs. | ✅ In Atlas, tested | keys are redacted from logs |
+| 80 | Restore point before big changes. | ◐ Partly |  |
+| 81 | Orb that reacts to your voice. | ⏳ Not yet (free to build) |  |
+| 82 | Mini mode. | ⏳ Not yet (free to build) |  |
+| 83 | Command palette. | ⏳ Not yet (free to build) |  |
+| 84 | Themes. | ⏳ Not yet (free to build) |  |
+| 85 | Properly formatted answers. | 🆕 New this session |  |
+| 86 | Mission timeline. | ✅ In Atlas, tested |  |
+| 87 | Accessibility. | ◐ Partly |  |
+| 88 | First-time tour. | ⏳ Not yet (free to build) |  |
+| 89 | Tray icon with status. | ⏳ Not yet (free to build) |  |
+| 90 | Other languages. | ◐ Partly |  |
+| 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |
+| 92 | Code signing. | 💲 Paid: not without your OK | needs a certificate |
+| 93 | Auto-update with rollback. | ⏳ Not yet (free to build) |  |
+| 94 | Plugin folder. | ◐ Partly | MCP servers instead: safer |
+| 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
+| 96 | Speed profile. | ◐ Partly |  |
+| 97 | Smaller installer. | ⏳ Not yet (free to build) |  |
+| 98 | Sync settings between PCs. | ◐ Partly |  |
+| 99 | Developer console. | ⏳ Not yet (free to build) |  |
+| 100 | One-command release. | ✅ In Atlas, tested | CI builds the installer |
+## Part 2
+
+| # | Idea | Status | Note |
+|---|---|---|---|
+| A1 | Plan, then act. | ✅ In Atlas, tested |  |
+| A2 | Check its own work. | ✅ In Atlas, tested |  |
+| A3 | Compare several plans before choosing. | ⏳ Not yet (free to build) |  |
+| A4 | Learn from mistakes. | ✅ In Atlas, tested |  |
+| A5 | Say how sure it is. | ⏳ Not yet (free to build) |  |
+| A6 | Ask itself several times for important answers. | ✅ In Atlas, tested |  |
+| A7 | Break big goals into a mission tree. | ◐ Partly |  |
+| A8 | A budget for every mission. | ◐ Partly |  |
+| A9 | Rehearse before acting. | ✅ In Atlas, tested | simulation mode |
+| A10 | Calculate, don't guess. | ✅ In Atlas, tested |  |
+| A11 | Build a test set before anything else here. | ✅ In Atlas, tested | the real-AI check with a real model |
+| A12 | Skill library. | ✅ In Atlas, tested | workflows |
+| A13 | Tune its instructions against the test set. | ⏳ Not yet (free to build) |  |
+| A14 | Proposes fixes to its own code; you decide. | ✅ In Atlas, tested | improvement proposals |
+| A15 | Failure log. | ✅ In Atlas, tested | tool record |
+| A16 | Learn your preferences in the open. | ✅ In Atlas, tested |  |
+| A17 | Train a small model on your own data. | 💻 Needs your laptop or hardware |  |
+| A18 | Turn mistakes into training examples. | ⏳ Not yet (free to build) |  |
+| A19 | Version everything, roll back anything. | ◐ Partly |  |
+| A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
+| A21 | Knowledge graph. | ✅ In Atlas, tested |  |
+| A22 | Memory of events, not just facts. | ◐ Partly |  |
+| A23 | Overnight tidy-up. | ⏳ Not yet (free to build) |  |
+| A24 | Look things up in several hops. | ◐ Partly |  |
+| A25 | Facts with dates. | ⏳ Not yet (free to build) |  |
+| A26 | Every memory knows its source. | ⏳ Not yet (free to build) |  |
+| A27 | Importance scores. | ⏳ Not yet (free to build) |  |
+| A28 | Your own categories. | ⏳ Not yet (free to build) |  |
+| A29 | Remember pictures and recordings. | ⏳ Not yet (free to build) |  |
+| A30 | Three privacy levels. | ⏳ Not yet (free to build) |  |
+| A31 | Specialist agents. | ✅ In Atlas, tested |  |
+| A32 | A reviewer that checks before you see it. | ✅ In Atlas, tested |  |
+| A33 | Debate for hard choices. | ✅ In Atlas, tested |  |
+| A34 | Research in parallel. | ⏳ Not yet (free to build) |  |
+| A35 | Shared scratchpad. | ⏳ Not yet (free to build) |  |
+| A36 | A manager for long missions. | ✅ In Atlas, tested |  |
+| A37 | Speak the standard agent language (MCP). | ✅ In Atlas, tested | MCP |
+| A38 | A different brain for each agent. | ◐ Partly |  |
+| A39 | Each agent in its own sandbox. | ⏳ Not yet (free to build) |  |
+| A40 | See who's doing what. | ◐ Partly |  |
+| A41 | A live snapshot of your computer. | ✅ In Atlas, tested | system status |
+| A42 | App knowledge cards. | ⏳ Not yet (free to build) |  |
+| A43 | Predict, then confirm. | ⏳ Not yet (free to build) |  |
+| A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
+| A45 | Knows what changed today. | ◐ Partly |  |
+| A46 | "When this happens, do that." | ◐ Partly |  |
+| A47 | "Summarise this" | ⏳ Not yet (free to build) |  |
+| A48 | Run untrusted scripts in a sandbox. | ⏳ Not yet (free to build) |  |
+| A49 | Knows its hardware. | ✅ In Atlas, tested |  |
+| A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
+| A51 | Combine the screen's structure with vision. | ✅ In Atlas, tested |  |
+| A52 | Numbered-box clicking. | ⏳ Not yet (free to build) |  |
+| A53 | Built-in text reading (OCR). | ◐ Partly |  |
+| A54 | Knows when you're at the desk (off by default). | ⏳ Not yet (free to build) |  |
+| A55 | Hand gestures. | ✗ Not for Atlas |  |
+| A56 | Only your voice can approve. | ⏳ Not yet (free to build) |  |
+| A57 | Hears household sounds you care about. | ✗ Not for Atlas |  |
+| A58 | Reads receipts, forms and handwriting. | ◐ Partly |  |
+| A59 | Understands video clips. | ⏳ Not yet (free to build) |  |
+| A60 | Clean audio in noisy rooms. | ⏳ Not yet (free to build) |  |
+| A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
+| A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
+| A63 | Doesn't cut you off mid-thought. | ⏳ Not yet (free to build) |  |
+| A64 | Small acknowledgements (optional). | ⏳ Not yet (free to build) |  |
+| A65 | Instant voice commands for control. | ⏳ Not yet (free to build) |  |
+| A66 | A different voice for each agent. | ⏳ Not yet (free to build) |  |
+| A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
+| A68 | JARVIS in meetings. | ⏳ Not yet (free to build) |  |
+| A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
+| A70 | Voice shortcuts with no thinking delay. | ⏳ Not yet (free to build) |  |
+| A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
+| A72 | Morning suggestions, waiting silently. | ⏳ Not yet (free to build) |  |
+| A73 | Guesses your next step. | ⏳ Not yet (free to build) |  |
+| A74 | Deadline guardian. | ◐ Partly |  |
+| A75 | Spots routines worth automating. | ⏳ Not yet (free to build) |  |
+| A76 | Brings up the right notes at the right time. | ⏳ Not yet (free to build) |  |
+| A77 | Weekly review on request. | ⏳ Not yet (free to build) |  |
+| A78 | PC health in one daytime message. | ✅ In Atlas, tested |  |
+| A79 | Follow-ups you asked for. | ✅ In Atlas, tested |  |
+| A80 | A proactivity dial. | ⏳ Not yet (free to build) |  |
+| A81 | Offline brain with Ollama. | ✅ In Atlas, tested | Ollama |
+| A82 | Offline speech-to-text. | ⏳ Not yet (free to build) |  |
+| A83 | Offline voice. | ✅ In Atlas, tested |  |
+| A84 | Local or cloud, chosen per request. | ✅ In Atlas, tested |  |
+| A85 | Offline memory search. | ✅ In Atlas, tested |  |
+| A86 | Offline screen vision. | 🆕 New this session | a local model that can see |
+| A87 | Offline knowledge library. | ⏳ Not yet (free to build) |  |
+| A88 | Use your graphics card. | 💻 Needs your laptop or hardware |  |
+| A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
+| A90 | Private mode switch. | ◐ Partly |  |
+| A91 | Tool forge. | ⏳ Not yet (free to build) |  |
+| A92 | Turn any web API into tools. | ◐ Partly |  |
+| A93 | Script library. | ⏳ Not yet (free to build) |  |
+| A94 | Plug in existing MCP tools. | ✅ In Atlas, tested |  |
+| A95 | Tools that document themselves. | ✅ In Atlas, tested |  |
+| A96 | Tool report card. | ✅ In Atlas, tested |  |
+| A97 | Combined tools. | ◐ Partly |  |
+| A98 | Tool contracts. | ⏳ Not yet (free to build) |  |
+| A99 | Predictable tool output. | ◐ Partly |  |
+| A100 | Safety tiers for tools. | ✅ In Atlas, tested |  |
+| A101 | Deep research mode. | ✅ In Atlas, tested |  |
+| A102 | Rank sources by quality. | ⏳ Not yet (free to build) |  |
+| A103 | Two-source rule. | ⏳ Not yet (free to build) |  |
+| A104 | Research is remembered. | ◐ Partly |  |
+| A105 | Paper reader. | ✅ In Atlas, tested |  |
+| A106 | Data analyst. | ◐ Partly |  |
+| A107 | Watchlists. | ✅ In Atlas, tested |  |
+| A108 | Business research templates. | ⏳ Not yet (free to build) |  |
+| A109 | Citations in any style. | ⏳ Not yet (free to build) |  |
+| A110 | Long-report writer. | ✅ In Atlas, tested |  |
+| A111 | "Watch me do this." | ⏳ Not yet (free to build) |  |
+| A112 | Turn a demonstration into a reusable skill. | ◐ Partly |  |
+| A113 | Learn when you take over. | ⏳ Not yet (free to build) |  |
+| A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
+| A115 | Write in your style. | ⏳ Not yet (free to build) |  |
+| A116 | Learns your best hours. | ⏳ Not yet (free to build) |  |
+| A117 | Uses keyboard shortcuts. | ✅ In Atlas, tested |  |
+| A118 | Teach mode. | ⏳ Not yet (free to build) |  |
+| A119 | Share and back up skills. | ◐ Partly |  |
+| A120 | Weekly skill check-up. | ⏳ Not yet (free to build) |  |
+| A121 | Check every action landed. | ✅ In Atlas, tested |  |
+| A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
+| A123 | Find buttons even after they're renamed. | ◐ Partly |  |
+| A124 | Never type into the wrong window. | ✅ In Atlas, tested |  |
+| A125 | Pauses the moment you touch the mouse. | ⏳ Not yet (free to build) |  |
+| A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
+| A127 | Precise browser control. | ◐ Partly |  |
+| A128 | Handles common pop-ups by asking you. | ⏳ Not yet (free to build) |  |
+| A129 | Recovery playbook for frozen apps. | ⏳ Not yet (free to build) |  |
+| A130 | Replay what it did. | ✅ In Atlas, tested |  |
+| A131 | A written rulebook. | ✅ In Atlas, tested |  |
+| A132 | Tripwires. | ⏳ Not yet (free to build) |  |
+| A133 | An independent watchdog. | ◐ Partly |  |
+| A134 | Only the tools a job needs. | ✅ In Atlas, tested |  |
+| A135 | Autonomy by category. | ⏳ Not yet (free to build) |  |
+| A136 | Attack tests before every release. | ✅ In Atlas, tested | prompt-injection tests |
+| A137 | Explain before high-risk actions. | ✅ In Atlas, tested |  |
+| A138 | No hidden self-installs. | ✅ In Atlas, tested |  |
+| A139 | Exportable record. | 🆕 New this session | export |
+| A140 | A stop button that always works. | 🆕 New this session | Stop everything |
+| A141 | Your personal benchmark. | ✅ In Atlas, tested |  |
+| A142 | Computer-use benchmark. | ✅ In Atlas, tested |  |
+| A143 | Memory recall test. | ⏳ Not yet (free to build) |  |
+| A144 | Speed tracking. | ✅ In Atlas, tested |  |
+| A145 | Cost per task. | ⏳ Not yet (free to build) |  |
+| A146 | No release that scores worse. | ⏳ Not yet (free to build) |  |
+| A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
+| A148 | Thumbs up or down on answers. | ⏳ Not yet (free to build) |  |
+| A149 | Why things fail. | ✅ In Atlas, tested |  |
+| A150 | Test a new brain before switching. | ⏳ Not yet (free to build) |  |
+| A151 | Smart home. | ⏳ Not yet (free to build) |  |
+| A152 | Music control. | ⏳ Not yet (free to build) |  |
+| A153 | GitHub. | ◐ Partly |  |
+| A154 | Cloud files. | ⏳ Not yet (free to build) |  |
+| A155 | Chat with JARVIS on Telegram. | ⏳ Not yet (free to build) |  |
+| A156 | Contacts. | ✅ In Atlas, tested |  |
+| A157 | Weather and travel. | 🆕 New this session | weather with backups |
+| A158 | Notes apps. | ⏳ Not yet (free to build) |  |
+| A159 | Social media drafts. | ⏳ Not yet (free to build) |  |
+| A160 | Triggers from other services. | ⏳ Not yet (free to build) |  |
+| A161 | Continuity engine for your universe. | ⏳ Not yet (free to build) |  |
+| A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
+| A163 | A cast of character voices. | ⏳ Not yet (free to build) |  |
+| A164 | Audiobook production. | ⏳ Not yet (free to build) |  |
+| A165 | Music under narration. | ⏳ Not yet (free to build) |  |
+| A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
+| A167 | Consistent illustration style for kids' books. | ⏳ Not yet (free to build) |  |
+| A168 | Translation and dubbing. | ⏳ Not yet (free to build) |  |
+| A169 | An honest creative critic. | ⏳ Not yet (free to build) |  |
+| A170 | Launch kit for each release. | ⏳ Not yet (free to build) |  |
+| A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |
+| A172 | Answer cache. | ⏳ Not yet (free to build) |  |
+| A173 | Shorter prompts. | ◐ Partly |  |
+| A174 | Background work at idle times. | ⏳ Not yet (free to build) |  |
+| A175 | Free-tier guard. | ⏳ Not yet (free to build) |  |
+| A176 | Start likely lookups early. | ⏳ Not yet (free to build) |  |
+| A177 | Run independent tools at once. | ⏳ Not yet (free to build) |  |
+| A178 | Starts in under 3 seconds. | ◐ Partly |  |
+| A179 | Low memory use. | ✅ In Atlas, tested |  |
+| A180 | Spending cap. | ⏳ Not yet (free to build) |  |
+| A181 | Event bus. | ⏳ Not yet (free to build) |  |
+| A182 | Missions that survive restarts. | ✅ In Atlas, tested |  |
+| A183 | Several machines, one JARVIS. | 💻 Needs your laptop or hardware |  |
+| A184 | Always-on home base. | 💻 Needs your laptop or hardware |  |
+| A185 | Stable plugin interface. | ✅ In Atlas, tested |  |
+| A186 | Settings that upgrade safely. | ✅ In Atlas, tested |  |
+| A187 | Trace every mission end to end. | ✅ In Atlas, tested |  |
+| A188 | Hot and cold storage. | ⏳ Not yet (free to build) |  |
+| A189 | Ready for Mac and Linux later. | ◐ Partly |  |
+| A190 | Disaster recovery. | 🆕 New this session | daily backups, export |
+| A191 | "Why did you do that?" | ✅ In Atlas, tested |  |
+| A192 | Teaching mode. | ⏳ Not yet (free to build) |  |
+| A193 | Personality settings. | ✅ In Atlas, tested |  |
+| A194 | Honest pushback. | ⏳ Not yet (free to build) |  |
+| A195 | Goals board. | ⏳ Not yet (free to build) |  |
+| A196 | A trust ladder. | ⏳ Not yet (free to build) |  |
+| A197 | "While you were away" | 🆕 New this session | on Home |
+| A198 | Guest mode. | ⏳ Not yet (free to build) |  |
+| A199 | Clear about its limits. | ✅ In Atlas, tested | the Capabilities page |
+| A200 | Yearly roadmap review. | ⏳ Not yet (free to build) |  |
