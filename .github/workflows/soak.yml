@@ -10,7 +10,7 @@ on:
       part:
         description: "Which part to run"
         type: choice
-        options: [all, tests, installed-app, e2e, real-ai]
+        options: [all, tests, installed-app, e2e, real-ai, api-survey]
         default: all
       ollama_temperature:
         description: "real-ai only: the local model's temperature (0 to 2, or 'default' for the model's own; empty: Atlas's setting)"
@@ -171,3 +171,23 @@ jobs:
           name: real-ai-log
           path: real-ai.log
           retention-days: 14
+
+  api-survey:
+    # The free public APIs Atlas uses as sources and backups (and many it does not), judged for safety and probed live
+    if: inputs.part == 'api-survey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install . -c packaging/constraints.txt
+      - name: Survey the APIs live
+        run: python tests/api_survey.py api-survey.json | tee survey.txt
+      - name: Check Atlas's own sources and their backups, live
+        if: hashFiles('tests/sources_check.py') != ''
+        run: python tests/sources_check.py | tee sources.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat survey.txt sources.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
