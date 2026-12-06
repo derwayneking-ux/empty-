@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 52 |
+| 🆕 New this session | 56 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 87 |
+| ⏳ Not yet (free to build) | 83 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -142,7 +142,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
 | A21 | Knowledge graph. | ✅ In Atlas, tested |  |
 | A22 | Memory of events, not just facts. | ◐ Partly |  |
-| A23 | Overnight tidy-up. | ⏳ Not yet (free to build) |  |
+| A23 | Overnight tidy-up. | 🆕 New this session | once a day, only Atlas's own data folder |
 | A24 | Look things up in several hops. | ◐ Partly |  |
 | A25 | Facts with dates. | 🆕 New this session |  |
 | A26 | Every memory knows its source. | 🆕 New this session |  |
@@ -153,7 +153,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A31 | Specialist agents. | ✅ In Atlas, tested |  |
 | A32 | A reviewer that checks before you see it. | ✅ In Atlas, tested |  |
 | A33 | Debate for hard choices. | ✅ In Atlas, tested |  |
-| A34 | Research in parallel. | ⏳ Not yet (free to build) |  |
+| A34 | Research in parallel. | 🆕 New this session | research pages read at the same time |
 | A35 | Shared scratchpad. | ⏳ Not yet (free to build) |  |
 | A36 | A manager for long missions. | ✅ In Atlas, tested |  |
 | A37 | Speak the standard agent language (MCP). | ✅ In Atlas, tested | MCP |
@@ -269,7 +269,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
 | A148 | Thumbs up or down on answers. | 🆕 New this session |  |
 | A149 | Why things fail. | ✅ In Atlas, tested |  |
-| A150 | Test a new brain before switching. | ⏳ Not yet (free to build) |  |
+| A150 | Test a new brain before switching. | 🆕 New this session | Settings, Test this brain: 3 checks, switches nothing |
 | A151 | Smart home. | ⏳ Not yet (free to build) |  |
 | A152 | Music control. | ⏳ Not yet (free to build) |  |
 | A153 | GitHub. | ◐ Partly |  |
@@ -293,7 +293,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |
 | A172 | Answer cache. | 🆕 New this session | lookups reused for 10 minutes; a copy for offline |
 | A173 | Shorter prompts. | ◐ Partly |  |
-| A174 | Background work at idle times. | ⏳ Not yet (free to build) |  |
+| A174 | Background work at idle times. | 🆕 New this session | the tidy-up waits for 30 idle minutes |
 | A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |
 | A176 | Start likely lookups early. | ⏳ Not yet (free to build) |  |
 | A177 | Run independent tools at once. | 🆕 New this session |  |

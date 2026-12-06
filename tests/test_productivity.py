@@ -262,3 +262,25 @@ def test_research_ranks_sources_and_keeps_the_two_source_rule(monkeypatch):
     assert order[0] == "https://www.cdc.gov/b"  # the official source is read first
     assert "trust: high" in seen["prompt"] and "APA 7th edition" in seen["system"] and "(one source)" in seen["system"]
     assert "Only one source could be read" in out  # the two-source rule, said plainly
+
+
+def test_research_reads_its_sources_at_the_same_time(monkeypatch):
+    import asyncio as aio
+    import time as t
+
+    async def search(q, client=None):
+        return [{"title": c, "url": f"https://{c}.example/x", "snippet": "s"} for c in "abcde"]
+
+    async def read_page(url, client=None):
+        await aio.sleep(0.3)  # a slow site
+        return url, url[8:9].upper(), f"Facts from {url}."
+
+    async def ask(system, prompt):
+        return "# R\nok [1]"
+
+    monkeypatch.setattr(builtin, "search", search)
+    monkeypatch.setattr(builtin, "read_page", read_page)
+    start = t.perf_counter()
+    out = run(tools(ask)["research_report"].run({"question": "speed?", "sources": 5}))
+    assert t.perf_counter() - start < 1.0  # five slow pages in about the time of one
+    assert "5 sources read" in out.output

@@ -8,6 +8,7 @@ and reads several public pages and writes a report with numbered sources.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -538,12 +539,20 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
             raise ToolError("What should I research?")
         results = sorted(await builtin.search(question), key=lambda r: -source_quality(r["url"]))  # better sources first
         sources, notes = [], []
-        for r in results[: int(a.get("sources") or 5)]:
+        picked = results[: max(1, min(int(a.get("sources") or 5), 10))]
+
+        async def fetch(r):
             try:
-                url, title, text = await builtin.read_page(r["url"])
+                return r, await builtin.read_page(r["url"]), None
             except ToolError as exc:
+                return r, None, exc
+
+        # the pages are read at the same time (research in parallel); the order of the sources stays the same
+        for r, page, exc in await asyncio.gather(*(fetch(r) for r in picked)):
+            if page is None:
                 notes.append(f"Could not read {r['url']}: {exc}")
                 continue
+            url, title, text = page
             sources.append({"n": len(sources) + 1, "title": title or r["title"], "url": url, "text": text[:6000]})
         if not sources:
             raise ToolError("The research found no readable sources. " + " ".join(notes))

@@ -165,6 +165,11 @@ class SettingsBody(BaseModel):
         return {k: x for k, x in v.items() if x > 0}
 
 
+class TrialBody(BaseModel):
+    provider: str = Field(max_length=20)
+    model: str = Field(default="", max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
+
+
 class TrustBody(BaseModel):
     tool: str = Field(max_length=40)
     trusted: bool
@@ -294,8 +299,26 @@ async def _lifespan(app: FastAPI):
                 pass
             await asyncio.sleep(6 * 3600)
     btask = asyncio.get_running_loop().create_task(backups_daily())
+
+    async def tidy_when_idle():  # the overnight tidy-up: once a day, only when nobody is using Atlas
+        from . import tidy
+
+        marker = data_dir() / "tidy.json"
+        while True:
+            await asyncio.sleep(600)
+            try:
+                last = json.loads(marker.read_text(encoding="utf-8")).get("at", 0) if marker.exists() else 0
+                if getattr(app.state, "stopped", lambda: False)() or not tidy.due(last, app.state.last_activity):
+                    continue
+                done = await asyncio.to_thread(tidy.tidy, data_dir(), builtin.workspace())
+                write_private(marker, json.dumps({"at": time.time(), "done": done}))
+                app.state.audit("tidy.done", done or {"nothing": "to tidy"})
+            except Exception:  # noqa: BLE001 - housekeeping must never stop Atlas
+                pass
+    ttask = asyncio.get_running_loop().create_task(tidy_when_idle())
     yield
     btask.cancel()
+    ttask.cancel()
     for t in (task, wtask):
         if t:
             t.cancel()
@@ -306,10 +329,12 @@ def create_app(port: int = 8765) -> FastAPI:
                   lifespan=_lifespan)
     state: dict[str, Any] = {"settings": Settings.load()}
     registry = McpRegistry(data_dir() / "mcp_servers.json")
+    app.state.last_activity = time.time()
     usage = Usage(data_dir() / "usage.json", lambda: state["settings"])
     install_usage(usage)  # every AI answer is counted, and brains over a limit are skipped
     app.state.usage = usage
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
+    app.state.audit = audit
     memory = Memory(data_dir() / "memory.json")
     tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
     assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
@@ -411,6 +436,8 @@ def create_app(port: int = 8765) -> FastAPI:
             return JSONResponse({"detail": "Atlas only answers on this computer."}, status_code=403)
         if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-atlas-client") != "1":
             return JSONResponse({"detail": "Missing x-atlas-client header."}, status_code=403)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            app.state.last_activity = time.time()  # the user (or the window) did something: not idle
         resp: Response = await call_next(request)
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
@@ -470,6 +497,16 @@ def create_app(port: int = 8765) -> FastAPI:
             setattr(s, k, v.strip() if isinstance(v, str) else v)
         audit("settings.changed", body.model_dump(exclude_none=True))
         return save(s)
+
+    @app.post("/api/brains/test")
+    async def brain_trial(body: TrialBody) -> dict[str, Any]:
+        """Try a brain before switching to it (three short checks)."""
+        try:
+            r = await brains.trial(settings(), body.provider, body.model)
+        except LLMError as exc:
+            raise HTTPException(400, str(exc))
+        audit("brain.tested", {"provider": body.provider, "model": r["model"], "passed": r["passed"]})
+        return r
 
     @app.post("/api/keys")
     async def set_key(body: KeyBody) -> dict[str, Any]:

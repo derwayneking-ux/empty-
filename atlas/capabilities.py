@@ -180,6 +180,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Spending cap: paid brains stop for the day at the tokens you allow",
      "status": "tested", "note": "Claude, OpenAI and OpenRouter; the free and local brains carry on, and Atlas says "
      "which brain answered and why.", "test": "test_usage.py::test_a_capped_brain_hands_over_to_a_backup_and_atlas_says_why"},
+    {"group": "System", "name": "Overnight tidy-up, only when Atlas is idle: old logs, crash leftovers, old pictures, expired memories",
+     "status": "tested", "note": "Once a day after 30 idle minutes; only Atlas's own data folder, never your files; "
+     "what it did goes in the activity log.", "test": "test_tidy.py::test_what_it_tidies"},
+    {"group": "Intelligence", "name": "Test a brain before switching: a plain answer, using a tool, an exact instruction",
+     "status": "tested", "note": "Settings, 'Test this brain'; it does not switch or save anything.",
+     "test": "test_brains.py::test_trying_a_brain_before_switching"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
@@ -238,6 +244,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Thumbs up or down on every answer, counted", "status": "tested", "note": "Kept on this computer.",
      "test": "test_life.py::test_thumbs_up_or_down_on_answers; robot: chat"},
     # 5. Research
+    {"group": "Research", "name": "Research reads its sources at the same time", "status": "tested",
+     "note": "Five slow pages take about as long as one; the order of the sources stays the same.",
+     "test": "test_productivity.py::test_research_reads_its_sources_at_the_same_time"},
     {"group": "Research", "name": "Better sources first, the two-source rule, and citations in APA, MLA, Chicago or Harvard",
      "status": "tested", "note": "Official, academic and reference sites are read first, forums last; a report with only "
      "one readable source says so; claims only one source makes are marked.",

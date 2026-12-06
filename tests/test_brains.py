@@ -322,3 +322,47 @@ def test_wrapped_or_misnamed_arguments_are_repaired():
     mcp = _obj({"server": s, "tool": s, "arguments": {"type": "object"}}, ["server", "tool"])
     assert repair_args(mcp, {"server": "x", "tool": "y", "arguments": {"a": 1}})["arguments"] == {"a": 1}  # kept as is
     assert repair_args(contact, "not a dict") == {}
+
+
+def test_trying_a_brain_before_switching(tmp_path, monkeypatch):
+    import asyncio
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from atlas import llm
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    behaviour = {"groq": "good", "ollama": "sloppy"}
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        q = history[0]["content"]
+        good = behaviour[provider] == "good"
+        if "capital of France" in q:
+            return llm.Reply("Paris." if good else "Lyon", [], {})
+        if "READY" in q:
+            return llm.Reply("READY" if good else "Sure! READY", [], {})
+        if history[-1].get("role") == "tool":
+            assert history[-1]["content"] == "44071423"
+            return llm.Reply("48271 * 913 = 44,071,423.", [], {})
+        if good:
+            args = {"expression": "48271 * 913"}
+            return llm.Reply("", [llm.ToolCall("c1", "calculate", args)], {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]})
+        return llm.Reply("It is about 44 million.", [], {})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        h = {"x-atlas-client": "1"}
+        r = c.post("/api/brains/test", headers=h, json={"provider": "groq"}).json()
+        assert (r["passed"], r["total"], r["verdict"]) == (3, 3, "Ready to use.")
+        assert [x["name"] for x in r["checks"]] == ["a plain answer", "using a tool", "following an exact instruction"]
+        r = c.post("/api/brains/test", headers=h, json={"provider": "ollama", "model": "tiny:1b"}).json()
+        assert r["passed"] == 0 and r["model"] == "tiny:1b" and r["verdict"] == "Not ready for Atlas's work."
+        assert r["checks"][1]["detail"].startswith("did not use the tool")
+        assert c.post("/api/brains/test", headers=h, json={"provider": "openai"}).status_code == 400  # no key
+        assert c.get("/api/settings").json()["provider"] == ""  # testing does not switch

@@ -242,3 +242,68 @@ async def debate(s: Settings, system: str, question: str) -> dict[str, Any]:
     return {"answer": final, "judge": judge, "rounds": 2,
             "members": [{"provider": p, "label": label(p), "ok": any(q == p for q, _ in second), "error": None}
                         for p in members]}
+
+
+# --------------------------------------------------------------------------- try a brain before switching to it
+
+TRIAL_TOOL = {"name": "calculate", "description": "Work out an arithmetic expression exactly.",
+              "parameters": {"type": "object", "properties": {"expression": {"type": "string"}}, "required": ["expression"]}}
+
+
+async def trial(s: Settings, provider: str, model: str = "") -> dict[str, Any]:
+    """Three short checks of a brain, before you switch to it: a plain answer, using a tool the way Atlas needs, and
+    following an exact instruction. Nothing is saved and no tool of yours runs (the calculator here is Atlas's own)."""
+    import time
+
+    from .builtin import calculate
+
+    if provider not in PROVIDERS:
+        raise llm.LLMError("Unknown AI brain.")
+    key, model = s.key_for(provider), model or PROVIDERS[provider]["model"]
+    if not key:
+        raise llm.LLMError(f"{label(provider)} has no key yet.")
+    kind = PROVIDERS[provider]["kind"]
+    checks: list[dict[str, Any]] = []
+    start = time.perf_counter()
+
+    async def one(name: str, run) -> None:
+        t = time.perf_counter()
+        try:
+            ok, detail = await run()
+        except llm.LLMError as exc:
+            ok, detail = False, f"did not answer ({short_reason(str(exc))})"
+        checks.append({"name": name, "ok": ok, "detail": detail[:200], "seconds": round(time.perf_counter() - t, 1)})
+
+    async def plain():
+        r = await llm.complete(provider, key, model, "", [llm.user_message(
+            "What is the capital of France? Answer with one word.")], [])
+        return "paris" in r.text.lower(), r.text.strip()
+
+    async def tool_use():
+        q = llm.user_message("Use the calculate tool to work out 48271 * 913, then tell me the result.")
+        r = await llm.complete(provider, key, model, "Use tools when asked.", [q], [TRIAL_TOOL])
+        call = next((c for c in r.tool_calls if c.name == "calculate"), None)
+        if call is None:
+            return False, "did not use the tool: " + (r.text.strip() or "(no answer)")
+        try:
+            result = str(calculate(str(call.arguments.get("expression", ""))))
+        except Exception as exc:  # noqa: BLE001 - a bad expression is the brain's mistake
+            return False, f"sent the tool something it could not work out: {exc}"
+        history = [q, r.assistant_message, *llm.tool_results_messages(kind, [(call, result, False)])]
+        r2 = await llm.complete(provider, key, model, "Use tools when asked.", history, [TRIAL_TOOL])
+        digits = r2.text.replace(",", "").replace(" ", "")
+        return "44071423" in digits, r2.text.strip() or "(no answer after the tool)"
+
+    async def exact():
+        r = await llm.complete(provider, key, model, "", [llm.user_message(
+            "Reply with exactly the word READY in capital letters and nothing else.")], [])
+        return r.text.strip().strip(".!\"'`") == "READY", r.text.strip()
+
+    await one("a plain answer", plain)
+    await one("using a tool", tool_use)
+    await one("following an exact instruction", exact)
+    passed = sum(c["ok"] for c in checks)
+    return {"provider": provider, "label": label(provider), "model": model, "checks": checks, "passed": passed,
+            "total": len(checks), "seconds": round(time.perf_counter() - start, 1),
+            "verdict": ("Ready to use." if passed == len(checks) else
+                        "Usable, with care." if passed == len(checks) - 1 else "Not ready for Atlas's work.")}

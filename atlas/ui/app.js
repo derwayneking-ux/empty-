@@ -918,6 +918,18 @@ $("s-limits-save").addEventListener("click", () => {
 });
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
+$("s-brain-test").addEventListener("click", async () => {
+  const provider = $("s-provider").value || (settings && settings.active_provider) || "";
+  if (!provider) { settingsMsg("Pick a brain first.", true); return; }
+  $("s-brain-trial").replaceChildren(el("li", { class: "muted", text: "Testing… (a local brain can take a few minutes)" }));
+  try {
+    const r = await api("/api/brains/test", { method: "POST", body: { provider, model: $("s-model").value.trim() } });
+    $("s-brain-trial").replaceChildren(
+      el("li", {}, el("strong", { text: r.label + " (" + r.model + "): " + r.passed + " of " + r.total + ". " + r.verdict }),
+        el("span", { class: "muted", text: " " + r.seconds + " s" })),
+      ...r.checks.map((c) => el("li", { class: c.ok ? "ok" : "warn", text: (c.ok ? "✓ " : "✗ ") + c.name + ": " + c.detail + " (" + c.seconds + " s)" })));
+  } catch (e) { $("s-brain-trial").replaceChildren(el("li", { class: "warn", text: e.message })); }
+});
 $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-provider").value, model: $("s-model").value.trim() }));
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
