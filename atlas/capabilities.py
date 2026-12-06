@@ -133,6 +133,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Computer control", "name": "Smart home through Home Assistant: see devices, switch lights, fans, switches, media players, climate, scenes",
      "status": "tested", "note": "Every change asks; locks, alarms, garage doors and scripts are left to you on purpose; "
      "the access token is kept protected.", "test": "test_home.py::test_devices_and_control"},
+    {"group": "Computer control", "name": "Call history: the calls Atlas started, or was asked to and you refused",
+     "status": "tested", "note": "From the activity log.", "test": "test_app.py::test_call_history_from_the_log"},
     {"group": "Computer control", "name": "Music and volume with the media keys: play or pause, next, previous, volume, mute",
      "status": "tested", "note": "Whatever app is playing (Windows).", "test": "test_home.py::test_media_keys"},
     {"group": "Computer control", "name": "Open apps (known names and any Start-menu app)", "status": "real", "note": "",
@@ -232,6 +234,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Memory", "name": "Remembers pictures: camera pictures you show it and screens it looks at, found again by what was in them",
      "status": "tested", "note": "The description stays; the picture itself goes after 30 days. Erased with the camera "
      "pictures.", "test": "test_camera.py::test_a_picture_is_shrunk_stripped_and_sent_as_png"},
+    {"group": "Memory", "name": "Read a document and remember its key facts, with where they came from",
+     "status": "tested", "note": "Up to 10 facts, tagged 'from <document>'.", "test": "test_analyst.py::test_a_document_into_memory"},
     {"group": "Memory", "name": "Hot and cold storage: conversations older than 90 days are compressed, still searched and backed up",
      "status": "tested", "note": "By the overnight tidy-up.", "test": "test_tidy.py::test_old_conversations_go_cold_and_are_still_found"},
     {"group": "System", "name": "Watchdog: if Atlas stops answering for about three minutes, it restarts itself",
@@ -397,6 +401,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Research", "name": "Business research templates: competitors, SWOT, market, pricing, suppliers, customers",
      "status": "tested", "note": "The same cited research report, with the part a business needs; gaps are said, "
      "not guessed.", "test": "test_productivity.py::test_business_research_templates"},
+    {"group": "Research", "name": "Data analyst: a spreadsheet's totals, averages, ranges and common values, and sums by a column",
+     "status": "tested", "note": "Worked out by Atlas from the file, not estimated by the AI (spending by category, "
+     "scores, sales).", "test": "test_analyst.py::test_columns_totals_and_groups; test_analyst.py::test_a_spreadsheet_too"},
     {"group": "Research", "name": "Research is remembered: every report also goes in the offline library",
      "status": "tested", "note": "Found again with library_search, even with no internet.",
      "test": "test_productivity.py::test_research_is_remembered_in_the_offline_library"},

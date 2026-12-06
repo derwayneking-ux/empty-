@@ -42,7 +42,7 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
-                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "pictures_find", "clipboard_history", "clipboard_copy", "home_devices", "home_control", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
+                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "doc_remember", "call_history", "pictures_find", "clipboard_history", "clipboard_copy", "home_devices", "home_control", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
                  "story_timeline", "story_check"}
 # Guesses at the next step, from what Atlas just did: offered as buttons under the answer, never done by themselves
 NEXT_STEPS = {

@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 121 |
-| ◐ Partly | 38 |
+| 🆕 New this session | 124 |
+| ◐ Partly | 35 |
 | ⏳ Not yet (free to build) | 33 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -34,7 +34,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 16 | Free backup voice. | ✅ In Atlas, tested | Windows voices work offline |
 | 17 | Push-to-talk hotkey. | 🆕 New this session | hold Ctrl+Space, let go to send |
 | 18 | Spoken approvals for low-risk steps. | 🆕 New this session | spoken yes for lookups, no for anything |
-| 19 | Call history. | ◐ Partly |  |
+| 19 | Call history. | 🆕 New this session | call_history from the activity log |
 | 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
 | 21 | Ready-made skills for your main apps. | ◐ Partly |  |
 | 22 | Find any file by describing it. | ✅ In Atlas, tested | files_find |
@@ -52,7 +52,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 34 | People cards. | ✅ In Atlas, tested | contacts |
 | 35 | Project memory. | ◐ Partly |  |
 | 36 | Quiet daily journal. | 🆕 New this session |  |
-| 37 | Read a document and remember it. | ◐ Partly |  |
+| 37 | Read a document and remember it. | 🆕 New this session | doc_remember: up to 10 facts, tagged with the document |
 | 38 | Facts that expire. | 🆕 New this session |  |
 | 39 | Move your memory to a new PC. | 🆕 New this session | export, import |
 | 40 | Keep some memories local only. | 🆕 New this session | privacy level 'local AI only' on each memory (see A30) |
@@ -225,7 +225,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A103 | Two-source rule. | 🆕 New this session |  |
 | A104 | Research is remembered. | 🆕 New this session | research reports kept in the offline library |
 | A105 | Paper reader. | ✅ In Atlas, tested |  |
-| A106 | Data analyst. | ◐ Partly |  |
+| A106 | Data analyst. | 🆕 New this session | data_analyse: Atlas's own arithmetic, sums by a column |
 | A107 | Watchlists. | ✅ In Atlas, tested |  |
 | A108 | Business research templates. | 🆕 New this session | research templates: competitors, swot, market, pricing, suppliers, customers |
 | A109 | Citations in any style. | 🆕 New this session |  |

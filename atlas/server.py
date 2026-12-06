@@ -48,6 +48,7 @@ from .meaning import Meaning
 from .stt import build_stt_tools
 from .ebook import build_ebook_tools, build_prepublish_tools
 from .ocr import build_ocr_tools
+from .analyst import build_analyst_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -536,6 +537,21 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_ebook_tools())
     tools.update(build_prepublish_tools())
     tools.update(build_ocr_tools())
+    tools.update(build_analyst_tools(memory, assistant.ask_ai))
+
+    async def call_history(a):  # the calls Atlas started, newest first, from its own activity log
+        runs = [r for r in audit.tail(5000) if r["action"] in ("tool.run", "approval.denied")
+                and (r["detail"].get("tool") == "call_start")]
+        lines = []
+        for r in runs[:20]:
+            who = (r["detail"].get("arguments") or {})
+            target = who.get("contact") or who.get("number") or "?"
+            when = time.strftime("%a %d %b %H:%M", time.localtime(r["at"]))
+            lines.append(f"- {when}: {target}" + (" (you did not allow it)" if r["action"] == "approval.denied" else ""))
+        return ToolResult(True, "\n".join(lines) or "No calls yet.")
+
+    tools["call_history"] = Tool("call_history", "The phone calls Atlas started (or was asked to), newest first.",
+                                 _obj({}, []), lambda a: Risk.READ, call_history)
     clip = ClipboardHistory(lambda: bool(state["settings"].clipboard_history) and not state["settings"].guest)
     app.state.clipboard = clip
     tools.update(build_clipboard_tools(clip))

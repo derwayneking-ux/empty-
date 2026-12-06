@@ -692,3 +692,12 @@ def test_the_watchdog_restarts_a_stuck_atlas_but_not_endlessly():
     for _ in range(3):
         dog.check()
     assert len(restarts) == 3  # an hour later it may try again
+
+
+def test_call_history_from_the_log(client):
+    app = client.app
+    app.state.audit("tool.run", {"tool": "call_start", "arguments": {"contact": "Sam Rivera"}})
+    app.state.audit("approval.denied", {"tool": "call_start", "arguments": {"number": "+1 555 0199"}})
+    out = asyncio.run(app.state.assistant.tools["call_history"].run({})).output
+    lines = out.splitlines()
+    assert "+1 555 0199 (you did not allow it)" in lines[0] and "Sam Rivera" in lines[1]
