@@ -497,7 +497,7 @@ def test_the_check_sees_the_real_files_not_just_claims(dirs):
     evidence, claims = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")
     assert seen[0].index("Evidence checked") < seen[0].index("What the steps reported")  # facts before claims
     assert "ghost.txt saved" in claims
-    assert "fruits.txt: exists, it contains:\napple\npear\nplum" in evidence
+    assert "fruits.txt: exists (3 non-empty lines, counted by Atlas), it contains:\napple\npear\nplum" in evidence
     assert "report.docx: exists, it contains:" in evidence and "All good" in evidence
     assert "ghost.txt: does not exist" in evidence
 
@@ -610,7 +610,7 @@ def test_the_check_sees_the_files_the_objective_names(dirs):
 
     asyncio.run(go())
     evidence = seen[0].split("Evidence checked by Atlas itself")[1].split("What the steps reported")[0]
-    assert "Lists/fruits.txt: exists, it contains:\nkiwi\nfig\nlime" in evidence
+    assert "Lists/fruits.txt: exists (3 non-empty lines, counted by Atlas), it contains:\nkiwi\nfig\nlime" in evidence
     assert "plums.md: does not exist" in evidence
 
 
@@ -677,3 +677,12 @@ def test_a_step_that_changes_something_needs_a_tool_that_did_it(dirs):
     m = asyncio.run(go())
     assert m["status"] == "done" and [s["attempts"] for s in m["steps"]] == [1, 2]
     assert "The step says it was done, but no tool did it" in prompts[2]
+
+
+def test_the_line_count_covers_the_whole_file():
+    from atlas.missions import _exists
+
+    long = "\n".join(f"line {i} " + "x" * 50 for i in range(40))
+    assert _exists("notes.txt", long).startswith("exists (40 non-empty lines, counted by Atlas)")
+    assert _exists("one.md", "only\n\n").startswith("exists (1 non-empty line, counted by Atlas)")
+    assert _exists("report.docx", "Title") == "exists, it contains:\nTitle"

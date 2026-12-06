@@ -128,6 +128,15 @@ def _lines_wanted(objective: str) -> int:
     return int(n) if n.isdigit() else NUMBER_WORDS[n]
 
 
+def _exists(rel: str, body: str) -> str:
+    """How a file is shown to the check. For text files Atlas counts the lines itself: small models miscount
+    (a real one said three fruits were four)."""
+    if Path(rel).suffix.lower() in TEXT_FILES:
+        n = len([x for x in body.splitlines() if x.strip()])
+        return f"exists ({n} non-empty line{'' if n == 1 else 's'}, counted by Atlas), it contains:\n{body.strip()[:600]}"
+    return f"exists, it contains:\n{body.strip()[:600]}"
+
+
 def _json(text: str) -> Any:
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
@@ -508,10 +517,11 @@ class Missions:
                 rel += want
             try:
                 p = builtin.inside(rel)
-                body = read_document(p.relative_to(builtin.workspace()).as_posix(), 600) if p.is_file() else None
+                body = None if not p.is_file() else self._text_of(p) if p.suffix.lower() in TEXT_FILES else \
+                    read_document(p.relative_to(builtin.workspace()).as_posix(), 600)
             except (ToolError, OSError, ValueError):
                 body = None
-            out.append(f"- {rel}: " + ("does not exist" if body is None else f"exists, it contains:\n{body.strip()}"))
+            out.append(f"- {rel}: " + ("does not exist" if body is None else _exists(rel, body)))
         # the files the objective itself names, wherever they are in Atlas's folder, even if no tool record points there
         root, shown = builtin.workspace(), {r.lower() for r, _ in found} | {r.lower() + ext.get(t, "") for r, t in found}
         for name in list(dict.fromkeys(NAMED_FILE.findall(m["objective"])))[:4]:
@@ -521,8 +531,8 @@ class Missions:
             if rel.lower() in shown:
                 continue
             body = self._text_of(hits[0]) if hits else None
-            out.append(f"- {rel}: " + ("does not exist" if not hits else "exists, it contains:\n"
-                                       + (body.strip()[:600] if body is not None else "(Atlas cannot read this file)")))
+            out.append(f"- {rel}: " + ("does not exist" if not hits else _exists(rel, body[:5000]) if body is not None
+                                       else "exists, but Atlas cannot read it"))
         return "\n".join(out)
 
     def _report(self, m: dict[str, Any]) -> None:
