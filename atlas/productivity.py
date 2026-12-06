@@ -122,11 +122,38 @@ def make_sheet(path: str, rows: list[list[Any]], sheet: str = "Sheet1") -> Path:
     return p
 
 
-def make_slides(path: str, title: str, slides: list[dict[str, Any]]) -> Path:
+def _slides(raw: Any) -> list[dict[str, Any]]:
+    """The slides in the shapes models really send: the list itself, the list as JSON text, plain titles, "points" or
+    "content" instead of "bullets", bullets as one string, or {title: bullets}."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = [x for x in re.split(r"\n\s*\n|\n(?=\S)", raw) if x.strip()]
+    if isinstance(raw, dict):
+        raw = raw.get("slides") if isinstance(raw.get("slides"), list) else [
+            {"title": k, "bullets": v} for k, v in raw.items()]
+    out = []
+    for s in raw if isinstance(raw, list) else []:
+        if isinstance(s, str):
+            s = {"title": s.strip()}
+        if not isinstance(s, dict):
+            continue
+        title = next((str(s[k]) for k in ("title", "heading", "name", "header") if s.get(k)), "")
+        body = next((s[k] for k in ("bullets", "points", "content", "text", "body", "items") if s.get(k)), [])
+        if isinstance(body, str):
+            body = [x.strip(" -•*") for x in body.splitlines() if x.strip(" -•*")]
+        out.append({"title": title, "bullets": [str(b) for b in body] if isinstance(body, list) else [str(body)],
+                    "notes": s.get("notes") or ""})
+    return [x for x in out if x["title"] or x["bullets"]]
+
+
+def make_slides(path: str, title: str, slides: Any) -> Path:
     from pptx import Presentation
     from pptx.util import Pt
 
-    if not isinstance(slides, list) or not slides:
+    slides = _slides(slides)
+    if not slides:
         raise ToolError("slides must be a list like [{\"title\": \"...\", \"bullets\": [\"...\"]}].")
     p = _target(path, ".pptx")
     prs = Presentation()
@@ -251,7 +278,11 @@ def move(src: str, dst: str) -> str:
     a, b = builtin.inside(src), builtin.inside(dst)
     if not a.exists():
         raise ToolError(f"{src} does not exist.")
-    if b.is_dir():
+    if b.is_dir() or dst.rstrip().endswith(("/", "\\")):
+        b = b / a.name
+    elif a.is_file() and a.suffix and not b.suffix and not b.exists():
+        # "move notes copy.txt into Project/Duplicates": a name with no extension for a file that has one is a folder
+        # (a real model's move made the file itself "Duplicates", with no extension)
         b = b / a.name
     if b.exists():
         raise ToolError(f"{b.relative_to(builtin.workspace()).as_posix()} already exists; Atlas never overwrites when moving.")
@@ -362,7 +393,8 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
         return ToolResult(True, saved(make_sheet(str(a.get("path", "")), a.get("rows") or [], str(a.get("sheet") or ""))))
 
     async def slides(a):
-        return ToolResult(True, saved(make_slides(str(a.get("path", "")), str(a.get("title", "")), a.get("slides") or [])))
+        raw = next((a[k] for k in ("slides", "content", "pages") if a.get(k)), [])
+        return ToolResult(True, saved(make_slides(str(a.get("path", "")), str(a.get("title", "")), raw)))
 
     async def read(a):
         text = read_document(str(a.get("path", "")))

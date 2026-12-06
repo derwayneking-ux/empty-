@@ -403,7 +403,11 @@ class Assistant:
             if not model:
                 raise llm.LLMError("None of your local AI models can look at pictures. Get one in Settings, under "
                                    "local AI: moondream (about 1.7 GB) or llava (about 4.7 GB).")
-        return await llm.look(provider, s.key_for(provider), model, question, png)
+        answer = await llm.look(provider, s.key_for(provider), model, question, png)
+        if not answer.strip():  # a small vision model sometimes says nothing (moondream, asked a colour, in a real test)
+            answer = await llm.look(provider, s.key_for(provider), model,
+                                    f"Look at the picture carefully and answer in one short sentence: {question}", png)
+        return answer.strip() or "The AI looked at the picture but gave no answer."
 
     def redact(self, text: str) -> str:
         return redact(text, self.settings().secrets())

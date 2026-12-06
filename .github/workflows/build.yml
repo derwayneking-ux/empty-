@@ -41,6 +41,7 @@ jobs:
         run: |
           $env:ATLAS_PYTHON = (Get-Command python).Source
           $env:ATLAS_PYTHON_ABS = $env:ATLAS_PYTHON
+          $env:ATLAS_E2E_HEADED = "1"  # a real window on the runner's desktop, so speech can really play
           node tests/e2e/e2e.mjs 3 msedge
 
   real-ai:

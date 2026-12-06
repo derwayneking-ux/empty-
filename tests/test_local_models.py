@@ -142,3 +142,41 @@ def test_the_camera_uses_the_local_model_that_can_see(fake, tmp_path, monkeypatc
         assert r.status_code == 200 and r.json()["answer"] == "A red circle on white."
     sent = [b for m, path, b in fake.calls if path == "/api/chat"][-1]
     assert sent["model"] == "moondream:latest" and sent["messages"][-1]["images"]
+
+
+def test_an_empty_answer_from_a_vision_model_is_asked_again(monkeypatch, tmp_path):
+    import base64
+    import io
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("OLLAMA_ENABLED", "1")
+    for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+
+    async def vision():
+        return "moondream:latest"
+
+    asked = []
+
+    def answers(seq):
+        async def look(provider, key, model, prompt, png, timeout=120.0):
+            asked.append(prompt)
+            return seq.pop(0)
+        return look
+
+    monkeypatch.setattr(local_models, "vision_model", vision)
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), "red").save(buf, "PNG")
+    pic = {"image": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), "question": "What colour?"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        monkeypatch.setattr(llm, "look", answers(["", "Red."]))  # what moondream did: nothing, the first time
+        assert c.post("/api/camera/look", json=pic, headers={"x-atlas-client": "1"}).json()["answer"] == "Red."
+        assert asked[1].startswith("Look at the picture carefully") and asked[1].endswith("What colour?")
+        monkeypatch.setattr(llm, "look", answers(["", "  "]))
+        assert "gave no answer" in c.post("/api/camera/look", json=pic, headers={"x-atlas-client": "1"}).json()["answer"]

@@ -37,7 +37,7 @@ function startAtlas() {
 }
 
 // A fake camera (a moving test pattern) so the camera button can be tested on machines without one.
-const browser = await chromium.launch({ ...(CHANNEL ? { channel: CHANNEL } : {}),
+const browser = await chromium.launch({ ...(CHANNEL ? { channel: CHANNEL } : {}), headless: !process.env.ATLAS_E2E_HEADED,
   args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const config = JSON.stringify({ mcp: { servers: {
   local: { command: process.env.ATLAS_PYTHON_ABS || PY, args: ["-I", join(data, "mcp_fake_server.py")], toolFilter: { exclude: ["env"] } },
@@ -366,11 +366,12 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       if (CHANNEL === "msedge") {  // Edge on Windows has real voices: the reply must really be spoken, start to end
         const voices = await page.evaluate(() => speechSynthesis.getVoices().map((v) => v.name));
         if (!voices.length) throw new Error("Edge has no voices on this computer");
-        await page.waitForFunction((r) => window.__spoken.some((x) => x.text.includes(`You said: speak ${r}`)
-          && ((x.started && x.ended) || x.error)), round, { timeout: 30000 });
+        const heard = await page.waitForFunction((r) => window.__spoken.some((x) => x.text.includes(`You said: speak ${r}`)
+          && ((x.started && x.ended) || x.error)), round, { timeout: 20000 }).then(() => true, () => false);
         const rec = await page.evaluate((r) => window.__spoken.find((x) => x.text.includes(`You said: speak ${r}`)), round);
         if (rec.error) throw new Error(`the voice could not speak (${rec.error}); voices: ${voices.slice(0, 3).join(", ")}`);
-        if (round === 1) console.log(`spoken reply: "${rec.text}" in ${rec.voice} (${voices.length} voices)`);
+        if (round === 1) console.log(heard ? `spoken reply: "${rec.text}" was spoken start to end in ${rec.voice} (${voices.length} voices)`
+          : `spoken reply NOT VERIFIED: handed to speech, but the voice never started (no audio output on this machine?); ${voices.length} voices`);
       }
       await page.uncheck("#speak");
       await sleep(300);

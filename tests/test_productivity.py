@@ -173,3 +173,42 @@ def test_text_reads_the_same_whatever_the_line_endings(tmp_path, monkeypatch):
     (tmp_path / "win.txt").write_bytes(b"one\r\ntwo\r\n")
     (tmp_path / "unix.txt").write_bytes(b"one\ntwo\n")
     assert productivity.read_document("win.txt") == productivity.read_document("unix.txt") == "one\ntwo\n"
+
+
+def test_slides_in_the_shapes_models_really_send(monkeypatch, tmp_path):
+    from pptx import Presentation
+
+    from atlas import productivity
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    shapes = [
+        [{"title": "Sun", "bullets": ["Light"]}, {"title": "Panels", "bullets": ["Cells"]}],
+        ["Sun", "Panels"],  # plain titles
+        [{"heading": "Sun", "points": ["Light"]}, {"title": "Panels", "content": "- Cells\n- Inverters"}],
+        '[{"title": "Sun", "bullets": ["Light"]}, {"title": "Panels"}]',  # the list as JSON text
+        {"Sun": ["Light"], "Panels": ["Cells"]},  # title: bullets
+        {"slides": [{"title": "Sun"}, {"title": "Panels"}]},
+    ]
+    for i, raw in enumerate(shapes):
+        p = productivity.make_slides(f"deck{i}", "Solar", raw)
+        deck = Presentation(str(p))
+        titles = [sl.shapes.title.text for sl in deck.slides]
+        assert titles == ["Solar", "Sun", "Panels"], (i, titles)
+    with pytest.raises(ToolError, match="slides must be a list"):
+        productivity.make_slides("empty", "x", [])
+
+
+def test_moving_into_a_folder_that_does_not_exist_yet(monkeypatch, tmp_path):
+    from atlas import productivity
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    ws = tmp_path / "ws" / "Project"
+    ws.mkdir(parents=True)
+    (ws / "notes copy.txt").write_text("x", encoding="utf-8")
+    (ws / "plan.txt").write_text("y", encoding="utf-8")
+    (ws / "draft.md").write_text("z", encoding="utf-8")
+    # what a real model asked: the folder is new, and has no extension, so the file goes inside it
+    assert productivity.move("Project/notes copy.txt", "Project/Duplicates") == "Project/Duplicates/notes copy.txt"
+    assert productivity.move("Project/plan.txt", "Project/Old/") == "Project/Old/plan.txt"
+    assert productivity.move("Project/draft.md", "Project/final.md") == "Project/final.md"  # a rename stays a rename
