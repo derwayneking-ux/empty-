@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 60 |
+| 🆕 New this session | 66 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 79 |
+| ⏳ Not yet (free to build) | 73 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -194,8 +194,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |
 | A73 | Guesses your next step. | ⏳ Not yet (free to build) |  |
 | A74 | Deadline guardian. | ◐ Partly |  |
-| A75 | Spots routines worth automating. | ⏳ Not yet (free to build) |  |
-| A76 | Brings up the right notes at the right time. | ⏳ Not yet (free to build) |  |
+| A75 | Spots routines worth automating. | 🆕 New this session | repeated requests become a workflow offer |
+| A76 | Brings up the right notes at the right time. | 🆕 New this session | before an event, the memories that match it, on Home |
 | A77 | Weekly review on request. | 🆕 New this session |  |
 | A78 | PC health in one daytime message. | ✅ In Atlas, tested |  |
 | A79 | Follow-ups you asked for. | ✅ In Atlas, tested |  |
@@ -235,11 +235,11 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A113 | Learn when you take over. | ⏳ Not yet (free to build) |  |
 | A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
 | A115 | Write in your style. | 🆕 New this session | style measured by Atlas, then written to |
-| A116 | Learns your best hours. | ⏳ Not yet (free to build) |  |
+| A116 | Learns your best hours. | 🆕 New this session | best hours in the weekly review |
 | A117 | Uses keyboard shortcuts. | ✅ In Atlas, tested |  |
-| A118 | Teach mode. | ⏳ Not yet (free to build) |  |
+| A118 | Teach mode. | 🆕 New this session | Teach me talk style |
 | A119 | Share and back up skills. | ◐ Partly |  |
-| A120 | Weekly skill check-up. | ⏳ Not yet (free to build) |  |
+| A120 | Weekly skill check-up. | 🆕 New this session | self-checks weekly when idle; regressions alert |
 | A121 | Check every action landed. | ✅ In Atlas, tested |  |
 | A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
 | A123 | Find buttons even after they're renamed. | ◐ Partly |  |
@@ -311,7 +311,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A189 | Ready for Mac and Linux later. | ◐ Partly |  |
 | A190 | Disaster recovery. | 🆕 New this session | daily backups, export |
 | A191 | "Why did you do that?" | ✅ In Atlas, tested |  |
-| A192 | Teaching mode. | ⏳ Not yet (free to build) |  |
+| A192 | Teaching mode. | 🆕 New this session | Teach me talk style |
 | A193 | Personality settings. | ✅ In Atlas, tested |  |
 | A194 | Honest pushback. | 🆕 New this session |  |
 | A195 | Goals board. | 🆕 New this session |  |

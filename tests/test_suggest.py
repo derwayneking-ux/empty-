@@ -73,3 +73,70 @@ def test_the_dial_in_the_app(tmp_path, monkeypatch):
         assert [a["text"] for a in c.get("/api/alerts").json()] == ["Disk almost full"]
         c.post("/api/settings", headers=H, json={"guest": True})
         assert c.get("/api/suggestions").json()["items"] == []  # a guest is not shown the owner's things
+
+
+def test_notes_at_the_right_time_and_routines(tmp_path):
+    from atlas.builtin import Memory
+
+    cal = Calendar(tmp_path / "calendar.json")
+    cal.add("Dentist", NOW + timedelta(hours=1), location="Dr Ali, St Clair")
+    cal.add("Band practice", NOW + timedelta(hours=8))  # too far off
+    m = Memory(tmp_path / "memory.json")
+    m.add("For the dentist: bring the insurance card")
+    m.add("Dr Ali prefers payment by cheque")
+    m.add("Likes teal")
+    ts = NOW.timestamp()
+    asks = [(ts - 9 * 86400, "Give me the weather and the news headlines for Port of Spain"),
+            (ts - 5 * 86400, "give me the weather and news headlines for port of spain please"),
+            (ts - 86400, "Weather and news headlines for Port of Spain"),
+            (ts - 3600, "What's 2+2?")]
+    got = suggestions(tmp_path, [], cal, NOW, memory=m, requests=asks, workflows=[])
+    notes = next(g for g in got if g["kind"] == "notes")
+    assert notes["text"].startswith("Before Dentist at 09:30, you told Atlas: ")
+    assert "insurance card" in notes["text"] and "cheque" in notes["text"] and "teal" not in notes["text"]
+    routine = next(g for g in got if g["kind"] == "routine")
+    assert "3 times on 3 days" in routine["text"] and routine["ask"].startswith("Save this as a workflow:")
+    assert not any(g["kind"] == "routine" for g in suggestions(tmp_path, [], cal, NOW, memory=m, requests=asks,
+                                                               workflows=["Port of Spain weather and news"]))
+    same_day = [(ts - 60 * k, "weather and news for Port of Spain") for k in range(5)]
+    assert not any(g["kind"] == "routine" for g in suggestions(tmp_path, [], cal, NOW, requests=same_day))
+
+
+def test_best_hours_from_the_activity_log(tmp_path):
+    from atlas.suggest import best_hours
+
+    log = tmp_path / "activity.log"
+    base = datetime(2026, 12, 1)
+    rows = [{"at": (base + timedelta(days=d, hours=h, minutes=5)).timestamp(), "action": "tool.run"}
+            for d in range(10) for h in (9, 9, 10, 15)]
+    log.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    text = best_hours(log, now=(base + timedelta(days=11)).timestamp())
+    assert text == "You get the most done with Atlas between 09:00 and 11:00 (75% of your activity)."
+    assert best_hours(tmp_path / "missing.log") == ""
+
+
+def test_the_idle_jobs_run_once_a_day_with_a_weekly_check(tmp_path, monkeypatch):
+    import asyncio
+    import time
+
+    from atlas.server import create_app, idle_jobs
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    app = create_app()
+    now = time.time()
+    app.state.last_activity = now - 60
+    assert asyncio.run(idle_jobs(app, now)) is None  # someone is using Atlas
+    app.state.last_activity = now - 3600
+    done = asyncio.run(idle_jobs(app, now))
+    assert done["weekly_check"].endswith("self-checks passed")
+    assert asyncio.run(idle_jobs(app, now + 3600)) is None  # once a day
+    later = asyncio.run(idle_jobs(app, now + 86400))
+    assert later is not None and "weekly_check" not in later  # the check-up is weekly
+    assert '"tidy.done"' in (tmp_path / "data" / "activity.log").read_text(encoding="utf-8")
+
+
+def test_the_teach_me_style():
+    from atlas import talkstyle
+
+    assert "Next time, you can:" in talkstyle.instructions("teach") and talkstyle.normalise("teach") == "teach"

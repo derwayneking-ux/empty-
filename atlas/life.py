@@ -267,6 +267,11 @@ def build_life_tools(data: Path, ask_ai: Callable[[str, str], Awaitable[str]]) -
         gs = _goals()
         if gs:
             lines.append("- Goals: " + "; ".join(f"{g['goal']} {g.get('progress', 0)}%" for g in gs))
+        from .suggest import best_hours
+
+        hours = best_hours(data / "activity.log")
+        if hours:
+            lines.append("- " + hours)
         notes = [j for j in journal.all() if j["at"] >= week]
         lines.append(f"- Journal: {len(notes)} entr{'y' if len(notes) == 1 else 'ies'} this week")
         return ToolResult(True, "\n".join(lines))

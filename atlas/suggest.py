@@ -28,10 +28,76 @@ def _items(path: Path) -> list[dict[str, Any]]:
         return []
 
 
-def suggestions(data: Path, todos: list[dict[str, Any]], calendar: Any, now: datetime | None = None) -> list[dict[str, str]]:
+def _words(text: str) -> frozenset[str]:
+    import re
+
+    stop = {"the", "a", "an", "my", "me", "please", "can", "you", "and", "for", "to", "of", "in", "on", "what", "is",
+            "it", "i", "atlas", "with", "this", "that", "could", "would", "about", "again", "now", "today"}
+    return frozenset(w[:6] for w in re.findall(r"[a-z]+", text.lower()) if w not in stop and len(w) > 2)
+
+
+def routines(requests: list[tuple[float, str]], known: list[str], min_times: int = 3) -> list[dict[str, Any]]:
+    """Requests the user made again and again (on different days), which could be saved as a workflow."""
+    groups: list[dict[str, Any]] = []
+    for at, text in sorted(requests):
+        w = _words(text)
+        if len(w) < 2:
+            continue
+        g = next((g for g in groups if len(w & g["words"]) / len(w | g["words"]) >= 0.6), None)
+        if g is None:
+            groups.append({"words": w, "texts": [text], "days": {datetime.fromtimestamp(at).date()}})
+        else:
+            g["texts"].append(text)
+            g["days"].add(datetime.fromtimestamp(at).date())
+    known_words = [_words(k) for k in known]
+    out = []
+    for g in groups:
+        if len(g["texts"]) >= min_times and len(g["days"]) >= 2 and not any(len(g["words"] & k) >= 2 for k in known_words):
+            out.append({"text": g["texts"][-1], "times": len(g["texts"]), "days": len(g["days"])})
+    return sorted(out, key=lambda r: -r["times"])
+
+
+def best_hours(activity_log: Path, days: int = 30, now: float | None = None) -> str:
+    """When the user gets things done with Atlas, from the activity log (their own actions, not Atlas's)."""
+    import time
+
+    now = time.time() if now is None else now
+    hours = [0] * 24
+    mine = ("approval.allowed", "approval.denied", "tool.run", "mission.started", "settings.changed")
+    try:
+        lines = activity_log.read_text(encoding="utf-8", errors="replace").splitlines()[-20000:]
+    except OSError:
+        return ""
+    for ln in lines:
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue
+        if row.get("action") in mine and now - row.get("at", 0) <= days * 86400:
+            hours[datetime.fromtimestamp(row["at"]).hour] += 1
+    total = sum(hours)
+    if total < 20:
+        return ""
+    best = max(range(24), key=lambda h: hours[h] + hours[(h + 1) % 24])
+    share = round(100 * (hours[best] + hours[(best + 1) % 24]) / total)
+    return f"You get the most done with Atlas between {best:02d}:00 and {(best + 2) % 24:02d}:00 ({share}% of your activity)."
+
+
+def suggestions(data: Path, todos: list[dict[str, Any]], calendar: Any, now: datetime | None = None, memory: Any = None,
+                requests: list[tuple[float, str]] | None = None, workflows: list[str] | None = None) -> list[dict[str, str]]:
     now = now or datetime.now()
     today = now.date()
     out: list[dict[str, str]] = []
+
+    # notes at the right time: what you told Atlas about the next event, an hour or two before it
+    if memory is not None:
+        soon = [e for e in calendar.between(now, now + timedelta(hours=3)) if not e.get("all_day")]
+        for e in soon[:2]:
+            notes = [m["fact"] for m in memory.relevant(" ".join([e["title"], e.get("location", ""), e.get("note", "")]), 3)]
+            if notes:
+                at = datetime.fromisoformat(e["start"]).strftime("%H:%M")
+                out.append({"kind": "notes", "text": f"Before {e['title']} at {at}, you told Atlas: " + "; ".join(notes) + ".",
+                            "ask": f"What do I need for {e['title']}?"})
 
     # today's calendar
     start = datetime.combine(today, datetime.min.time())
@@ -88,6 +154,10 @@ def suggestions(data: Path, todos: list[dict[str, Any]], calendar: Any, now: dat
         if idle >= 7:
             out.append({"kind": "journal", "text": f"Nothing in your journal for {int(idle)} days.",
                         "ask": "I'd like to write in my journal."})
+    # routines worth automating: the same request again and again
+    for r in routines(requests or [], workflows or [])[:2]:
+        out.append({"kind": "routine", "text": f"You asked \"{r['text'][:80]}\" {r['times']} times on {r['days']} days. "
+                    "Save it as a workflow to run it in one go?", "ask": f"Save this as a workflow: {r['text'][:200]}"})
     return out[:8]
 
 

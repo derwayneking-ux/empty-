@@ -1,4 +1,4 @@
-"""How Atlas words its replies: normal, terse or ultra terse.
+"""How Atlas words its replies: normal, terse, ultra terse, or teaching as it goes.
 
 The terse and ultra styles are adapted from the caveman and ultracave skills by Julius Brussee
 (https://github.com/JuliusBrussee/caveman, Apache-2.0), rewritten for a personal assistant with the safety exceptions
@@ -11,7 +11,17 @@ STYLES: dict[str, dict[str, str]] = {
     "normal": {"label": "Normal", "about": "Atlas's usual warm, concise replies."},
     "terse": {"label": "Terse", "about": "Answer first, no filler, every fact kept. Adapted from the caveman skill."},
     "ultra": {"label": "Ultra terse", "about": "Fragments and one-word answers where they are enough. Adapted from the ultracave skill."},
+    "teach": {"label": "Teach me", "about": "Explains how and why, so you can do it yourself next time."},
 }
+
+_TEACH = (
+    "Talk style: teach me. The user wants to learn, not only to get the result.\n"
+    "- After doing or answering, explain briefly how it works and why you did it that way.\n"
+    "- When the user could do it themselves, end with 'Next time, you can:' and the steps (keys, menus, commands).\n"
+    "- Define a technical word the first time you use it, in a few plain words.\n"
+    "- Check understanding with at most one short question when the topic is new to them; never quiz.\n"
+    "- Keep it friendly and short: a lesson of a few lines, not a lecture.\n"
+)
 
 _ALWAYS_PLAIN = (
     "Use plain full sentences, then go back to the style, for: a security or safety warning; anything that cannot be "
@@ -56,4 +66,6 @@ def instructions(style: str | None) -> str:
         return _TERSE + _ALWAYS_PLAIN
     if s == "ultra":
         return _ULTRA + _ALWAYS_PLAIN
+    if s == "teach":
+        return _TEACH
     return ""

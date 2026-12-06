@@ -186,12 +186,23 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Intelligence", "name": "Test a brain before switching: a plain answer, using a tool, an exact instruction",
      "status": "tested", "note": "Settings, 'Test this brain'; it does not switch or save anything.",
      "test": "test_brains.py::test_trying_a_brain_before_switching"},
+    {"group": "System", "name": "Weekly check-up: the self-checks run once a week while Atlas is idle",
+     "status": "tested", "note": "Anything that worked before and does not now is raised as an alert.",
+     "test": "test_suggest.py::test_the_idle_jobs_run_once_a_day_with_a_weekly_check"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},
     {"group": "Daily", "name": "Suggestions waiting on Home: today's calendar, to-dos that waited, a streak at risk, an idle goal, the journal",
      "status": "tested", "note": "Plain rules over what Atlas keeps, not the AI; each has an 'Ask Atlas' button. Not "
      "shown to a guest.", "test": "test_suggest.py::test_suggestions_from_calendar_todos_habits_goals_and_journal"},
+    {"group": "Daily", "name": "The right notes at the right time: before an event, what you told Atlas about it",
+     "status": "tested", "note": "On Home, up to three hours ahead, from your memories that match the event.",
+     "test": "test_suggest.py::test_notes_at_the_right_time_and_routines"},
+    {"group": "Daily", "name": "Spots routines worth automating: the same request on different days becomes a workflow offer",
+     "status": "tested", "note": "From your last two weeks of chats; not offered again once saved.",
+     "test": "test_suggest.py::test_notes_at_the_right_time_and_routines"},
+    {"group": "Daily", "name": "Your best hours, in the weekly review", "status": "tested",
+     "note": "From your own actions in the activity log, over 30 days.", "test": "test_suggest.py::test_best_hours_from_the_activity_log"},
     {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
      "note": "Quiet: no suggestions, computer-health alerts only in the log. Eager: suggestions also pop up once a day. "
      "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
@@ -226,6 +237,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},
+    {"group": "Voice", "name": "Teach-me talk style: explains how and why, and how to do it yourself next time",
+     "status": "tested", "note": "Settings, Talk style.", "test": "test_suggest.py::test_the_teach_me_style"},
     {"group": "Creative", "name": "An honest critic for stories, poems, scripts, songs, pitches and essays",
      "status": "tested", "note": "Verdict with a score, what works, what does not yet (with quotes), line notes, and the "
      "next draft's priorities; told not to flatter. Saved in Studio/Critiques.", "test": "test_studio.py::test_studio_tools_write_files_and_never_post"},

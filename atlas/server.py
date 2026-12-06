@@ -141,7 +141,7 @@ class DecideBody(BaseModel):
 class SettingsBody(BaseModel):
     assistant_name: str | None = Field(default=None, min_length=1, max_length=40)
     call_me: str | None = Field(default=None, max_length=40)
-    talk_style: str | None = Field(default=None, pattern="^(normal|terse|ultra)$")
+    talk_style: str | None = Field(default=None, pattern="^(normal|terse|ultra|teach)$")
     provider: str | None = Field(default=None, max_length=20)
     model: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
     voice_replies: bool | None = None
@@ -271,6 +271,32 @@ def safe_mode() -> bool:
     return os.environ.get("ATLAS_SAFE") == "1"
 
 
+async def idle_jobs(app: FastAPI, now: float | None = None) -> dict[str, Any] | None:
+    """Once a day, when Atlas has been idle: the tidy-up, and once a week the self-checks (the weekly check-up).
+    Returns what was done, or None when it was not time (or Atlas is stopped)."""
+    from . import tidy
+
+    now = time.time() if now is None else now
+    marker = data_dir() / "tidy.json"
+    try:
+        last = json.loads(marker.read_text(encoding="utf-8")).get("at", 0) if marker.exists() else 0
+    except (OSError, ValueError):
+        last = 0
+    if getattr(app.state, "stopped", lambda: False)() or not tidy.due(last, app.state.last_activity, now):
+        return None
+    done = await asyncio.to_thread(tidy.tidy, data_dir(), builtin.workspace(), now)
+    bench = getattr(app.state, "bench", None)
+    hist = bench.history() if bench is not None else []
+    if bench is not None and (not hist or now - hist[-1].get("at", 0) >= 7 * 86400):
+        run = await asyncio.to_thread(bench.run)
+        done["weekly_check"] = f"{run['passed']} of {run['total']} self-checks passed"
+        if run["regressions"] and getattr(app.state, "alert", None):
+            app.state.alert("Weekly check-up: something that worked before does not now: " + ", ".join(run["regressions"]))
+    write_private(marker, json.dumps({"at": now, "done": done}))
+    app.state.audit("tidy.done", done or {"nothing": "to tidy"})
+    return done
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     asyncio.get_running_loop().set_exception_handler(quiet_disconnects)
@@ -302,18 +328,10 @@ async def _lifespan(app: FastAPI):
     btask = asyncio.get_running_loop().create_task(backups_daily())
 
     async def tidy_when_idle():  # the overnight tidy-up: once a day, only when nobody is using Atlas
-        from . import tidy
-
-        marker = data_dir() / "tidy.json"
         while True:
             await asyncio.sleep(600)
             try:
-                last = json.loads(marker.read_text(encoding="utf-8")).get("at", 0) if marker.exists() else 0
-                if getattr(app.state, "stopped", lambda: False)() or not tidy.due(last, app.state.last_activity):
-                    continue
-                done = await asyncio.to_thread(tidy.tidy, data_dir(), builtin.workspace())
-                write_private(marker, json.dumps({"at": time.time(), "done": done}))
-                app.state.audit("tidy.done", done or {"nothing": "to tidy"})
+                await idle_jobs(app)
             except Exception:  # noqa: BLE001 - housekeeping must never stop Atlas
                 pass
     ttask = asyncio.get_running_loop().create_task(tidy_when_idle())
@@ -410,6 +428,7 @@ def create_app(port: int = 8765) -> FastAPI:
         audit("guardian.alert", {"text": msg, "kind": kind, **({} if shown else {"shown": False})})
 
     app.state.guardian = Guardian(lambda msg: alert(msg, "health"))
+    app.state.alert = alert
     decisions = Decisions(data_dir() / "decisions.json")
     contacts = Contacts(data_dir() / "contacts.json")
     calendar = Calendar(data_dir() / "calendar.json")
@@ -688,7 +707,25 @@ def create_app(port: int = 8765) -> FastAPI:
         s = settings()
         if s.proactivity == "quiet" or s.guest:  # a guest is not shown the owner's things
             return {"level": s.proactivity, "items": []}
-        return {"level": s.proactivity, "items": suggestions(data_dir(), todos.all(), calendar) + ladder_offers()}
+        items = suggestions(data_dir(), todos.all(), calendar, memory=memory,
+                            requests=_past_requests(), workflows=[w["name"] for w in workflows.all()])
+        return {"level": s.proactivity, "items": items + ladder_offers()}
+
+    def _past_requests() -> list[tuple[float, str]]:
+        """What the user asked in the last two weeks: this conversation and the archived ones."""
+        from .extras import archive_dir
+
+        since = time.time() - 14 * 86400
+        out = [(m.get("at", 0), m["text"]) for m in assistant.transcript if m.get("role") == "user" and m.get("text")]
+        for f in sorted(archive_dir().glob("*.json"))[-60:]:
+            if f.stat().st_mtime < since:
+                continue
+            try:
+                out += [(m.get("at", 0), m["text"]) for m in json.loads(f.read_text(encoding="utf-8"))
+                        if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("text"), str)]
+            except (OSError, ValueError):
+                continue
+        return [(t, x) for t, x in out if t >= since]
 
     @app.get("/api/usage")
     async def usage_report() -> dict[str, Any]:
