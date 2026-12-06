@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "formatted answers", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -452,6 +452,21 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await tab("Activity");
       await page.locator("#activity tr", { hasText: "approval.allowed" }).first().waitFor();
       await page.locator("#activity tr", { hasText: "approval.denied" }).first().waitFor();
+    });
+    await step("formatted answers", async () => {
+      const r = await page.evaluate(() => {
+        const d = document.createElement("div");
+        d.append(formatted("# Title\n- one **bold**\n- two `code`\n1. first\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+          + "See [docs](https://example.org/x) and https://example.org/y. <img src=x onerror=alert(1)> [bad](javascript:alert(1))\n"
+          + "```\n<b>raw</b>\n```"));
+        return { h: d.querySelectorAll("h3").length, li: d.querySelectorAll("li").length, ol: d.querySelectorAll("ol").length,
+          strong: d.querySelectorAll("strong").length, td: d.querySelectorAll("td").length,
+          links: [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+          live: d.querySelectorAll("img, b, script").length, pre: d.querySelector("pre").textContent, text: d.textContent };
+      });
+      if (r.h !== 1 || r.li !== 3 || r.ol !== 1 || r.strong !== 1 || r.td !== 2) throw new Error(`not formatted: ${JSON.stringify(r)}`);
+      if (JSON.stringify(r.links) !== JSON.stringify(["https://example.org/x", "https://example.org/y"])) throw new Error(`links: ${r.links}`);
+      if (r.live !== 0 || r.pre !== "<b>raw</b>" || !r.text.includes("<img src=x onerror=alert(1)>")) throw new Error("HTML from an answer became live");
     });
     await step("stop everything", async () => {
       await page.click("#stop-all");

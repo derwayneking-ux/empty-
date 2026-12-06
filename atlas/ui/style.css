@@ -160,3 +160,14 @@ td { padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); verti
 a.button, label.button { display: inline-block; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
   padding: 8px 14px; cursor: pointer; color: inherit; text-decoration: none; font-size: inherit; }
 a.button:hover, label.button:hover { border-color: var(--blue); }
+.msg.formatted { white-space: normal; }
+.msg.formatted p { margin: 0 0 8px; }
+.msg.formatted p:last-of-type { margin-bottom: 0; }
+.msg.formatted h3, .msg.formatted h4, .msg.formatted h5 { margin: 6px 0 6px; font-size: 1.02em; }
+.msg.formatted ul, .msg.formatted ol { margin: 4px 0 8px; padding-left: 22px; }
+.msg.formatted code { background: rgba(255, 255, 255, 0.08); border-radius: 5px; padding: 1px 5px; font-size: 0.92em; }
+.msg.formatted pre { background: rgba(0, 0, 0, 0.35); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; }
+.msg.formatted pre code { background: none; padding: 0; white-space: pre; }
+.msg.formatted table { border-collapse: collapse; margin: 6px 0; }
+.msg.formatted th, .msg.formatted td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.msg.formatted a { color: #8cc4ff; }

@@ -188,8 +188,82 @@ function brainLine(b) {
   if (b.council) return `${b.debate ? "Debate" : "Council"}: ${b.council.map((m) => m.label + (m.ok ? "" : " (no answer)")).join(", ")} · judged by ${b.judge}`;
   return `${b.label} · ${b.model}${b.checked === "ok" ? " · double-checked ✓" : b.checked === "corrected" ? " · corrected by the double-check" : ""}`;
 }
+// ------------------------------------------------------------------ formatted answers, built safely
+// Headings, lists, bold, code, tables and links in an AI answer, made with createElement and textContent only:
+// nothing from the answer is ever read as HTML, and only http(s) links are made clickable.
+function inline(text) {
+  const frag = document.createDocumentFragment();
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    const t = m[0];
+    if (t.startsWith("**")) frag.append(el("strong", { text: t.slice(2, -2) }));
+    else if (t.startsWith("`")) frag.append(el("code", { text: t.slice(1, -1) }));
+    else if (t.startsWith("[")) frag.append(el("a", { href: m[2], target: "_blank", rel: "noopener noreferrer", text: t.slice(1, t.indexOf("](")) }));
+    else frag.append(el("a", { href: t, target: "_blank", rel: "noopener noreferrer", text: t }));
+    last = m.index + t.length;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}
+function formatted(text) {
+  const out = document.createDocumentFragment();
+  const lines = String(text).split("\n");
+  let para = [];
+  const flush = () => {
+    if (!para.length) return;
+    const p = el("p");
+    para.forEach((l, i) => { if (i) p.append(el("br")); p.append(inline(l)); });
+    out.append(p);
+    para = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith("```")) {  // a code block, kept exactly
+      flush();
+      const code = [];
+      for (i++; i < lines.length && !lines[i].trim().startsWith("```"); i++) code.push(lines[i]);
+      out.append(el("pre", {}, el("code", { text: code.join("\n") })));
+      continue;
+    }
+    const h = line.match(/^(#{1,3})\s+(.*)$/);
+    if (h) { flush(); out.append(el(`h${h[1].length + 2}`, {}, inline(h[2]))); continue; }
+    if (/^\s*([-*•]|\d+[.)])\s+/.test(line)) {  // a list, bulleted or numbered
+      flush();
+      const ordered = /^\s*\d/.test(line);
+      const list = el(ordered ? "ol" : "ul");
+      const same = ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*•]\s+/;  // a change from bullets to numbers starts a new list
+      for (; i < lines.length && same.test(lines[i]); i++) {
+        list.append(el("li", {}, inline(lines[i].replace(/^\s*([-*•]|\d+[.)])\s+/, ""))));
+      }
+      i--;
+      out.append(list);
+      continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || "")) {  // a table
+      flush();
+      const cells = (l) => l.trim().slice(1, -1).split("|").map((c) => c.trim());
+      const table = el("table", {}, el("thead", {}, el("tr", {}, ...cells(line).map((c) => el("th", {}, inline(c))))));
+      const body = el("tbody");
+      for (i += 2; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]); i++) {
+        body.append(el("tr", {}, ...cells(lines[i]).map((c) => el("td", {}, inline(c)))));
+      }
+      i--;
+      table.append(body);
+      out.append(table);
+      continue;
+    }
+    if (!line.trim()) { flush(); continue; }
+    para.push(line);
+  }
+  flush();
+  return out;
+}
+
 function addMessage(role, text, tools, brain) {
-  const m = el("div", { class: `msg ${role}`, text });
+  const m = role === "assistant" ? el("div", { class: "msg assistant formatted" }, formatted(text))
+    : el("div", { class: `msg ${role}`, text });
   const meta = [];
   if (tools && tools.length) meta.push("Used: " + tools.map((t) => `${t.tool}${t.ok ? "" : " (failed or not allowed)"}`).join(", "));
   if (brain) meta.push(brainLine(brain));

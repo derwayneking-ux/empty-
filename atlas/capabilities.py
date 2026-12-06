@@ -155,6 +155,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Move Atlas to a new computer: export everything, import it there", "status": "tested",
      "note": "Export leaves the AI keys behind (they are protected for this computer). Import backs up first and "
      "accepts only Atlas's own files.", "test": "test_backup.py::test_import_takes_only_atlas_files"},
+    {"group": "System", "name": "Formatted answers: headings, lists, bold, code, tables and links", "status": "tested",
+     "note": "Built safely: nothing in an answer is read as HTML; only http(s) links are clickable.",
+     "test": "robot: formatted answers (with an HTML-injection attempt)"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
