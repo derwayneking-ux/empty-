@@ -42,7 +42,7 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
-                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
+                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "home_devices", "home_control", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
                  "story_timeline", "story_check"}
 # Guesses at the next step, from what Atlas just did: offered as buttons under the answer, never done by themselves
 NEXT_STEPS = {
@@ -205,6 +205,10 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "trigger_add": lambda: f"From now on, when {args.get('event', '?')} happens" + (f" (with \"{args.get('match')}\")" if args.get('match') else "") + f", run the workflow \"{args.get('workflow', '?')}\" by itself (its steps still ask you).",
         "meeting_notes": lambda: f"Write {args.get('kind') or 'meeting'} notes from {args.get('source') or 'the transcript'} and save them in Notes.",
         "cover_make": lambda: f"Make a {args.get('kind') or 'book'} cover titled \"{args.get('title', '?')}\" and save it in Studio/Covers.",
+        "home_control": lambda: f"{str(args.get('action') or 'toggle').replace('_', ' ').capitalize()} {args.get('entity_id', '?')} in your home"
+                                + (f" at {args.get('brightness')}% brightness" if args.get('brightness') else "") + ".",
+        "media_control": lambda: f"Press the media key: {str(args.get('action', '?')).replace('_', ' ')}"
+                                 + (f" ({args.get('times')} times)" if args.get('times') else "") + ".",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."

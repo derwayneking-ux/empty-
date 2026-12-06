@@ -413,6 +413,22 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 const VOICE_OK = "atlas.voice.consent";
 if (!Recognition) { $("mic").disabled = true; $("mic").title = "Speech input is not available in this browser"; }
+const PAUSE_MS = 1600;  // how long a silence ends what you are saying
+const YES = /^(yes|yeah|yep|allow( it)?|go ahead|ok(ay)?|sure|do it)[.!]?$/i, NO = /^(no|nope|don'?t|do not|stop|cancel|deny)( it)?[.!]?$/i;
+// Spoken approvals: "yes" allows a waiting lookup that only reads public information; "no" refuses any waiting request
+// (saying no is always safe). Anything that changes, sends or controls something is still allowed only by a click.
+function answerByVoice(said) {
+  if (pendingList.length !== 1) return false;
+  const a = pendingList[0], t = said.trim();
+  const decide = (allow) => api("/api/approvals/" + a.id, { method: "POST", body: { allow } }).then(pollApprovals).catch(() => {});
+  if (NO.test(t)) { decide(false); toast("Not allowed: " + a.explain); return true; }
+  if (YES.test(t)) {
+    if (a.trustable) { decide(true); toast("Allowed: " + a.explain); return true; }
+    toast("Saying yes works only for lookups. Please click Allow for: " + a.explain);
+    return true;
+  }
+  return false;
+}
 function listen() {
   if (!Recognition) return;
   if (rec) { rec.stop(); return; }
@@ -425,9 +441,24 @@ function listen() {
   stopSpeaking();  // speaking to Atlas interrupts it
   rec = new Recognition();
   rec.lang = navigator.language || "en-US";
-  rec.interimResults = false;
-  rec.onresult = (e) => { const said = Array.from(e.results).map((r) => r[0].transcript).join(" "); spokenRequest = true; send(said); };
-  rec.onend = () => { rec = null; $("mic").classList.remove("listening"); if ($("orb").classList.contains("listening")) setOrb("idle"); };
+  // Hands-free and the mic button wait for a real pause before sending (not the first breath); push to talk sends
+  // when you let go.
+  rec.continuous = !pushToTalk;
+  rec.interimResults = !pushToTalk;
+  let heard = "", pause = null;
+  const me = rec;
+  rec.onresult = (e) => {
+    heard = Array.from(e.results).map((r) => r[0].transcript).join(" ").trim();
+    clearTimeout(pause);
+    if (me.continuous) pause = setTimeout(() => { if (rec === me) me.stop(); }, PAUSE_MS);
+  };
+  rec.onend = () => {
+    clearTimeout(pause);
+    rec = null;
+    $("mic").classList.remove("listening");
+    if ($("orb").classList.contains("listening")) setOrb("idle");
+    if (heard && !answerByVoice(heard)) { spokenRequest = true; send(heard); }
+  };
   rec.onerror = () => { rec = null; $("mic").classList.remove("listening"); setOrb("idle"); };
   $("mic").classList.add("listening");
   setOrb("listening");
@@ -459,18 +490,35 @@ function setMini(on) {
 if (store.get("atlas.mini", "") === "1" || new URLSearchParams(location.search).get("mini") === "1") setMini(true);
 $("mini-exit").addEventListener("click", () => setMini(false));
 function voices() { return "speechSynthesis" in window ? window.speechSynthesis.getVoices() : []; }
-function stopSpeaking() { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+function stopSpeaking() { speechRun++; if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+let speechRun = 0;  // a newer answer (or stop) cancels the rest of an older one
+function speechChunks(text) {
+  // sentence by sentence, so speaking starts at once and long answers do not stall (some browsers stop long ones)
+  const parts = String(text).slice(0, 6000).replace(/[*#`|>_]+/g, " ").split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (out.length && (out[out.length - 1] + " " + p).length <= 220) out[out.length - 1] += " " + p;
+    else out.push(p.length > 400 ? p.slice(0, 400) : p);
+  }
+  return out;
+}
 function speak(text, done) {
   if (!("speechSynthesis" in window)) { done?.(); return; }
   stopSpeaking();
-  const u = new SpeechSynthesisUtterance(text.slice(0, 3000));
+  const run = ++speechRun;
+  const chunks = speechChunks(text);
+  if (!chunks.length) { done?.(); return; }
   const v = voices().find((x) => x.name === store.get("atlas.voice", ""));
-  if (v) u.voice = v;
-  u.rate = Number(store.get("atlas.rate", "1")) || 1;
-  u.onstart = () => setOrb("speaking");
-  u.onend = () => { setOrb("idle"); done?.(); };
-  u.onerror = () => setOrb("idle");
-  window.speechSynthesis.speak(u);
+  const rate = Number(store.get("atlas.rate", "1")) || 1;
+  chunks.forEach((c, i) => {
+    const u = new SpeechSynthesisUtterance(c);
+    if (v) u.voice = v;
+    u.rate = rate;
+    u.onstart = () => { if (run === speechRun) setOrb("speaking"); };
+    if (i === chunks.length - 1) u.onend = () => { if (run === speechRun) { setOrb("idle"); done?.(); } };
+    u.onerror = () => { if (run === speechRun && i === chunks.length - 1) setOrb("idle"); };
+    window.speechSynthesis.speak(u);
+  });
 }
 $("speak").addEventListener("change", () => {
   api("/api/settings", { method: "POST", body: { voice_replies: $("speak").checked } }).catch(() => {});
@@ -567,9 +615,11 @@ async function pollStopped() {
   } catch { /* offline: leave as is */ }
 }
 
+let pendingList = [];
 async function pollApprovals() {
   let list = [];
   try { list = await api("/api/approvals"); } catch { return; }
+  pendingList = list;
   const sig = list.map((a) => a.id).join(",");
   $("badge").textContent = String(list.length);
   $("badge").classList.toggle("hidden", list.length === 0);
@@ -931,6 +981,8 @@ function loadSettings() {
   $("s-guest").checked = !!settings.guest;
   $("s-proactivity").value = settings.proactivity || "normal";
   $("s-ack").checked = store.get("atlas.ack", "") === "1";
+  $("s-home-url").value = settings.home_url || "";
+  $("s-home-state").textContent = settings.home_url ? (settings.home_token_set ? "Set up, with a token." : "No token yet.") : "Not set up.";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -994,6 +1046,14 @@ $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
   $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
+$("s-home-assistant-save").addEventListener("click", async () => {
+  const token = $("s-home-token").value.trim();
+  try {
+    await api("/api/home", { method: "POST", body: { url: $("s-home-url").value.trim(), ...(token ? { token } : {}) } });
+    $("s-home-token").value = "";
+    await refreshStatus(); loadSettings(); settingsMsg("Home Assistant saved.");
+  } catch (e) { settingsMsg(e.message, true); }
+});
 $("s-ack").addEventListener("change", () => { store.set("atlas.ack", $("s-ack").checked ? "1" : ""); settingsMsg("Saved."); });
 $("s-proactivity").addEventListener("change", () => saveSettings({ proactivity: $("s-proactivity").value },
   { quiet: "Atlas will keep quiet.", normal: "Suggestions will wait on Home.", eager: "Atlas will speak up once a day." }[$("s-proactivity").value]));

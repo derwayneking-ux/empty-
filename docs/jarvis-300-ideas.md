@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 84 |
+| 🆕 New this session | 89 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 55 |
+| ⏳ Not yet (free to build) | 50 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -29,11 +29,11 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 11 | Finish and test call mode. | ◐ Partly |  |
 | 12 | "Hey JARVIS" | ⏳ Not yet (free to build) |  |
 | 13 | Barge-in. | ◐ Partly |  |
-| 14 | Streaming speech. | ⏳ Not yet (free to build) |  |
+| 14 | Streaming speech. | 🆕 New this session | spoken sentence by sentence |
 | 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
 | 16 | Free backup voice. | ✅ In Atlas, tested | Windows voices work offline |
 | 17 | Push-to-talk hotkey. | 🆕 New this session | hold Ctrl+Space, let go to send |
-| 18 | Spoken approvals for low-risk steps. | ⏳ Not yet (free to build) |  |
+| 18 | Spoken approvals for low-risk steps. | 🆕 New this session | spoken yes for lookups, no for anything |
 | 19 | Call history. | ◐ Partly |  |
 | 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
 | 21 | Ready-made skills for your main apps. | ◐ Partly |  |
@@ -182,7 +182,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A60 | Clean audio in noisy rooms. | ⏳ Not yet (free to build) |  |
 | A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
 | A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
-| A63 | Doesn't cut you off mid-thought. | ⏳ Not yet (free to build) |  |
+| A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
 | A64 | Small acknowledgements (optional). | 🆕 New this session | optional spoken On it |
 | A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |
 | A66 | A different voice for each agent. | ⏳ Not yet (free to build) |  |
@@ -270,8 +270,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A148 | Thumbs up or down on answers. | 🆕 New this session |  |
 | A149 | Why things fail. | ✅ In Atlas, tested |  |
 | A150 | Test a new brain before switching. | 🆕 New this session | Settings, Test this brain: 3 checks, switches nothing |
-| A151 | Smart home. | ⏳ Not yet (free to build) |  |
-| A152 | Music control. | ⏳ Not yet (free to build) |  |
+| A151 | Smart home. | 🆕 New this session | Home Assistant: devices and switching; locks and scripts left out |
+| A152 | Music control. | 🆕 New this session | media keys: play, next, volume, mute |
 | A153 | GitHub. | ◐ Partly |  |
 | A154 | Cloud files. | ⏳ Not yet (free to build) |  |
 | A155 | Chat with JARVIS on Telegram. | ⏳ Not yet (free to build) |  |

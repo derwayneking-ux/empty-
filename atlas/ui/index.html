@@ -388,6 +388,18 @@
         <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
           Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>
+      <div class="card" id="home-card">
+        <h3>Smart home (Home Assistant)</h3>
+        <p class="muted small">Atlas can see your devices and switch lights, fans, switches, media players, climate and
+          scenes, asking you each time. Locks, alarms, garage doors and scripts are left to you. Make a long-lived access
+          token in Home Assistant (your profile, Security); it is kept protected like your AI keys.</p>
+        <div class="row">
+          <label class="field grow">Address <input id="s-home-url" placeholder="http://homeassistant.local:8123"></label>
+          <label class="field grow">Access token <input id="s-home-token" type="password" autocomplete="off" placeholder="paste to set or change"></label>
+          <button id="s-home-assistant-save">Save</button>
+        </div>
+        <p class="muted small" id="s-home-state"></p>
+      </div>
       <div class="card" id="trust-card">
         <h3>Lookups that may run without asking</h3>
         <p class="muted small">Only lookups that read public information can be trusted. Saving, changing or sending

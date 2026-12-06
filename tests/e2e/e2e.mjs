@@ -57,7 +57,8 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
         start() { window.__mic.started++; }
         stop() {
           window.__mic.stopped++;
-          setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: "push to talk works" }]] }); this.onend && this.onend(); }, 10);
+          const said = window.__say || "push to talk works";
+          setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: said }]] }); this.onend && this.onend(); }, 10);
         }
       }
       window.SpeechRecognition = FakeRec;
@@ -408,6 +409,32 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.locator("#orb.idle").waitFor();
       await page.evaluate(() => localStorage.setItem("atlas.ack", ""));
       if (await page.locator("#mic.listening").count()) throw new Error("still listening after the keys were let go");
+      // long answers are spoken sentence by sentence (they start at once, and browsers do not cut them off)
+      await page.evaluate(() => { window.__spoken = []; speak("First sentence here. " + "This is a longer middle part of the answer that goes on. ".repeat(8) + "Last one."); });
+      await page.waitForFunction(() => window.__spoken.length >= 3);
+      if (!(await page.evaluate(() => window.__spoken[0].text.startsWith("First sentence here.") && window.__spoken.at(-1).text.endsWith("Last one."))))
+        throw new Error("the chunks are not in order");
+      await page.evaluate(() => stopSpeaking());
+      // a spoken "no" refuses a waiting request; a spoken "yes" allows only a lookup, never a change
+      const holdAndSay = async (words) => {
+        await page.evaluate((w) => { window.__say = w; }, words);
+        await page.keyboard.down("Control"); await page.keyboard.down("Space");
+        await page.locator("#mic.listening").waitFor();
+        await page.keyboard.up("Space"); await page.keyboard.up("Control");
+      };
+      await say(`save file notes/voice-${round}.txt by-voice`);
+      await page.locator("#pending-inline .approval").waitFor();
+      await holdAndSay("yes");
+      await page.locator(".toast", { hasText: "Saying yes works only for lookups" }).last().waitFor();
+      if (!(await page.locator("#pending-inline .approval").count())) throw new Error("a spoken yes allowed a file change");
+      await holdAndSay("no");
+      await lastAnswer().filter({ hasText: "did not allow" }).waitFor();
+      await say(`define serendipity`);
+      await page.locator("#pending-inline .approval").waitFor();
+      await holdAndSay("yes");
+      await page.locator("#pending-inline .approval").waitFor({ state: "detached" });
+      await lastAnswer().filter({ hasText: "The tool answered" }).waitFor({ timeout: 60000 });
+      await page.evaluate(() => { window.__say = ""; });
       // mini mode, from the command palette
       await page.keyboard.press("Control+k");
       await page.fill("#palette-input", "mini mode");

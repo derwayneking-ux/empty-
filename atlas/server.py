@@ -37,6 +37,7 @@ from .studio import build_studio_tools
 from .notes import build_notes_tools
 from .library import build_library_tools
 from .covers import build_cover_tools
+from .home import build_home_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -168,6 +169,11 @@ class SettingsBody(BaseModel):
         if any(k not in PROVIDERS for k in v) or any(not (0 <= x <= 1_000_000) for x in v.values()):
             raise ValueError("Known AI brains only, with a number from 0 to 1,000,000.")
         return {k: x for k, x in v.items() if x > 0}
+
+
+class HomeBody(BaseModel):
+    url: str = Field(default="", max_length=200, pattern=r"^$|^https?://[A-Za-z0-9.:\[\]_-]+(/[A-Za-z0-9._/-]*)?$")
+    token: str | None = Field(default=None, max_length=600, pattern=r"^[\x21-\x7e]*$")  # None keeps the saved one
 
 
 class TrialBody(BaseModel):
@@ -448,6 +454,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_notes_tools(assistant.ask_ai))
     tools.update(build_library_tools())
     tools.update(build_cover_tools())
+    tools.update(build_home_tools(lambda: state["settings"]))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:
@@ -585,6 +592,16 @@ def create_app(port: int = 8765) -> FastAPI:
                 raise HTTPException(400, "Unknown AI provider.")
             setattr(s, k, v.strip() if isinstance(v, str) else v)
         audit("settings.changed", body.model_dump(exclude_none=True))
+        return save(s)
+
+    @app.post("/api/home")
+    async def home_setup(body: HomeBody) -> dict[str, Any]:
+        """Home Assistant: its address and access token (kept protected, never shown again)."""
+        s = settings()
+        s.home_url = body.url.rstrip("/")
+        if body.token is not None:
+            s.home_token = body.token
+        audit("home.setup", {"url": s.home_url, "token": "saved" if s.home_token else "none"})
         return save(s)
 
     @app.post("/api/brains/test")
