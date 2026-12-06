@@ -356,6 +356,28 @@
         <label class="check small"><input type="checkbox" id="s-guest"> Guest mode (someone else is using this computer:
           Atlas will not read or change your memory, contacts, journal, money, calendar or to-dos)</label>
       </div>
+      <div class="card" id="usage-card">
+        <h3>AI use and limits</h3>
+        <p class="muted small">What each AI brain was used for today, counted by Atlas from what the brain reported. The
+          provider's own bill is the final word.</p>
+        <table class="small"><thead><tr><th>Brain</th><th>Answers</th><th>Tokens in / out</th><th>Cost</th><th></th></tr></thead>
+          <tbody id="usage-today"></tbody></table>
+        <p class="muted small" id="usage-week"></p>
+        <details><summary class="small">Per task (chats and missions)</summary><ul class="small" id="usage-tasks"></ul></details>
+        <div class="row">
+          <label class="field">Paid brains: at most <input id="s-cap" type="number" min="0" step="1000" placeholder="no cap"> tokens a day</label>
+          <label class="field">Groq free tier: at most <input id="s-groq-limit" type="number" min="0" placeholder="no limit"> answers a day</label>
+        </div>
+        <div class="row">
+          <span class="small muted">Your price per million tokens (optional, to show money):</span>
+          <label class="field">Claude <input id="s-price-anthropic" type="number" min="0" step="0.01"></label>
+          <label class="field">OpenAI <input id="s-price-openai" type="number" min="0" step="0.01"></label>
+          <label class="field">OpenRouter <input id="s-price-openrouter" type="number" min="0" step="0.01"></label>
+          <button id="s-limits-save">Save limits</button>
+        </div>
+        <p class="muted small">When a limit is reached that brain is skipped until tomorrow and another one answers (Atlas
+          says so). A brain that says it is over its limit rests for the time it asks, and the others answer meanwhile.</p>
+      </div>
       <div class="card">
         <h3>Erase my data</h3>
         <p class="muted small">Deletes the chosen information and every copy Atlas keeps of it. Your settings and keys
@@ -380,6 +402,7 @@
           <label class="check"><input type="checkbox" value="spending_habits_ideas"> Spending, habits and ideas</label>
           <label class="check"><input type="checkbox" value="journal_goals"> Journal and goals</label>
           <label class="check"><input type="checkbox" value="story_bible"> Story bible</label>
+          <label class="check"><input type="checkbox" value="ai_usage"> AI use counts</label>
           <label class="check"><input type="checkbox" value="feedback"> Answer ratings</label>
         </div>
         <div class="row"><button class="danger" id="erase-go">Erase selected</button></div>

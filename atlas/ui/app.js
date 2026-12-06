@@ -846,7 +846,33 @@ function loadSettings() {
   $("s-voice").replaceChildren(el("option", { value: "", text: "Default voice" }), ...vs.map((v) => el("option", { value: v.name, text: `${v.name} (${v.lang})` })));
   $("s-voice").value = store.get("atlas.voice", "");
   $("s-rate").value = store.get("atlas.rate", "1");
+  $("s-cap").value = settings.daily_token_cap || "";
+  $("s-groq-limit").value = (settings.daily_limits || {}).groq || "";
+  for (const p of ["anthropic", "openai", "openrouter"]) $("s-price-" + p).value = (settings.prices || {})[p] || "";
+  loadUsage();
 }
+async function loadUsage() {
+  try {
+    const u = await api("/api/usage");
+    const n = (x) => Number(x).toLocaleString();
+    $("usage-today").replaceChildren(...(u.today.length ? u.today.map((b) => el("tr", {},
+      el("td", { text: b.label }), el("td", { text: n(b.calls) }), el("td", { text: n(b.tokens_in) + " / " + n(b.tokens_out) }),
+      el("td", { text: b.cost === null ? "-" : "$" + b.cost.toFixed(4) }),
+      el("td", { class: b.blocked ? "warn" : "muted", text: b.blocked ? "Skipped: " + b.blocked : "" })))
+      : [el("tr", {}, el("td", { class: "muted", colspan: "5", text: "No AI answers yet today." }))]));
+    const days = Object.entries(u.week);
+    $("usage-week").textContent = days.length ? "Last 7 days: " + days.map(([d, v]) => d.slice(5) + " " + n(v.calls) + " answers").join(", ") : "";
+    if (u.daily_token_cap) $("usage-week").textContent += " · Paid brains today: " + n(u.paid_tokens_today) + " of " + n(u.daily_token_cap) + " tokens.";
+    $("usage-tasks").replaceChildren(...u.tasks.map((t) => el("li", { text: t.task + ": " + n(t.calls) + " answers, " + n(t.tokens) + " tokens (" + t.brains.join(", ") + ")" })));
+  } catch { /* offline */ }
+}
+$("s-limits-save").addEventListener("click", () => {
+  const num = (id) => Math.max(0, Number($(id).value) || 0);
+  const prices = {};
+  for (const p of ["anthropic", "openai", "openrouter"]) if (num("s-price-" + p)) prices[p] = num("s-price-" + p);
+  const groq = Math.round(num("s-groq-limit"));
+  saveSettings({ daily_token_cap: Math.round(num("s-cap")), daily_limits: groq ? { groq } : {}, prices }, "Limits saved.");
+});
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
 $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-provider").value, model: $("s-model").value.trim() }));

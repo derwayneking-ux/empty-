@@ -248,7 +248,10 @@ class Missions:
 
     # ------------------------------------------------------------------ the work
     async def _run(self, mid: str) -> None:
+        from .usage import TASK
+
         m = self.get(mid)
+        TASK.set(f"mission {mid}: {m['objective'][:60]}")  # AI use is counted for this mission (its own task)
         try:
             if not m["steps"]:
                 await self._plan(m)

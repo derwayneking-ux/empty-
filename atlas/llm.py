@@ -37,6 +37,8 @@ class Reply:
     tool_calls: list[ToolCall] = field(default_factory=list)
     assistant_message: dict[str, Any] = field(default_factory=dict)  # appended to history as-is
     stopped: str = ""  # "refusal", "max_tokens" or ""
+    tokens_in: int = 0   # as the provider reported them (0 when it did not)
+    tokens_out: int = 0
 
 
 def user_message(text: str) -> dict[str, Any]:
@@ -53,8 +55,31 @@ def tool_results_messages(kind: str, results: list[tuple[ToolCall, str, bool]]) 
     return [{"role": "tool", "tool_call_id": c.id, "content": out} for c, out, _ in results]
 
 
+# Set by the app (atlas.usage.install): before(provider) may refuse with an LLMError, after(provider, model, reply)
+# counts the answer, failed(provider, error) notes rate limits. Unset, nothing is counted or refused.
+HOOKS: dict[str, Any] = {"before": None, "after": None, "failed": None}
+
+
 async def complete(provider: str, key: str, model: str, system: str, history: list[dict[str, Any]],
                    tools: list[dict[str, Any]], timeout: float = 300.0) -> Reply:
+    if HOOKS["before"]:
+        HOOKS["before"](provider)
+    try:
+        reply = await _complete(provider, key, model, system, history, tools, timeout)
+    except LLMError as exc:
+        if HOOKS["failed"]:
+            HOOKS["failed"](provider, str(exc))
+        raise
+    if HOOKS["after"]:
+        try:
+            HOOKS["after"](provider, model, reply)
+        except Exception:  # noqa: BLE001 - counting must never lose an answer
+            pass
+    return reply
+
+
+async def _complete(provider: str, key: str, model: str, system: str, history: list[dict[str, Any]],
+                    tools: list[dict[str, Any]], timeout: float) -> Reply:
     kind = PROVIDERS[provider]["kind"]
     if kind == "anthropic":
         return await _anthropic(key, model, system, history, tools, timeout)
@@ -90,7 +115,9 @@ async def _anthropic(key: str, model: str, system: str, history: list[dict[str, 
     except anthropic.NotFoundError as exc:
         raise LLMError(f"Claude does not know the model {model!r}. Pick another in Settings.") from exc
     except anthropic.RateLimitError as exc:
-        raise LLMError("Claude is rate-limiting this key. Wait a minute and try again.") from exc
+        after = exc.response.headers.get("retry-after", "") if getattr(exc, "response", None) is not None else ""
+        raise LLMError("Claude is rate-limiting this key (429). Wait a minute and try again."
+                       + (f" Retry after {after}s." if after.replace(".", "").isdigit() else "")) from exc
     except anthropic.APIStatusError as exc:
         raise LLMError(f"Claude answered with an error ({exc.status_code}): {exc.message}") from exc
     except anthropic.APIConnectionError as exc:
@@ -108,7 +135,9 @@ async def _anthropic(key: str, model: str, system: str, history: list[dict[str, 
             text = "I can't help with that one."
     elif resp.stop_reason == "max_tokens":
         stopped = "max_tokens"
-    return Reply(text, calls, {"role": "assistant", "content": content}, stopped)
+    u = getattr(resp, "usage", None)
+    return Reply(text, calls, {"role": "assistant", "content": content}, stopped,
+                 int(getattr(u, "input_tokens", 0) or 0), int(getattr(u, "output_tokens", 0) or 0))
 
 
 # --------------------------------------------------------------------------- OpenAI-compatible
@@ -134,7 +163,9 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     if r.status_code in (401, 403):
         raise LLMError("The AI service did not accept the API key. Check it in Settings.")
     if r.status_code == 429:
-        raise LLMError("The AI service is rate-limiting this key. Wait a minute and try again.")
+        after = r.headers.get("retry-after", "")
+        raise LLMError("The AI service is rate-limiting this key (429). Wait a minute and try again."
+                       + (f" Retry after {after}s." if after.replace(".", "").isdigit() else ""))
     if r.status_code >= 400:
         try:
             detail = r.json().get("error", {}).get("message") or r.text
@@ -158,7 +189,12 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     assistant = {"role": "assistant", "content": msg.get("content") or ""}
     if msg.get("tool_calls"):
         assistant["tool_calls"] = msg["tool_calls"]
-    return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "")
+    try:
+        u = r.json().get("usage") or {}
+        used = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+    except (ValueError, TypeError, AttributeError):
+        used = 0, 0
+    return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "", *used)
 
 
 # --------------------------------------------------------------------------- local AI (Ollama's own API)
@@ -316,7 +352,8 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
     if wire:
         assistant["tool_calls"] = wire  # kept in the common format; converted again on the way out
     return Reply((msg.get("content") or "").strip(), calls, assistant,
-                 "max_tokens" if data.get("done_reason") == "length" else "")
+                 "max_tokens" if data.get("done_reason") == "length" else "",
+                 int(data.get("prompt_eval_count") or 0), int(data.get("eval_count") or 0))
 
 
 # --------------------------------------------------------------------------- vision

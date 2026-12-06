@@ -203,3 +203,22 @@ def test_more_real_slips_in_written_calls():
     got = written('{"name":"doc_slides","parameters":{"path":"s.pptx","slides":[{"title":"Intro","bullets":[]},'
                   '{"title":"Benefits","bullets":["Clean "energy""]}]}}', {"doc_slides"})
     assert got["name"] == "doc_slides" and got["arguments"]["slides"][0] == {"title": "Intro", "bullets": []}
+
+
+def test_token_counts_are_read_from_each_kind_of_answer(fake, monkeypatch):
+    fake.replies.append((200, {"message": {"role": "assistant", "content": "Hi."}, "done_reason": "stop",
+                               "prompt_eval_count": 812, "eval_count": 34}))
+    r = asyncio.run(llm.complete("ollama", "", "llama3.2", "sys", [llm.user_message("hi")], []))
+    assert (r.tokens_in, r.tokens_out) == (812, 34)
+    # the OpenAI format (Groq, OpenAI, OpenRouter), against the same stand-in server
+    monkeypatch.setitem(llm.PROVIDERS, "groq", {**llm.PROVIDERS["groq"], "base_url": fake.url + "/v1"})
+    fake.replies.append((200, {"choices": [{"message": {"role": "assistant", "content": "Hello."}, "finish_reason": "stop"}],
+                               "usage": {"prompt_tokens": 1500, "completion_tokens": 12}}))
+    r = asyncio.run(llm.complete("groq", "gsk_x", "m", "sys", [llm.user_message("hi")], []))
+    assert (r.text, r.tokens_in, r.tokens_out) == ("Hello.", 1500, 12)
+    fake.replies.append((200, {"choices": [{"message": {"role": "assistant", "content": "No usage."}}]}))
+    r = asyncio.run(llm.complete("groq", "gsk_x", "m", "sys", [llm.user_message("hi")], []))
+    assert (r.tokens_in, r.tokens_out) == (0, 0)  # a provider that reports nothing counts as nothing, not a guess
+    fake.replies.append((429, {"error": {"message": "slow down"}}))
+    with pytest.raises(llm.LLMError, match=r"\(429\)"):
+        asyncio.run(llm.complete("groq", "gsk_x", "m", "sys", [llm.user_message("hi")], []))

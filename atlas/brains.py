@@ -137,7 +137,10 @@ def backups(s: Settings, text: str, first: str) -> list[str]:
 
 def short_reason(error: str) -> str:
     e = error.lower()
-    for words, said in ((("429", "rate", "quota", "too many"), "busy or over its limit"),
+    for words, said in ((("spending cap",), "your daily spending cap is reached"),
+                        (("daily limit you set",), "it reached the daily limit you set"),
+                        (("resting after a rate limit",), "it is resting after hitting its limit"),
+                        (("429", "rate", "quota", "too many"), "busy or over its limit"),
                         (("401", "403", "key", "unauthor", "forbidden"), "its key was refused"),
                         (("timeout", "timed out", "readtimeout"), "it took too long"),
                         (("not running", "connect", "offline", "network"), "it could not be reached"),

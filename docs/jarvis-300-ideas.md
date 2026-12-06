@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 41 |
+| 🆕 New this session | 44 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 98 |
+| ⏳ Not yet (free to build) | 95 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -264,7 +264,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A142 | Computer-use benchmark. | ✅ In Atlas, tested |  |
 | A143 | Memory recall test. | ⏳ Not yet (free to build) |  |
 | A144 | Speed tracking. | ✅ In Atlas, tested |  |
-| A145 | Cost per task. | ⏳ Not yet (free to build) |  |
+| A145 | Cost per task. | 🆕 New this session | per task: chats and each mission, in Settings |
 | A146 | No release that scores worse. | ⏳ Not yet (free to build) |  |
 | A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
 | A148 | Thumbs up or down on answers. | 🆕 New this session |  |
@@ -294,12 +294,12 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A172 | Answer cache. | ⏳ Not yet (free to build) |  |
 | A173 | Shorter prompts. | ◐ Partly |  |
 | A174 | Background work at idle times. | ⏳ Not yet (free to build) |  |
-| A175 | Free-tier guard. | ⏳ Not yet (free to build) |  |
+| A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |
 | A176 | Start likely lookups early. | ⏳ Not yet (free to build) |  |
 | A177 | Run independent tools at once. | 🆕 New this session |  |
 | A178 | Starts in under 3 seconds. | ◐ Partly |  |
 | A179 | Low memory use. | ✅ In Atlas, tested |  |
-| A180 | Spending cap. | ⏳ Not yet (free to build) |  |
+| A180 | Spending cap. | 🆕 New this session | a daily token cap for the paid brains |
 | A181 | Event bus. | ⏳ Not yet (free to build) |  |
 | A182 | Missions that survive restarts. | ✅ In Atlas, tested |  |
 | A183 | Several machines, one JARVIS. | 💻 Needs your laptop or hardware |  |

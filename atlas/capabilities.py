@@ -164,6 +164,15 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Formatted answers: headings, lists, bold, code, tables and links", "status": "tested",
      "note": "Built safely: nothing in an answer is read as HTML; only http(s) links are clickable.",
      "test": "robot: formatted answers (with an HTML-injection attempt)"},
+    {"group": "System", "name": "AI use: every answer counted per day, brain and task (chats and each mission)",
+     "status": "tested", "note": "Tokens as each brain reported them; money only if you enter your price per million "
+     "tokens. In Settings, 'AI use and limits'.", "test": "test_usage.py::test_every_answer_is_counted_per_day_brain_and_task"},
+    {"group": "System", "name": "Free-tier guard: a brain over its limit rests while the others answer",
+     "status": "tested", "note": "For as long as the brain asks (429, retry after), or a minute; plus your own daily "
+     "answer limit for Groq's free tier.", "test": "test_usage.py::test_a_rate_limited_brain_rests_for_the_time_it_asks"},
+    {"group": "System", "name": "Spending cap: paid brains stop for the day at the tokens you allow",
+     "status": "tested", "note": "Claude, OpenAI and OpenRouter; the free and local brains carry on, and Atlas says "
+     "which brain answered and why.", "test": "test_usage.py::test_a_capped_brain_hands_over_to_a_backup_and_atlas_says_why"},
     {"group": "System", "name": "Safe mode: after two failed starts in a row, Atlas starts with its core only",
      "status": "tested", "note": "No MCP servers, background checks, watches or backups until the next normal start; a "
      "banner says so. Start it this way on purpose with --safe.", "test": "test_app.py::test_safe_mode_after_two_failed_starts"},

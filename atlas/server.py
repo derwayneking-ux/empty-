@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from . import __version__, brains, builtin, talkstyle
 from .agent import Assistant
@@ -32,6 +32,7 @@ from . import backup
 from .backup import Todos, build_todo_tools
 from .life import Store, build_life_tools
 from .story import Bible, build_story_tools
+from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
 from .sources import build_source_tools
 from .daily import Calendar, build_daily_tools, recipients, today_text
@@ -72,6 +73,7 @@ ERASABLE = {
     "spending_habits_ideas": ["spending.json", "habits.json", "ideas.json"],
     "journal_goals": ["journal.json", "goals.json"], "feedback": ["feedback.json"],
     "story_bible": ["story.json"],
+    "ai_usage": ["usage.json"],
 }
 
 
@@ -147,6 +149,18 @@ class SettingsBody(BaseModel):
     quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
     home_place: str | None = Field(default=None, max_length=120)
     guest: bool | None = None
+    daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    daily_limits: dict[str, int] | None = None
+    prices: dict[str, float] | None = None
+
+    @field_validator("daily_limits", "prices")
+    @classmethod
+    def _known_brains(cls, v):
+        if v is None:
+            return v
+        if any(k not in PROVIDERS for k in v) or any(not (0 <= x <= 1_000_000) for x in v.values()):
+            raise ValueError("Known AI brains only, with a number from 0 to 1,000,000.")
+        return {k: x for k, x in v.items() if x > 0}
 
 
 class FeedbackBody(BaseModel):
@@ -280,6 +294,9 @@ def create_app(port: int = 8765) -> FastAPI:
                   lifespan=_lifespan)
     state: dict[str, Any] = {"settings": Settings.load()}
     registry = McpRegistry(data_dir() / "mcp_servers.json")
+    usage = Usage(data_dir() / "usage.json", lambda: state["settings"])
+    install_usage(usage)  # every AI answer is counted, and brains over a limit are skipped
+    app.state.usage = usage
     audit = Audit(data_dir() / "activity.log", lambda: state["settings"].secrets())
     memory = Memory(data_dir() / "memory.json")
     tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
@@ -565,6 +582,10 @@ def create_app(port: int = 8765) -> FastAPI:
         return {"good": sum(f["good"] for f in items), "bad": sum(not f["good"] for f in items),
                 "week_good": sum(f["good"] for f in week), "week_bad": sum(not f["good"] for f in week),
                 "recent_bad": [f["answer"][:160] for f in items if not f["good"]][-5:]}
+
+    @app.get("/api/usage")
+    async def usage_report() -> dict[str, Any]:
+        return usage.report()
 
     @app.get("/api/todos")
     async def todos_list() -> list[dict[str, Any]]:
