@@ -27,7 +27,7 @@ from .tools import Tool, ToolError, ToolResult, _obj
 FILES = ["settings.json", "memory.json", "calendar.json", "contacts.json", "conversation.json", "decisions.json",
          "mcp_servers.json", "reminders.json", "todos.json", "tool_record.json", "watches.json", "workflows.json",
          "undo.json", "benchmark.json", "spending.json", "habits.json", "ideas.json", "journal.json", "goals.json", "feedback.json",
-         "story.json", "usage.json"]
+         "story.json", "usage.json", "style.json", "trust.json"]
 FOLDERS = ["missions", "conversations"]
 KEEP_DAYS = 7
 MAX_IMPORT = 60 * 1024 * 1024

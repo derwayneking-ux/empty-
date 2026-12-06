@@ -1,0 +1,87 @@
+"""The creative studio: critic, style, social drafts and launch kit (the AI is a stand-in; Atlas's own rules are real)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+
+from atlas import builtin
+from atlas.security import needs_approval
+from atlas.studio import LIMITS, build_studio_tools, fit, style_profile
+from atlas.tools import ToolError
+
+SAMPLE = ("I walked down to the savannah early. The air was cool. Nobody else was there yet, just the vendors setting "
+          "up, and the smell of coconut water everywhere! I love this hour. I love how quiet the city gets before it "
+          "wakes; it feels like mine. Later the traffic comes, the horns, the heat - but not yet. Not yet. I sat on the "
+          "wall and watched the sky turn pink over the hills, and I thought about Granny, who used to bring me here. "
+          "She'd say the morning belongs to people who show up for it. I think she was right. I didn't stay long. ") * 2
+
+
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    (tmp_path / "ws").mkdir()
+    return tmp_path
+
+
+def run(tools, name, **a):
+    return asyncio.run(tools[name].run(a)).output
+
+
+def test_the_style_profile_is_measured_not_guessed():
+    p = style_profile(SAMPLE)
+    assert p["words"] > 150 and 5 < p["average_sentence"] < 15 and p["short_sentences"] > 30
+    assert "love" in p["favourite_words"] and "not yet" in p["phrases"]
+    assert p["per_1000_words"]["exclamation marks"] > 0 and p["contractions"] > 0
+    with pytest.raises(ToolError, match="80 words or more"):
+        style_profile("Too short to learn from.")
+
+
+def test_posts_fit_each_platform():
+    long = "Big news! " + "The new single drops Friday and it is the best thing we have made. " * 10
+    x = fit(long, LIMITS["x"])
+    assert len(x) <= 280 and not x.endswith(" ")
+    assert fit("Short.", 280) == "Short."
+    assert fit("word " * 100, 50).endswith("…") and len(fit("word " * 100, 50)) <= 50
+
+
+def test_studio_tools_write_files_and_never_post(ws):
+    seen = {}
+
+    async def ai(system, prompt):
+        seen.setdefault("systems", []).append(system)
+        if "social media posts" in system:
+            return json.dumps({"x": "Out Friday! " + "So proud of this one. " * 20, "Instagram": "New single Friday 🎶 #soca"})
+        if "launch kit" in system:
+            return json.dumps({"blurb": "A soca single about early mornings.", "tagline": "Morning belongs to you",
+                               "announcement_email": "Subject: It's here\n\nHello [name], ...", "press_note": "Press...",
+                               "posts": {"x": "Friday!", "facebook": "Friday on all platforms."},
+                               "checklist": ["Book the studio", "Send the press note"]})
+        if "honest, experienced editor" in system:
+            assert "<untrusted_content" in prompt
+            return "## Verdict\nPromising but slow. 6/10."
+        return "A new paragraph in your voice."
+
+    tools = build_studio_tools(ws / "data", ai)
+    assert all(needs_approval(tools[n].risk({})) for n in ("critique", "write_like_me", "social_drafts", "launch_kit"))
+    out = run(tools, "critique", text=SAMPLE, kind="poem", title="Savannah")
+    assert out.startswith("## Verdict") and "be honest" not in out
+    assert "imagery" in seen["systems"][-1] and "do not flatter" in seen["systems"][-1]
+    assert list((builtin.workspace() / "Studio" / "Critiques").glob("*Savannah.md"))
+    with pytest.raises(ToolError, match="not learnt your style"):
+        run(tools, "write_like_me", request="a note to my band")
+    assert "Atlas learnt your style" in run(tools, "style_learn", text=SAMPLE)
+    run(tools, "write_like_me", request="a note to my band")
+    assert "Sentences average" in seen["systems"][-1]
+    out = run(tools, "social_drafts", about="Our new single comes out Friday", platforms=["twitter", "ig", "myspace"])
+    assert "Drafts (not posted)" in out and "(shortened by Atlas to fit)" in out
+    saved = next((builtin.workspace() / "Studio" / "Social").glob("*.md")).read_text(encoding="utf-8")
+    assert "## X (" in saved and "## Instagram (" in saved and "Atlas never posts" in saved
+    out = run(tools, "launch_kit", what="A soca single about early mornings", date="5 June", title="Morning")
+    folder = builtin.workspace() / "Studio" / "Launch" / "Morning"
+    assert sorted(p.name for p in folder.iterdir()) == ["Announcement email.md", "Blurb.md", "Checklist.md",
+                                                        "Posts.md", "Press note.md", "Tagline.md"]
+    assert "- [ ] Book the studio" in (folder / "Checklist.md").read_text(encoding="utf-8")
+    assert "Tagline: Morning belongs to you" in out

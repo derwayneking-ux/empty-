@@ -226,6 +226,18 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},
+    {"group": "Creative", "name": "An honest critic for stories, poems, scripts, songs, pitches and essays",
+     "status": "tested", "note": "Verdict with a score, what works, what does not yet (with quotes), line notes, and the "
+     "next draft's priorities; told not to flatter. Saved in Studio/Critiques.", "test": "test_studio.py::test_studio_tools_write_files_and_never_post"},
+    {"group": "Creative", "name": "Writes in your own style, measured from your writing", "status": "tested",
+     "note": "Atlas measures sentence length, favourite words and phrases and punctuation itself, then asks the AI to "
+     "write to it.", "test": "test_studio.py::test_the_style_profile_is_measured_not_guessed"},
+    {"group": "Creative", "name": "Social media drafts that fit each platform (X, Instagram, Facebook, LinkedIn, Threads, Bluesky, TikTok)",
+     "status": "tested", "note": "Atlas checks every limit and shortens at a sentence or word. Drafts only: never posted.",
+     "test": "test_studio.py::test_posts_fit_each_platform"},
+    {"group": "Creative", "name": "Launch kit for a release: blurb, tagline, announcement email, press note, posts, checklist",
+     "status": "tested", "note": "As files in Studio/Launch; anything to fill in is marked [like this].",
+     "test": "test_studio.py::test_studio_tools_write_files_and_never_post"},
     {"group": "Creative", "name": "Story bible: characters, places and things with their facts, and a timeline of events",
      "status": "tested", "note": "One bible per story world; people named in an event join it; kept in Atlas's data "
      "folder, backed up, and erasable on its own.", "test": "test_story.py::test_a_bible_with_facts_notes_aliases_and_worlds"},

@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 56 |
+| 🆕 New this session | 60 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 83 |
+| ⏳ Not yet (free to build) | 79 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -234,7 +234,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A112 | Turn a demonstration into a reusable skill. | ◐ Partly |  |
 | A113 | Learn when you take over. | ⏳ Not yet (free to build) |  |
 | A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
-| A115 | Write in your style. | ⏳ Not yet (free to build) |  |
+| A115 | Write in your style. | 🆕 New this session | style measured by Atlas, then written to |
 | A116 | Learns your best hours. | ⏳ Not yet (free to build) |  |
 | A117 | Uses keyboard shortcuts. | ✅ In Atlas, tested |  |
 | A118 | Teach mode. | ⏳ Not yet (free to build) |  |
@@ -278,7 +278,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A156 | Contacts. | ✅ In Atlas, tested |  |
 | A157 | Weather and travel. | 🆕 New this session | weather with backups |
 | A158 | Notes apps. | ⏳ Not yet (free to build) |  |
-| A159 | Social media drafts. | ⏳ Not yet (free to build) |  |
+| A159 | Social media drafts. | 🆕 New this session | social_drafts: limits checked by Atlas, never posted |
 | A160 | Triggers from other services. | ⏳ Not yet (free to build) |  |
 | A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
 | A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
@@ -288,8 +288,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
 | A167 | Consistent illustration style for kids' books. | ⏳ Not yet (free to build) |  |
 | A168 | Translation and dubbing. | ⏳ Not yet (free to build) |  |
-| A169 | An honest creative critic. | ⏳ Not yet (free to build) |  |
-| A170 | Launch kit for each release. | ⏳ Not yet (free to build) |  |
+| A169 | An honest creative critic. | 🆕 New this session | critique: told not to flatter, quotes, line notes |
+| A170 | Launch kit for each release. | 🆕 New this session | launch_kit: blurb, email, press note, posts, checklist |
 | A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |
 | A172 | Answer cache. | 🆕 New this session | lookups reused for 10 minutes; a copy for offline |
 | A173 | Shorter prompts. | ◐ Partly |  |

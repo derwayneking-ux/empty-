@@ -42,7 +42,7 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
-                 "reminder_list", "undo_last", "files_restore", "story_add", "story_event", "story_show",
+                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "story_add", "story_event", "story_show",
                  "story_timeline", "story_check"}
 SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
@@ -162,6 +162,10 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "calendar_export": lambda: f"Save your calendar as \"{args.get('path') or 'Calendar/atlas.ics'}\".",
         "message_draft": lambda: f"Save a message draft to {args.get('to') or 'someone'} in Atlas's Drafts folder.",
         "settings_open": lambda: f"Open the Windows Settings page \"{args.get('page', '?')}\".",
+        "critique": lambda: f"Ask the AI for an honest critique of {args.get('source') or 'your piece'} and save it in Studio/Critiques.",
+        "write_like_me": lambda: "Write a draft in your style and save it in Studio/Drafts.",
+        "social_drafts": lambda: f"Draft posts for {', '.join(args.get('platforms') or ['x', 'instagram', 'facebook']) if isinstance(args.get('platforms'), list) else args.get('platforms')} and save them in Studio/Social (nothing is posted).",
+        "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."
 
