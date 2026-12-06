@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -48,6 +48,20 @@ let failure = null;
 for (let round = 1; round <= ROUNDS && !failure; round++) {
   const atlas = startAtlas();
   const page = await browser.newPage();
+  // Record what Atlas hands to the browser's speech, and whether a real voice started and finished it
+  await page.addInitScript(() => {
+    window.__spoken = [];
+    if (!("speechSynthesis" in window)) return;
+    const real = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (u) => {
+      const rec = { text: u.text, voice: "", started: false, ended: false, error: "" };
+      window.__spoken.push(rec);
+      u.addEventListener("start", () => { rec.started = true; rec.voice = u.voice ? u.voice.name : "(default voice)"; });
+      u.addEventListener("end", () => { rec.ended = true; });
+      u.addEventListener("error", (e) => { rec.error = e.error || "error"; });
+      real(u);
+    };
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -341,6 +355,25 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       answer = true;
       if (!dialogs.some((d) => d.includes("online speech service"))) throw new Error("no privacy notice before speech input");
       if (await page.locator("#mic.listening").count()) throw new Error("listening although the user said no");
+    });
+    await step("spoken reply", async () => {
+      await tab("Chat");
+      await page.check("#speak");
+      await page.evaluate(() => { window.__spoken = []; });
+      await say(`speak ${round}`);
+      await lastAnswer().filter({ hasText: `You said: speak ${round}` }).waitFor();
+      await page.waitForFunction((r) => window.__spoken.some((x) => x.text.includes(`You said: speak ${r}`)), round);
+      if (CHANNEL === "msedge") {  // Edge on Windows has real voices: the reply must really be spoken, start to end
+        const voices = await page.evaluate(() => speechSynthesis.getVoices().map((v) => v.name));
+        if (!voices.length) throw new Error("Edge has no voices on this computer");
+        await page.waitForFunction((r) => window.__spoken.some((x) => x.text.includes(`You said: speak ${r}`)
+          && ((x.started && x.ended) || x.error)), round, { timeout: 30000 });
+        const rec = await page.evaluate((r) => window.__spoken.find((x) => x.text.includes(`You said: speak ${r}`)), round);
+        if (rec.error) throw new Error(`the voice could not speak (${rec.error}); voices: ${voices.slice(0, 3).join(", ")}`);
+        if (round === 1) console.log(`spoken reply: "${rec.text}" in ${rec.voice} (${voices.length} voices)`);
+      }
+      await page.uncheck("#speak");
+      await sleep(300);
     });
     await step("read aloud saved", async () => {
       await page.check("#speak");
