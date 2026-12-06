@@ -135,6 +135,13 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.locator("#home-brains tr", { hasText: "Groq" }).locator(".pill.ready").waitFor();
       await page.click("#home-diagnose");
       await page.locator("#sys-diag li", { hasText: "Disk space" }).waitFor();
+      // getting started: what is done is ticked; today so far
+      const start = page.locator("#start-items li");
+      if (round === 1) {
+        await page.locator("#start-items li", { hasText: "✓ Add an AI brain" }).waitFor();
+        await page.locator("#start-items li", { hasText: "✓ Take the quick tour" }).waitFor();
+      }
+      if (await start.count() && !(await page.locator("#start-items").textContent()).includes("Add an AI brain")) throw new Error("the checklist is wrong");
     });
     await step("second brain key", async () => {
       if (round === 1) {

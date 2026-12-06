@@ -318,3 +318,24 @@ def test_event_times_from_1_to_6_are_the_afternoon():
     assert pr.parse_when("tomorrow at 1am", now, daytime=True) == dt(2026, 12, 7, 1, 0)
     assert pr.parse_when("tomorrow at 9:30", now, daytime=True) == dt(2026, 12, 7, 9, 30)
     assert pr.parse_when("tomorrow at 7", now, daytime=True) == dt(2026, 12, 7, 7, 0)
+
+
+def test_research_is_remembered_in_the_offline_library(monkeypatch, tmp_path):
+    from atlas import library
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+
+    async def search(q, client=None):
+        return [{"title": "A", "url": "https://a.example/x", "snippet": "s"}, {"title": "B", "url": "https://b.example/y", "snippet": "s"}]
+
+    async def read_page(url, client=None):
+        return url, "T", "Breadfruit grows well in Tobago."
+
+    async def ask(system, prompt):
+        return "# Breadfruit\\nIt grows well in Tobago [1][2]."
+
+    monkeypatch.setattr(builtin, "search", search)
+    monkeypatch.setattr(builtin, "read_page", read_page)
+    run(tools(ask)["research_report"].run({"question": "Where does breadfruit grow"}))
+    hits = library.search("breadfruit Tobago")
+    assert hits and hits[0]["title"] == "Research: Where does breadfruit grow" and "Tobago" in hits[0]["passage"]

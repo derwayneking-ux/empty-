@@ -79,6 +79,14 @@
         <div class="row"><h3>While you were away</h3><button id="away-ok" class="small-btn">Got it</button></div>
         <ul id="away-list"></ul>
       </div>
+      <div class="card hidden" id="start-list">
+        <div class="row"><h3>Getting started</h3><button id="start-hide" class="small-btn">Hide</button></div>
+        <ul class="plain" id="start-items"></ul>
+      </div>
+      <div class="card hidden" id="today">
+        <h3>Today so far</h3>
+        <p class="small" id="today-text"></p>
+      </div>
       <div class="card hidden" id="suggest">
         <h3>Suggestions</h3>
         <ul class="plain" id="suggest-list"></ul>
@@ -408,6 +416,8 @@
             <option value="normal">Normal: suggestions wait on Home</option>
             <option value="eager">Eager: suggestions also pop up once a day</option>
           </select></label>
+        <div class="row"><button id="s-copy-log" title="The end of Atlas's log, keys removed, to paste when asking for help">Copy my log</button>
+          <span class="muted small" id="s-log-msg"></span></div>
         <label class="check small"><input type="checkbox" id="s-offline"> Offline: use only the AI on this computer
           (Local AI) and never go online (lookups, web and online brains are skipped)</label>
         <label class="check small"><input type="checkbox" id="s-private"> Private conversation: nothing said is kept on

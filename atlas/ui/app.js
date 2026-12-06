@@ -143,9 +143,42 @@ async function loadSuggestions() {
   }
 }
 
+async function loadToday() {
+  try {
+    const t = await api("/api/today");
+    const bits = [];
+    if (t.files.length) bits.push(t.files.length + " file(s) changed: " + t.files.slice(0, 5).join(", ") + (t.files.length > 5 ? "…" : ""));
+    if (t.missions_finished || t.missions_started) bits.push(t.missions_finished + " of " + t.missions_started + " mission(s) finished");
+    if (t.memories) bits.push(t.memories + " thing(s) remembered");
+    if (t.reminders) bits.push(t.reminders + " reminder(s)");
+    if (t.alerts) bits.push(t.alerts + " alert(s)");
+    if (t.asked) bits.push(t.asked + " permission(s) answered");
+    $("today").classList.toggle("hidden", !bits.length);
+    $("today-text").textContent = bits.join(" · ");
+  } catch { /* offline */ }
+}
+async function loadStartList() {
+  if (store.get("atlas.start.hidden", "") === "1") { $("start-list").classList.add("hidden"); return; }
+  let mem = [], conv = [];
+  try { mem = (await api("/api/memory")).items; conv = (await api("/api/chat")).messages; } catch { return; }
+  const items = [
+    ["Add an AI brain (Groq is free; Local AI works offline)", !!(settings && settings.active_provider), "settings"],
+    ["Take the quick tour", store.get("atlas.toured", "") === "1", "tour"],
+    ["Ask Atlas something", conv.some((m) => m.role === "user"), "chat"],
+    ["Tell Atlas something to remember", mem.length > 0, "chat"],
+  ];
+  $("start-list").classList.toggle("hidden", items.every((x) => x[1]));  // gone once everything is done
+  $("start-items").replaceChildren(...items.map(([text, done, go]) => el("li", {},
+    el("span", { text: (done ? "✓ " : "○ ") + text, class: done ? "muted" : "" }),
+    done ? null : el("button", { class: "link", text: " Do it", onclick: () => (go === "tour" ? startTour() : show(go)) }))));
+}
+$("start-hide").addEventListener("click", () => { store.set("atlas.start.hidden", "1"); $("start-list").classList.add("hidden"); });
+
 async function loadHome() {
   loadAway();
   loadSuggestions();
+  loadToday();
+  loadStartList();
   $("greeting").textContent = greetingWord();
   $("greet-name").textContent = settings && settings.call_me ? `, ${settings.call_me}.` : ".";
   try {
@@ -1071,6 +1104,14 @@ $("s-home-assistant-save").addEventListener("click", async () => {
     $("s-home-token").value = "";
     await refreshStatus(); loadSettings(); settingsMsg("Home Assistant saved.");
   } catch (e) { settingsMsg(e.message, true); }
+});
+$("s-copy-log").addEventListener("click", async () => {
+  try {
+    const r = await fetch("/api/log");
+    const text = await r.text();
+    await navigator.clipboard.writeText(text);
+    $("s-log-msg").textContent = "Copied (" + text.split("\n").length + " lines, keys removed). Paste it where you ask for help.";
+  } catch (e) { $("s-log-msg").textContent = "Could not copy: " + e.message; }
 });
 $("s-offline").addEventListener("change", () => saveSettings({ offline: $("s-offline").checked },
   $("s-offline").checked ? "Offline: only the AI on this computer; nothing goes online." : "Online again."));

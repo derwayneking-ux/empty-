@@ -141,9 +141,25 @@ def suggestions(data: Path, todos: list[dict[str, Any]], calendar: Any, now: dat
         if isinstance(g.get("goal"), str):
             key = g["goal"].lower()
             latest[key] = {**latest.get(key, {}), **g, "goal": latest.get(key, {}).get("goal", g["goal"])}
+    for g in latest.values():  # the deadline guardian: a goal due soon and not near done
+        if g.get("done") or not g.get("by"):
+            continue
+        try:
+            from .productivity import parse_when
+
+            due = parse_when(str(g["by"]), now)
+        except Exception:  # noqa: BLE001 - a deadline written in a way Atlas cannot read
+            continue
+        left = (due - now).total_seconds() / 86400
+        if left < 0:
+            out.append({"kind": "deadline", "text": f"\"{g['goal']}\" was due {g['by']} and is {g.get('progress', 0)}% done.",
+                        "ask": f"Help me catch up on my goal: {g['goal']}."})
+        elif left <= 3 and g.get("progress", 0) < 80:
+            out.append({"kind": "deadline", "text": f"\"{g['goal']}\" is due in {max(1, round(left))} day(s) and is "
+                        f"{g.get('progress', 0)}% done.", "ask": f"Make a plan to finish {g['goal']} by {g['by']}."})
     for g in latest.values():
         idle = (now.timestamp() - g.get("at", now.timestamp())) / 86400
-        if not g.get("done") and idle >= 7:
+        if not g.get("done") and idle >= 7 and not g.get("by"):
             out.append({"kind": "goal", "text": f"No progress noted on \"{g['goal']}\" for {int(idle)} days "
                         f"({g.get('progress', 0)}% done).", "ask": f"Let's look at my goal: {g['goal']}."})
 

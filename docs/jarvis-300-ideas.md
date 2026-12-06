@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 113 |
-| ◐ Partly | 46 |
+| 🆕 New this session | 118 |
+| ◐ Partly | 41 |
 | ⏳ Not yet (free to build) | 33 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
@@ -16,7 +16,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 
 | # | Idea | Status | Note |
 |---|---|---|---|
-| 1 | "Copy my log" | ◐ Partly |  |
+| 1 | "Copy my log" | 🆕 New this session | Settings: Copy my log, keys removed |
 | 2 | Safe-mode start. | 🆕 New this session | after two failed starts in a row, only the core; --safe |
 | 3 | Automatic port choice. | ✅ In Atlas, tested | picks a free port by itself |
 | 4 | Only one JARVIS at a time. | ◐ Partly |  |
@@ -24,7 +24,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 6 | Health check with status lights. | ✅ In Atlas, tested | status light, /api/health, the Guardian |
 | 7 | Daily database backup. | 🆕 New this session | a backup a day, kept a week |
 | 8 | Repair option. | ◐ Partly |  |
-| 9 | First-run checklist. | ◐ Partly |  |
+| 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
 | 10 | Manual update check. | ⏳ Not yet (free to build) |  |
 | 11 | Finish and test call mode. | ◐ Partly |  |
 | 12 | "Hey JARVIS" | ⏳ Not yet (free to build) |  |
@@ -164,7 +164,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A42 | App knowledge cards. | ⏳ Not yet (free to build) |  |
 | A43 | Predict, then confirm. | 🆕 New this session | each step's check is given to it; the end check confirms with evidence |
 | A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
-| A45 | Knows what changed today. | ◐ Partly |  |
+| A45 | Knows what changed today. | 🆕 New this session | Today so far on Home, from the activity log |
 | A46 | "When this happens, do that." | 🆕 New this session | triggers: when a watch changes, a mission ends, a reminder is due or a file arrives (see A160) |
 | A47 | "Summarise this" | 🆕 New this session |  |
 | A48 | Run untrusted scripts in a sandbox. | ⏳ Not yet (free to build) |  |
@@ -193,7 +193,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
 | A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |
 | A73 | Guesses your next step. | 🆕 New this session | next-step buttons under answers, never done by themselves |
-| A74 | Deadline guardian. | ◐ Partly |  |
+| A74 | Deadline guardian. | 🆕 New this session | deadline guardian on Home, from goals' dates |
 | A75 | Spots routines worth automating. | 🆕 New this session | repeated requests become a workflow offer |
 | A76 | Brings up the right notes at the right time. | 🆕 New this session | before an event, the memories that match it, on Home |
 | A77 | Weekly review on request. | 🆕 New this session |  |
@@ -223,7 +223,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A101 | Deep research mode. | ✅ In Atlas, tested |  |
 | A102 | Rank sources by quality. | 🆕 New this session |  |
 | A103 | Two-source rule. | 🆕 New this session |  |
-| A104 | Research is remembered. | ◐ Partly |  |
+| A104 | Research is remembered. | 🆕 New this session | research reports kept in the offline library |
 | A105 | Paper reader. | ✅ In Atlas, tested |  |
 | A106 | Data analyst. | ◐ Partly |  |
 | A107 | Watchlists. | ✅ In Atlas, tested |  |

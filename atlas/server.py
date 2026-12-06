@@ -11,6 +11,7 @@ import asyncio
 import base64
 import binascii
 import json
+from datetime import datetime
 import os
 import sys
 import re
@@ -1016,6 +1017,34 @@ def create_app(port: int = 8765) -> FastAPI:
         audit("feedback.exported", {"examples": len(lines)})
         return Response("\n".join(lines) + ("\n" if lines else ""), media_type="application/jsonl",
                         headers={"Content-Disposition": 'attachment; filename="atlas-examples.jsonl"'})
+
+    @app.get("/api/today")
+    async def what_changed_today() -> dict[str, Any]:
+        """What happened today, from Atlas's own activity log: files changed, missions, reminders, memories, alerts."""
+        start = datetime.combine(datetime.now().date(), datetime.min.time()).timestamp()
+        rows = [r for r in audit.tail(5000) if r.get("at", 0) >= start]
+        files = sorted({str((r["detail"].get("arguments") or {}).get("path") or "") for r in rows
+                        if r["action"] == "tool.run" and r["detail"].get("tool") in
+                        ("files_write", "files_move", "doc_word", "doc_sheet", "doc_slides", "doc_pdf")} - {""})
+        count = lambda a: sum(1 for r in rows if r["action"] == a)  # noqa: E731
+        return {"files": files, "missions_started": count("mission.started"), "missions_finished": count("mission.finished"),
+                "reminders": count("reminder.due"), "memories": sum(1 for r in rows if r["action"] == "tool.done"
+                                                                    and r["detail"].get("tool") == "memory_save"
+                                                                    and r["detail"].get("ok")),
+                "tools": count("tool.run"), "alerts": count("guardian.alert"), "asked": count("approval.allowed")
+                + count("approval.denied")}
+
+    @app.get("/api/log")
+    async def log_for_help() -> Response:
+        """The end of Atlas's log, with keys removed, to paste when asking for help ("Copy my log")."""
+        from . import __version__
+
+        try:
+            tail = (data_dir() / "atlas.log").read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
+        except OSError:
+            tail = ["(no log yet)"]
+        head = [f"Atlas {__version__} on {sys.platform}", f"Brain: {settings().active_provider() or 'none'}", ""]
+        return Response(assistant.redact("\n".join(head + tail)), media_type="text/plain")
 
     @app.get("/api/suggestions")
     async def suggestions_now() -> dict[str, Any]:

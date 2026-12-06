@@ -140,3 +140,33 @@ def test_the_teach_me_style():
     from atlas import talkstyle
 
     assert "Next time, you can:" in talkstyle.instructions("teach") and talkstyle.normalise("teach") == "teach"
+
+
+def test_the_deadline_guardian(tmp_path):
+    ts = NOW.timestamp()
+    write(tmp_path / "goals.json", [
+        {"goal": "Finish chapter 3", "progress": 30, "by": "2026-12-09", "at": ts - 86400},
+        {"goal": "File taxes", "progress": 50, "by": "2026-12-01", "at": ts - 86400},
+        {"goal": "Learn steelpan", "progress": 90, "by": "2026-12-08", "at": ts},  # nearly done: no nag
+        {"goal": "Read more", "progress": 10, "by": "someday", "at": ts}])  # a date Atlas cannot read: no guess
+    got = [g for g in suggestions(tmp_path, [], Calendar(tmp_path / "c.json"), NOW) if g["kind"] == "deadline"]
+    assert [g["text"] for g in got] == ['"Finish chapter 3" is due in 2 day(s) and is 30% done.',
+                                        '"File taxes" was due 2026-12-01 and is 50% done.']
+
+
+def test_what_changed_today_and_copy_my_log(tmp_path, monkeypatch):
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "s" * 30)
+    app = create_app()
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        app.state.audit("tool.run", {"tool": "files_write", "arguments": {"path": "notes.txt"}})
+        app.state.audit("tool.done", {"tool": "memory_save", "ok": True, "output": "Remembered"})
+        app.state.audit("mission.started", {"id": "m1"})
+        t = c.get("/api/today").json()
+        assert t["files"] == ["notes.txt"] and t["memories"] == 1 and t["missions_started"] == 1
+        (tmp_path / "data" / "atlas.log").write_text("started\nusing key gsk_" + "s" * 30 + "\n", encoding="utf-8")
+        log = c.get("/api/log").text
+        assert log.startswith("Atlas ") and "started" in log and "gsk_sss" not in log  # keys removed

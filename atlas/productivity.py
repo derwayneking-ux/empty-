@@ -602,6 +602,12 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
         path = builtin.inside(f"Research/{datetime.now():%Y-%m-%d} {name}.md")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(report, encoding="utf-8")
+        try:  # research is remembered: the report also goes in the offline library, to find again with no internet
+            from . import library
+
+            library.keep(f"Research: {question}"[:120], report, f"Research/{path.name}", "Atlas research", full=True)
+        except OSError:
+            pass
         return ToolResult(True, f"{report}\n\n(Saved as Research/{path.name}; {len(sources)} sources read."
                           + (" " + " ".join(notes) if notes else "") + ")", {"sources": [x["url"] for x in sources]})
 

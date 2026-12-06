@@ -240,6 +240,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Atlas in the Windows notification area: its state in the tooltip; Open, Stop everything, Turn off",
      "status": "tested", "note": "Stopped with Atlas, so it never keeps the app running; the installed app is checked for it.",
      "test": "windows_control_check.py (a real tray icon, in CI)"},
+    {"group": "System", "name": "Copy my log: the end of Atlas's log, keys removed, ready to paste when asking for help",
+     "status": "tested", "note": "Settings.", "test": "test_suggest.py::test_what_changed_today_and_copy_my_log"},
     {"group": "System", "name": "Offline switch: only the AI on this computer, and nothing goes online",
      "status": "tested", "note": "Lookups, web pages, online brains and the Telegram bot are skipped; the offline "
      "library, files and memory still work.", "test": "test_modes.py::test_offline_and_private_in_the_app"},
@@ -264,6 +266,12 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "Next-step buttons under an answer, from what Atlas just did", "status": "tested",
      "note": "After a report: make slides; after an event: a reminder before it. A guess you can press, never done by itself.",
      "test": "test_brains.py::test_next_step_guesses_follow_what_worked; robot: file write (asks)"},
+    {"group": "Daily", "name": "Deadline guardian: a goal due within three days and not near done, or overdue, is raised on Home",
+     "status": "tested", "note": "From the goals' 'by' dates; a date Atlas cannot read is left alone.", "test": "test_suggest.py::test_the_deadline_guardian"},
+    {"group": "Daily", "name": "Today so far on Home: files changed, missions, memories, reminders, alerts, permissions answered",
+     "status": "tested", "note": "From Atlas's own activity log.", "test": "test_suggest.py::test_what_changed_today_and_copy_my_log"},
+    {"group": "Daily", "name": "A getting-started checklist on Home, gone once done", "status": "tested",
+     "note": "Add a brain, take the tour, ask something, tell Atlas something to remember.", "test": "robot: home dashboard"},
     {"group": "Daily", "name": "Proactivity dial: quiet, normal or eager", "status": "tested",
      "note": "Quiet: no suggestions, computer-health alerts only in the log. Eager: suggestions also pop up once a day. "
      "Reminders you set and safety stops always show.", "test": "test_suggest.py::test_the_dial_in_the_app"},
@@ -382,6 +390,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Research", "name": "Business research templates: competitors, SWOT, market, pricing, suppliers, customers",
      "status": "tested", "note": "The same cited research report, with the part a business needs; gaps are said, "
      "not guessed.", "test": "test_productivity.py::test_business_research_templates"},
+    {"group": "Research", "name": "Research is remembered: every report also goes in the offline library",
+     "status": "tested", "note": "Found again with library_search, even with no internet.",
+     "test": "test_productivity.py::test_research_is_remembered_in_the_offline_library"},
     {"group": "Research", "name": "Research reads its sources at the same time", "status": "tested",
      "note": "Five slow pages take about as long as one; the order of the sources stays the same.",
      "test": "test_productivity.py::test_research_reads_its_sources_at_the_same_time"},
