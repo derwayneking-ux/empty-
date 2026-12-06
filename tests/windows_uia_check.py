@@ -148,4 +148,27 @@ finally:
                 p.kill()
         except psutil.Error:
             pass
+# a real pop-up: Atlas reads its message and buttons, and presses the one the user chose
+import ctypes  # noqa: E402
+import threading  # noqa: E402
+
+answer = {}
+threading.Thread(target=lambda: answer.setdefault("r", ctypes.windll.user32.MessageBoxW(
+    None, "Keep the changes to the shopping list?", "Atlas pop-up test", 0x4)), daemon=True).start()  # MB_YESNO
+
+
+def the_popup():
+    found = [p for p in uia.run("popups", "") if p["title"] == "Atlas pop-up test"]
+    return found[0] if found else None
+
+
+pop = step("the pop-up is found, with its message and buttons", lambda: wait_for(the_popup, "the pop-up", 20))
+if "shopping list" not in pop["text"] or not {"Yes", "No"} <= set(pop["buttons"]):
+    print(f"FAIL the pop-up was not read right: {pop}")
+    sys.exit(1)
+step("press the button the user chose (No)", lambda: uia.run("press", "Atlas pop-up test", "No"))
+step("the app got that answer", lambda: wait_for(lambda: answer.get("r"), "the answer", 10))
+if answer["r"] != 7:  # IDNO
+    print(f"FAIL the pop-up answered {answer['r']}, not No")
+    sys.exit(1)
 print("WINDOWS UI AUTOMATION CHECK PASSED")

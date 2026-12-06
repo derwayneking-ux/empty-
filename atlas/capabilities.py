@@ -112,6 +112,12 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "In memory only, forgotten when Atlas stops or you turn it off; copies a password "
      "manager marks private, and text that looks like a password or key, are never kept.",
      "test": "test_clipboard.py; windows_clipboard_check.py (real Windows clipboard, in CI)"},
+    {"group": "Computer control", "name": "Pop-ups handled by asking you: their message and buttons read out, then the button you choose pressed",
+     "status": "tested", "note": "Standard Windows dialogs (Save changes?, Are you sure?). Pressing asks first.",
+     "test": "test_uia.py::test_popups_are_read_with_their_message_and_buttons; windows_uia_check.py (a real message box, in CI)"},
+    {"group": "Computer control", "name": "Numbered controls: a window's buttons and fields listed with numbers, pressed by number",
+     "status": "tested", "note": "The accessibility version of numbered boxes: no guessing at screen positions.",
+     "test": "test_uia.py::test_controls_by_their_number_in_the_list"},
     {"group": "Computer control", "name": "Frozen apps: see which windows are not responding; end one, asking it to close first",
      "status": "tested", "note": "Ending asks your permission and warns that unsaved work may be lost; Atlas never "
      "ends itself this way.", "test": "windows_control_check.py (a real Notepad ended on Windows, in CI)"},

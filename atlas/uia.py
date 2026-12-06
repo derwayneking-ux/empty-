@@ -11,6 +11,7 @@ this way.
 from __future__ import annotations
 
 import asyncio
+import re
 import sys
 import time
 from typing import Any, Protocol
@@ -149,6 +150,9 @@ class _ComBackend:
     def window_name(self, w):
         return w.CurrentName or ""
 
+    def window_class(self, w):
+        return w.CurrentClassName or ""
+
     def descendants(self, w, kind):
         tid = TYPE_IDS.get(kind.lower()) if kind else None
         cond = self.uia.CreatePropertyCondition(self.CONTROL_TYPE_PROPERTY, tid) if tid else self.uia.CreateTrueCondition()
@@ -230,12 +234,12 @@ def _find(items: list[Element], q: str) -> Element:
 
 def run(mode: str, window: str, target: str = "", text: str = "", kind: str = "", backend: Backend | None = None) -> Any:
     window = window.strip()
-    if not window:
+    if not window and mode != "popups":
         raise ToolError("Which window? Give a word from its title.")
     b = backend or _backend()
     try:
-        wins = [w for w in b.windows() if _has(b.window_name(w), window)]
-        if not wins:
+        wins = [w for w in b.windows() if mode == "popups" or _has(b.window_name(w), window)]
+        if not wins and mode != "popups":
             raise ToolError(f"No open window has '{window}' in its title.")
         if mode == "list":
             return [describe(e) for e in _items(b, wins, kind)]
@@ -255,7 +259,25 @@ def run(mode: str, window: str, target: str = "", text: str = "", kind: str = ""
             time.sleep(0.2)
             b.keys("ctrl+w")
             return {"did": "closed", "element": describe(e)}
-        e = _find(_items(b, wins, kind), target)
+        if mode == "popups":  # standard dialog boxes (Windows class #32770): their message and buttons
+            out = []
+            for w in wins:
+                cls = getattr(b, "window_class", lambda _w: "")(w)
+                if cls != "#32770":
+                    continue
+                kids = b.descendants(w, "")
+                out.append({"title": b.window_name(w),
+                            "text": " ".join(e.name for e in kids if e.type == "Text" and e.name).strip(),
+                            "buttons": [e.name for e in kids if e.type == "Button" and e.name and e.enabled]})
+            return out
+        items = _items(b, wins, kind)
+        n = re.fullmatch(r"#?(\d{1,3})", target.strip())
+        if n and not any(e.name == target.strip() for e in items):  # a number from the numbered list
+            if not 1 <= int(n.group(1)) <= len(items):
+                raise ToolError(f"There is no control number {n.group(1)} in that window ({len(items)} listed).")
+            e = items[int(n.group(1)) - 1]
+        else:
+            e = _find(items, target)
         if mode == "press":
             if not e.enabled:
                 raise ToolError(f"'{e.name}' is greyed out.")
@@ -305,7 +327,17 @@ def build_uia_tools() -> dict[str, Tool]:
 
     async def elements(a):
         items = await asyncio.to_thread(run, "list", str(a.get("window", "")), kind=str(a.get("kind") or ""))
-        return ToolResult(True, "\n".join(map(_line, items)) or "No named controls found in that window.")
+        lines = [f"{n}. {_line(e)[2:]}" for n, e in enumerate(items, 1)]  # numbered: press one by its number
+        return ToolResult(True, "\n".join(lines) + "\n(To press one, give its number, e.g. ui_press name '#3'.)"
+                          if lines else "No named controls found in that window.")
+
+    async def popups(a):
+        found = await asyncio.to_thread(run, "popups", "", kind="")
+        if not found:
+            return ToolResult(True, "No pop-up dialog is open.")
+        return ToolResult(True, "\n".join(f"- \"{p['title']}\": {p['text'] or '(no message)'} Buttons: "
+                                          f"{', '.join(p['buttons']) or 'none'}." for p in found)
+                          + "\nAsk the user which button to press, then use ui_press with the pop-up's title.")
 
     async def press(a):
         r = await asyncio.to_thread(run, "press", str(a.get("window", "")), str(a.get("name", "")),
@@ -335,8 +367,10 @@ def build_uia_tools() -> dict[str, Tool]:
         "ui_elements": Tool("ui_elements", "List the buttons, menus, fields, checkboxes and tabs in a window (by a word "
                             "from its title), with their state. Optional kind: Button, Edit, CheckBox, MenuItem, TabItem, "
                             "ListItem, ComboBox.", _obj({"window": s, "kind": s}, ["window"]), read, elements),
+        "popups_list": Tool("popups_list", "The pop-up dialogs open now (Save changes? Are you sure?...): their message "
+                            "and buttons, to ask the user what to press.", _obj({}, []), read, popups),
         "ui_press": Tool("ui_press", "Press a button or menu item, tick a checkbox or pick an item in a window, by its "
-                         "name. The user approves it.", _obj({"window": s, "name": s, "kind": s}, ["window", "name"]),
+                         "name or its number in ui_elements' list ('#3'). The user approves it.", _obj({"window": s, "name": s, "kind": s}, ["window", "name"]),
                          control, press),
         "ui_fill": Tool("ui_fill", "Fill in a text field in a window, by the field's name. The user approves it.",
                         _obj({"window": s, "field": s, "text": s}, ["window", "field", "text"]), control, fill),

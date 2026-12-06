@@ -89,6 +89,7 @@ INTENTS = [
     ({"clipb", "copie", "copy", "paste", "copied"}, ["clipboard_history", "clipboard_copy"]),
     ({"photo", "pictu", "image", "camer", "scree", "receip", "saw", "seen", "snaps"}, ["pictures_find"]),
     ({"froze", "frozen", "stuck", "respo", "hang", "hung", "kill", "force", "crash"}, ["apps_not_responding", "app_end", "app_open"]),
+    ({"popup", "pop", "dialo", "promp", "box", "messa", "sure", "click", "press", "butto"}, ["popups_list", "ui_elements", "ui_press"]),
     ({"windo", "side", "snap", "arran", "layou", "maxim", "minim", "half", "stack", "split"},
      ["windows_list", "window_arrange", "window_layout"]),
     ({"story", "chara", "plot", "chapt", "novel", "bible", "conti", "timel", "villa", "hero", "fanta", "world"},

@@ -129,3 +129,28 @@ def test_lines_show_state():
     assert uia._line({"type": "Button", "name": "Go", "enabled": False}) == "- Button: Go (greyed out)"
     assert uia._line({"type": "Edit", "name": "", "id": "q", "value": "hi", "enabled": True}) == "- Edit: q (value: hi)"
     assert uia.browser_window("chrome") == "Chrome" and uia.browser_window("") == "Edge"
+
+
+def test_controls_by_their_number_in_the_list():
+    b = form()
+    assert uia.run("press", "uia test", "#3", backend=b)["element"]["name"] == "Submit"  # 3rd in the list
+    assert uia.run("fill", "uia test", "1", "Ana", backend=b)["element"]["name"] == "Your name"
+    with pytest.raises(ToolError, match="no control number 9"):
+        uia.run("press", "uia test", "#9", backend=b)
+
+
+def test_popups_are_read_with_their_message_and_buttons():
+    class WithDialogs(Fake):
+        def window_class(self, w):
+            return "#32770" if w.startswith("Save") else "Notepad"
+
+    b = WithDialogs({
+        "Save changes?": [El("Do you want to save the changes to notes.txt?", "Text"), El("Save", "Button", invokable=True),
+                          El("Don't Save", "Button", invokable=True), El("Cancel", "Button", invokable=True)],
+        "Untitled - Notepad": [El("Text editor", "Document", value="")],
+    })
+    found = uia.run("popups", "", backend=b)
+    assert found == [{"title": "Save changes?", "text": "Do you want to save the changes to notes.txt?",
+                      "buttons": ["Save", "Don't Save", "Cancel"]}]
+    assert uia.run("press", "Save changes", "Don't Save", backend=b)["did"] == "pressed"
+    assert uia.run("popups", "", backend=Fake({"Untitled - Notepad": []})) == []

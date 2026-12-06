@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 100 |
+| 🆕 New this session | 102 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 39 |
+| ⏳ Not yet (free to build) | 37 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -171,7 +171,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A49 | Knows its hardware. | ✅ In Atlas, tested |  |
 | A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
 | A51 | Combine the screen's structure with vision. | ✅ In Atlas, tested |  |
-| A52 | Numbered-box clicking. | ⏳ Not yet (free to build) |  |
+| A52 | Numbered-box clicking. | 🆕 New this session | numbered controls from UI Automation, pressed by number |
 | A53 | Built-in text reading (OCR). | ◐ Partly |  |
 | A54 | Knows when you're at the desk (off by default). | ⏳ Not yet (free to build) |  |
 | A55 | Hand gestures. | ✗ Not for Atlas |  |
@@ -247,7 +247,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A125 | Pauses the moment you touch the mouse. | ⏳ Not yet (free to build) |  |
 | A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
 | A127 | Precise browser control. | ◐ Partly |  |
-| A128 | Handles common pop-ups by asking you. | ⏳ Not yet (free to build) |  |
+| A128 | Handles common pop-ups by asking you. | 🆕 New this session | popups_list reads message and buttons; pressing asks; real message box in CI |
 | A129 | Recovery playbook for frozen apps. | 🆕 New this session | apps_not_responding, app_end (asks, close first); checked on Windows in CI |
 | A130 | Replay what it did. | ✅ In Atlas, tested |  |
 | A131 | A written rulebook. | ✅ In Atlas, tested |  |
