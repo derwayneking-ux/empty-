@@ -52,6 +52,22 @@ change = step("the screen changed", lambda: computer.compare(before["id"], after
 if change["changed_percent"] <= 0:
     print("FAIL typing did not change the screen")
     sys.exit(1)
+# window layouts: snap Notepad to the left half, then to the bottom-right quarter, and check where it really is
+area = step("the screen's work area", computer.work_area)
+
+
+def snapped(position):
+    r = computer.arrange_window(w["title"], position)["rect"]
+    x, y, cx, cy = computer.place(position, area)
+    # Windows adds an invisible resize border of a few pixels around a window
+    if not (abs(r[0] - x) <= 12 and abs(r[1] - y) <= 12 and abs((r[2] - r[0]) - cx) <= 24 and abs((r[3] - r[1]) - cy) <= 24):
+        raise AssertionError(f"{position}: window at {r}, wanted {(x, y, x + cx, y + cy)}")
+    return r
+
+
+step("snap Notepad to the left half", lambda: snapped("left"))
+step("snap Notepad to the bottom-right quarter", lambda: snapped("bottom-right"))
+step("maximize it", lambda: computer.arrange_window(w["title"], "maximize")["rect"])
 step("press keys (select all)", lambda: computer.press_keys("ctrl+a"))
 step("close Notepad", lambda: computer.close_window(w["title"])["title"])
 time.sleep(2)

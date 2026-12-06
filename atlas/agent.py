@@ -211,6 +211,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
                                  + (f" ({args.get('times')} times)" if args.get('times') else "") + ".",
         "audiobook_make": lambda: f"Make audio files of {args.get('source') or 'the text'} with a Windows voice, in Studio/Audiobooks.",
         "script_read": lambda: f"Read {args.get('source') or 'the script'} aloud with a cast of Windows voices into one audio file.",
+        "window_arrange": lambda: f"Move the window \"{args.get('title', '?')}\" to {args.get('position', '?')}.",
+        "window_layout": lambda: f"Arrange {', '.join(map(str, args.get('titles') or [])) or 'windows'} {args.get('layout', '')}.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."

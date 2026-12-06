@@ -114,3 +114,23 @@ def test_bad_key_names_are_refused(monkeypatch):
     monkeypatch.setattr(computer, "_need_windows", lambda what: None)
     with pytest.raises(ToolError, match="Unknown key"):
         computer.press_keys("ctrl+banana")
+
+
+def test_window_positions_fill_the_work_area():
+    import pytest as _pytest
+
+    from atlas import computer
+    from atlas.tools import ToolError
+
+    area = (0, 0, 1920, 1040)  # a 1080p screen without its taskbar
+    assert computer.place("left", area) == (0, 0, 960, 1040)
+    assert computer.place("right", area) == (960, 0, 960, 1040)
+    assert computer.place("bottom-right", area) == (960, 520, 960, 520)
+    assert computer.place("center", area) == (320, 173, 1280, 693)
+    odd = (0, 40, 1367, 768)  # a taskbar at the top, an odd width: nothing lost between halves
+    l, r = computer.place("left", odd), computer.place("right", odd)
+    assert l[0] + l[2] == r[0] and r[0] + r[2] == 1367
+    with _pytest.raises(ToolError, match="Layouts: side-by-side"):
+        computer.layout_windows(["a"], "diagonal")
+    with _pytest.raises(ToolError, match="takes 1 to 2 windows"):
+        computer.layout_windows(["a", "b", "c"], "side-by-side")

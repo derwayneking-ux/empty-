@@ -108,6 +108,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control
+    {"group": "Computer control", "name": "Window layouts: snap a window to a half or quarter, center, maximize; side by side, stacked or four at once",
+     "status": "tested", "note": "Each move asks. Checked on a real Windows desktop with Notepad in CI.",
+     "test": "test_computer.py::test_window_positions_fill_the_work_area; windows_control_check.py"},
     {"group": "Computer control", "name": "Smart home through Home Assistant: see devices, switch lights, fans, switches, media players, climate, scenes",
      "status": "tested", "note": "Every change asks; locks, alarms, garage doors and scripts are left to you on purpose; "
      "the access token is kept protected.", "test": "test_home.py::test_devices_and_control"},

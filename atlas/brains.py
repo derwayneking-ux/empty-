@@ -86,6 +86,8 @@ INTENTS = [
     ({"light", "lamp", "switc", "fan", "therm", "heat", "air", "aircon", "devic", "smart", "home", "scene", "tv",
       "turn", "dim", "brigh"}, ["home_devices", "home_control"]),
     ({"music", "song", "play", "pause", "track", "volum", "louder", "quiet", "mute", "skip"}, ["media_control"]),
+    ({"windo", "side", "snap", "arran", "layou", "maxim", "minim", "half", "stack", "split"},
+     ["windows_list", "window_arrange", "window_layout"]),
     ({"story", "chara", "plot", "chapt", "novel", "bible", "conti", "timel", "villa", "hero", "fanta", "world"},
      ["story_add", "story_event", "story_show", "story_timeline", "story_check"]),
     ({"study", "flash", "exam", "cxc", "cape", "revis", "quiz", "pract"}, ["study_cards", "doc_read"]),

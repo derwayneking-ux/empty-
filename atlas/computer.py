@@ -10,6 +10,7 @@ window and input tools say they are Windows-only instead of pretending.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import os
 import platform
@@ -241,6 +242,79 @@ def close_window(title: str) -> dict[str, Any]:
     return w
 
 
+# --------------------------------------------------------------------------- window layouts
+
+POSITIONS = ("left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right", "center",
+             "maximize", "minimize", "restore")
+
+
+def work_area() -> tuple[int, int, int, int]:
+    """The screen without the taskbar: left, top, right, bottom."""
+    _need_windows("Arranging windows")
+    import ctypes
+    from ctypes import wintypes
+
+    r = wintypes.RECT()
+    _user32().SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0)  # SPI_GETWORKAREA
+    return r.left, r.top, r.right, r.bottom
+
+
+def window_rect(handle: int) -> tuple[int, int, int, int]:
+    import ctypes
+    from ctypes import wintypes
+
+    r = wintypes.RECT()
+    _user32().GetWindowRect(handle, ctypes.byref(r))
+    return r.left, r.top, r.right, r.bottom
+
+
+def place(position: str, area: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """x, y, width, height for a position in the work area."""
+    left, top, right, bottom = area
+    w, h = right - left, bottom - top
+    half_w, half_h = w // 2, h // 2
+    return {
+        "left": (left, top, half_w, h), "right": (left + half_w, top, w - half_w, h),
+        "top": (left, top, w, half_h), "bottom": (left, top + half_h, w, h - half_h),
+        "top-left": (left, top, half_w, half_h), "top-right": (left + half_w, top, w - half_w, half_h),
+        "bottom-left": (left, top + half_h, half_w, h - half_h),
+        "bottom-right": (left + half_w, top + half_h, w - half_w, h - half_h),
+        "center": (left + w // 6, top + h // 6, w * 2 // 3, h * 2 // 3),
+    }[position]
+
+
+def arrange_window(title: str, position: str) -> dict[str, Any]:
+    position = position.lower().replace(" ", "-").replace("_", "-")
+    position = {"left-half": "left", "right-half": "right", "full": "maximize", "full-screen": "maximize",
+                "middle": "center", "centre": "center", "hide": "minimize"}.get(position, position)
+    if position not in POSITIONS:
+        raise ToolError("Positions: " + ", ".join(POSITIONS) + ".")
+    w = find_window(title)
+    user32 = _user32()
+    if position in ("maximize", "minimize", "restore"):
+        user32.ShowWindow(w["handle"], {"maximize": 3, "minimize": 6, "restore": 9}[position])
+    else:
+        user32.ShowWindow(w["handle"], 9)  # restore first: a maximized window does not move
+        x, y, cx, cy = place(position, work_area())
+        user32.SetWindowPos(w["handle"], 0, x, y, cx, cy, 0x0004 | 0x0040)  # SWP_NOZORDER | SWP_SHOWWINDOW
+    time.sleep(0.2)
+    return {**w, "position": position, "rect": window_rect(w["handle"])}
+
+
+LAYOUTS = {"side-by-side": ("left", "right"), "stacked": ("top", "bottom"),
+           "four": ("top-left", "top-right", "bottom-left", "bottom-right"), "focus": ("maximize",)}
+
+
+def layout_windows(titles: list[str], layout: str) -> list[dict[str, Any]]:
+    layout = layout.lower().replace(" ", "-").replace("_", "-")
+    if layout not in LAYOUTS:
+        raise ToolError("Layouts: " + ", ".join(LAYOUTS) + ".")
+    spots = LAYOUTS[layout]
+    if not titles or len(titles) > len(spots):
+        raise ToolError(f"The {layout} layout takes 1 to {len(spots)} windows.")
+    return [arrange_window(t, spot) for t, spot in zip(titles, spots)]
+
+
 # --------------------------------------------------------------------------- keyboard and mouse (SendInput)
 
 
@@ -426,6 +500,17 @@ def build_computer_tools(look: Any) -> dict[str, Tool]:
         w = focus_window(str(a.get("title", "")))
         return ToolResult(True, f"Brought \"{w['title']}\" to the front.")
 
+    async def arrange(a):
+        w = await asyncio.to_thread(arrange_window, str(a.get("title", "")), str(a.get("position", "")))
+        return ToolResult(True, f"Moved \"{w['title']}\" to {w['position']}.")
+
+    async def layout(a):
+        titles = a.get("titles") or []
+        if isinstance(titles, str):
+            titles = [t.strip() for t in titles.split(",") if t.strip()]
+        done = await asyncio.to_thread(layout_windows, [str(t) for t in titles], str(a.get("layout", "")))
+        return ToolResult(True, "Arranged: " + "; ".join(f"\"{w['title']}\" {w['position']}" for w in done) + ".")
+
     async def close(a):
         w = close_window(str(a.get("title", "")))
         return ToolResult(True, f"Asked \"{w['title']}\" to close (it may ask to save first).")
@@ -470,6 +555,15 @@ def build_computer_tools(look: Any) -> dict[str, Tool]:
                              _obj({"title": s}, ["title"]), lambda a: Risk.CONTROL, focus),
         "window_close": Tool("window_close", "Ask a window to close by (part of) its title.",
                              _obj({"title": s}, ["title"]), lambda a: Risk.CONTROL, close),
+        "window_arrange": Tool("window_arrange", "Move a window: left, right, top, bottom, top-left, top-right, "
+                               "bottom-left, bottom-right, center, maximize, minimize or restore.",
+                               _obj({"title": s, "position": {"type": "string", "enum": list(POSITIONS)}},
+                                    ["title", "position"]), lambda a: Risk.CONTROL, arrange),
+        "window_layout": Tool("window_layout", "Arrange several windows at once: side-by-side (2), stacked (2), four "
+                              "(up to 4) or focus (1, maximized). Give the window titles in order.",
+                              _obj({"titles": {"type": "array", "items": s},
+                                    "layout": {"type": "string", "enum": list(LAYOUTS)}}, ["titles", "layout"]),
+                              lambda a: Risk.CONTROL, layout),
         "keyboard_type": Tool("keyboard_type", "Type text into the window in front (focus it first).",
                               _obj({"text": s}, ["text"]), lambda a: Risk.CONTROL, typing),
         "keyboard_keys": Tool("keyboard_keys", "Press a key combination, e.g. 'ctrl+s', 'alt+tab', 'enter', 'win'.",
