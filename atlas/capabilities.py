@@ -247,6 +247,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Atlas in the Windows notification area: its state in the tooltip; Open, Stop everything, Turn off",
      "status": "tested", "note": "Stopped with Atlas, so it never keeps the app running; the installed app is checked for it.",
      "test": "windows_control_check.py (a real tray icon, in CI)"},
+    {"group": "System", "name": "Atlas's folder in a cloud folder (OneDrive, Dropbox, Google Drive) so your files sync",
+     "status": "tested", "note": "Files are copied, never deleted; only cloud folders Atlas finds can be chosen. "
+     "Atlas also asks Windows where Documents really is (often inside OneDrive).",
+     "test": "test_builtin.py::test_atlas_folder_in_a_cloud_folder; windows_control_check.py"},
     {"group": "System", "name": "Copy my log: the end of Atlas's log, keys removed, ready to paste when asking for help",
      "status": "tested", "note": "Settings.", "test": "test_suggest.py::test_what_changed_today_and_copy_my_log"},
     {"group": "System", "name": "Offline switch: only the AI on this computer, and nothing goes online",

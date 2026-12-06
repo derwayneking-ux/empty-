@@ -17,6 +17,7 @@ from contextvars import ContextVar
 import math
 import operator
 import os
+import sys
 import re
 import socket
 import time
@@ -223,8 +224,65 @@ class Memory:
 # --------------------------------------------------------------------------- files
 
 
+def documents_dir() -> Path:
+    """The user's real Documents folder: on Windows, where Windows says it is (often inside OneDrive)."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            import uuid
+
+            raw = uuid.UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7").bytes_le  # FOLDERID_Documents
+            docs = (ctypes.c_ubyte * 16).from_buffer_copy(raw)
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(docs), 0, None, ctypes.byref(out)) == 0:
+                path = Path(out.value)
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                return path
+        except Exception:  # noqa: BLE001 - fall back to the usual place
+            pass
+    return Path.home() / "Documents"
+
+
+def cloud_folders() -> list[dict[str, str]]:
+    """Folders a cloud service keeps in sync on this computer (OneDrive, Dropbox, Google Drive, iCloud)."""
+    found: dict[str, Path] = {}
+    for var, name in (("OneDrive", "OneDrive"), ("OneDriveConsumer", "OneDrive (personal)"),
+                      ("OneDriveCommercial", "OneDrive (work or school)")):
+        if os.environ.get(var):
+            found.setdefault(name, Path(os.environ[var]))
+    home = Path.home()
+    for rel, name in (("Dropbox", "Dropbox"), ("Google Drive", "Google Drive"), ("My Drive", "Google Drive"),
+                      ("iCloudDrive", "iCloud Drive"), ("OneDrive", "OneDrive")):
+        if (home / rel).is_dir():
+            found.setdefault(name, home / rel)
+    if sys.platform == "win32" and Path("G:/My Drive").is_dir():
+        found.setdefault("Google Drive", Path("G:/My Drive"))
+    return [{"name": n, "path": str(p)} for n, p in found.items() if p.is_dir()]
+
+
+_WS_CACHE: dict[str, object] = {}
+
+
+def _chosen_workspace() -> str:
+    """The folder chosen in Settings (a cloud folder), kept in the data folder; "" for the default."""
+    f = data_dir() / "workspace.txt"
+    try:
+        m = f.stat().st_mtime
+    except OSError:
+        return ""
+    if _WS_CACHE.get("m") != m:
+        _WS_CACHE.update(m=m, v=f.read_text(encoding="utf-8").strip())
+    return str(_WS_CACHE["v"])
+
+
 def workspace() -> Path:
-    base = Path(os.environ.get("ATLAS_WORKSPACE") or Path.home() / "Documents" / "Atlas").expanduser()
+    if os.environ.get("ATLAS_WORKSPACE"):
+        base = Path(os.environ["ATLAS_WORKSPACE"]).expanduser()
+    elif _chosen_workspace():
+        base = Path(_chosen_workspace())
+    else:
+        old = Path.home() / "Documents" / "Atlas"  # where Atlas always kept it: an existing folder stays put
+        base = old if old.is_dir() else documents_dir() / "Atlas"
     base.mkdir(parents=True, exist_ok=True)
     return base.resolve()
 

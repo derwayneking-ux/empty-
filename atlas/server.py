@@ -216,6 +216,10 @@ class WriteHelpBody(BaseModel):
     kind: str = Field(default="continue", pattern="^(continue|critique)$")
 
 
+class CloudBody(BaseModel):
+    path: str = Field(default="", max_length=400)  # one of the detected cloud folders, or "" for the usual place
+
+
 class TrialBody(BaseModel):
     provider: str = Field(max_length=20)
     model: str = Field(default="", max_length=120, pattern=r"^[A-Za-z0-9._:/@-]*$")
@@ -844,6 +848,40 @@ def create_app(port: int = 8765) -> FastAPI:
             raise HTTPException(500, assistant.redact(f"Atlas could not help with the piece ({type(exc).__name__}). "
                                                       "Your writing is saved and unchanged."))
         return {"kind": body.kind, "text": out.strip()}
+
+    @app.get("/api/cloud")
+    async def cloud_view() -> dict[str, Any]:
+        return {"current": str(workspace()), "folders": builtin.cloud_folders(),
+                "chosen": (data_dir() / "workspace.txt").read_text(encoding="utf-8").strip()
+                if (data_dir() / "workspace.txt").exists() else ""}
+
+    @app.post("/api/cloud")
+    async def cloud_choose(body: CloudBody) -> dict[str, Any]:
+        """Keep Atlas's folder in a cloud folder (it then syncs), or back in the usual place. Files are copied, not
+        moved: nothing is deleted from where they were."""
+        import shutil
+
+        if os.environ.get("ATLAS_WORKSPACE"):
+            raise HTTPException(400, "Atlas's folder is set by ATLAS_WORKSPACE on this computer.")
+        allowed = {f["path"]: f["name"] for f in builtin.cloud_folders()}
+        if body.path and body.path not in allowed:
+            raise HTTPException(400, "Choose one of the cloud folders Atlas found.")
+        old = workspace()
+        target = Path(body.path) / "Atlas" if body.path else None
+        copied = 0
+        if target is not None:
+            target.mkdir(parents=True, exist_ok=True)
+            for f in old.rglob("*"):
+                dest = target / f.relative_to(old)
+                if f.is_file() and not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, dest)
+                    copied += 1
+            write_private(data_dir() / "workspace.txt", str(target))
+        else:
+            (data_dir() / "workspace.txt").unlink(missing_ok=True)
+        audit("cloud.folder", {"to": str(target or "the usual place"), "copied": copied})
+        return {**(await cloud_view()), "copied": copied, "from": str(old)}
 
     @app.post("/api/brains/test")
     async def brain_trial(body: TrialBody) -> dict[str, Any]:

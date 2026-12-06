@@ -368,3 +368,29 @@ def test_three_privacy_levels_and_pinned_facts(tmp_path):
     assert any("insulin" in i["fact"] for i in m.for_ai("groq"))
     with pytest.raises(ToolError):
         m.update("nope", important=True)
+
+
+def test_atlas_folder_in_a_cloud_folder(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("ATLAS_WORKSPACE", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    (tmp_path / "home" / "Dropbox").mkdir(parents=True)
+    monkeypatch.setenv("OneDrive", str(tmp_path / "home" / "OneDrive - Personal"))
+    (tmp_path / "home" / "OneDrive - Personal").mkdir()
+    H = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        first = c.get("/api/cloud").json()
+        assert first["current"].endswith("Atlas") and {f["name"] for f in first["folders"]} >= {"Dropbox", "OneDrive"}
+        (builtin.workspace() / "notes.txt").write_text("keep me", encoding="utf-8")
+        assert c.post("/api/cloud", headers=H, json={"path": str(tmp_path / "elsewhere")}).status_code == 400
+        r = c.post("/api/cloud", headers=H, json={"path": str(tmp_path / "home" / "Dropbox")}).json()
+        assert r["current"] == str((tmp_path / "home" / "Dropbox" / "Atlas").resolve()) and r["copied"] == 1
+        assert (tmp_path / "home" / "Dropbox" / "Atlas" / "notes.txt").read_text(encoding="utf-8") == "keep me"
+        assert (builtin.Path(r["from"]) / "notes.txt").exists()  # the old copy is kept
+        back = c.post("/api/cloud", headers=H, json={"path": ""}).json()
+        assert back["current"] == r["from"]

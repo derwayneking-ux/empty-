@@ -1036,7 +1036,24 @@ function loadSettings() {
   loadUsage();
   loadTrust();
   loadTelegram();
+  loadCloud();
 }
+async function loadCloud() {
+  try {
+    const c = await api("/api/cloud");
+    $("cloud-now").textContent = "Now: " + c.current;
+    $("cloud-choice").replaceChildren(el("option", { value: "", text: "The usual place (Documents)" }),
+      ...c.folders.map((f) => el("option", { value: f.path, text: f.name + " (" + f.path + ")" })));
+    $("cloud-choice").value = c.chosen ? c.chosen.replace(/[\\/]Atlas$/, "") : "";
+  } catch { /* offline */ }
+}
+$("cloud-save").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/cloud", { method: "POST", body: { path: $("cloud-choice").value } });
+    settingsMsg("Atlas's folder is now " + r.current + (r.copied ? " (" + r.copied + " files copied; the old ones are kept)." : "."));
+    loadCloud();
+  } catch (e) { settingsMsg(e.message, true); }
+});
 async function loadTelegram() {
   try {
     const t = await api("/api/telegram");

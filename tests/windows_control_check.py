@@ -110,4 +110,15 @@ from atlas import tray  # noqa: E402
 icon = step("the tray icon starts", lambda: tray.start("http://127.0.0.1:9", lambda: None))
 step("it is shown in the notification area", lambda: wait_for_window_free(lambda: icon.visible, 10))
 step("it stops cleanly", lambda: icon.stop())
+from atlas import builtin  # noqa: E402
+
+docs = step("Windows says where Documents is", lambda: str(builtin.documents_dir()))
+import subprocess  # noqa: E402
+
+ps = subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('MyDocuments')"],
+                    capture_output=True, text=True).stdout.strip()
+if os.path.normcase(os.path.normpath(docs)) != os.path.normcase(os.path.normpath(ps)):
+    print(f"FAIL Atlas found Documents at {docs}, Windows says {ps}")
+    sys.exit(1)
+step("cloud folders found on this runner", lambda: builtin.cloud_folders() or "none")
 print("WINDOWS CONTROL CHECK PASSED")

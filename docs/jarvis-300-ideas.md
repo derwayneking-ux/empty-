@@ -5,12 +5,12 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 124 |
+| 🆕 New this session | 125 |
 | ◐ Partly | 35 |
-| ⏳ Not yet (free to build) | 33 |
-| 💻 Needs your laptop or hardware | 14 |
-| 💲 Paid: not without your OK | 3 |
-| ✗ Not for Atlas | 5 |
+| ⏳ Not yet (free to build) | 17 |
+| 💻 Needs your laptop or hardware | 24 |
+| 💲 Paid: not without your OK | 5 |
+| ✗ Not for Atlas | 8 |
 
 ## Part 1
 
@@ -27,7 +27,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
 | 10 | Manual update check. | ⏳ Not yet (free to build) |  |
 | 11 | Finish and test call mode. | ◐ Partly |  |
-| 12 | "Hey JARVIS" | ⏳ Not yet (free to build) |  |
+| 12 | "Hey JARVIS" | 💻 Needs your laptop or hardware | an always-on wake word needs a microphone listening all day on your PC (and your OK); push to talk is built |
 | 13 | Barge-in. | ◐ Partly |  |
 | 14 | Streaming speech. | 🆕 New this session | spoken sentence by sentence |
 | 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
@@ -42,7 +42,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 24 | Window layouts by voice. | 🆕 New this session | window_arrange and window_layout; checked with Notepad on Windows in CI |
 | 25 | Screenshots and screen recording on command. | ◐ Partly |  |
 | 26 | Named macros. | ✅ In Atlas, tested | workflows |
-| 27 | Read my notifications. | ⏳ Not yet (free to build) |  |
+| 27 | Read my notifications. | 💻 Needs your laptop or hardware | reading Windows notifications needs a permission you give on your own PC (UserNotificationListener) |
 | 28 | Install apps by voice. | ✅ In Atlas, tested | winget, asks first |
 | 29 | Tidy a folder with undo. | ✅ In Atlas, tested | duplicates, move, undo |
 | 30 | "Why is my laptop slow?" | ✅ In Atlas, tested | system_diagnose |
@@ -158,7 +158,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A36 | A manager for long missions. | ✅ In Atlas, tested |  |
 | A37 | Speak the standard agent language (MCP). | ✅ In Atlas, tested | MCP |
 | A38 | A different brain for each agent. | ◐ Partly |  |
-| A39 | Each agent in its own sandbox. | ⏳ Not yet (free to build) |  |
+| A39 | Each agent in its own sandbox. | ✗ Not for Atlas | Atlas's agents run no code of their own, only Atlas's tools, each asking first |
 | A40 | See who's doing what. | ◐ Partly |  |
 | A41 | A live snapshot of your computer. | ✅ In Atlas, tested | system status |
 | A42 | App knowledge cards. | ⏳ Not yet (free to build) |  |
@@ -167,19 +167,19 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A45 | Knows what changed today. | 🆕 New this session | Today so far on Home, from the activity log |
 | A46 | "When this happens, do that." | 🆕 New this session | triggers: when a watch changes, a mission ends, a reminder is due or a file arrives (see A160) |
 | A47 | "Summarise this" | 🆕 New this session |  |
-| A48 | Run untrusted scripts in a sandbox. | ⏳ Not yet (free to build) |  |
+| A48 | Run untrusted scripts in a sandbox. | 💻 Needs your laptop or hardware | needs Windows Sandbox (Windows Pro) on your PC |
 | A49 | Knows its hardware. | ✅ In Atlas, tested |  |
 | A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
 | A51 | Combine the screen's structure with vision. | ✅ In Atlas, tested |  |
 | A52 | Numbered-box clicking. | 🆕 New this session | numbered controls from UI Automation, pressed by number |
 | A53 | Built-in text reading (OCR). | ◐ Partly |  |
-| A54 | Knows when you're at the desk (off by default). | ⏳ Not yet (free to build) |  |
+| A54 | Knows when you're at the desk (off by default). | 💻 Needs your laptop or hardware | needs your camera, on your PC, off by default |
 | A55 | Hand gestures. | ✗ Not for Atlas |  |
-| A56 | Only your voice can approve. | ⏳ Not yet (free to build) |  |
+| A56 | Only your voice can approve. | 💻 Needs your laptop or hardware | voice biometrics need your own voice recorded on your PC |
 | A57 | Hears household sounds you care about. | ✗ Not for Atlas |  |
 | A58 | Reads receipts, forms and handwriting. | ◐ Partly |  |
 | A59 | Understands video clips. | ⏳ Not yet (free to build) |  |
-| A60 | Clean audio in noisy rooms. | ⏳ Not yet (free to build) |  |
+| A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
 | A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
 | A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
 | A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
@@ -187,7 +187,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |
 | A66 | A different voice for each agent. | 🆕 New this session | script_read gives each character its own voice |
 | A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
-| A68 | JARVIS in meetings. | ⏳ Not yet (free to build) |  |
+| A68 | JARVIS in meetings. | 💻 Needs your laptop or hardware | joining meetings needs your meeting apps and accounts |
 | A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
 | A70 | Voice shortcuts with no thinking delay. | 🆕 New this session | instant commands, no AI asked |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
@@ -210,9 +210,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A88 | Use your graphics card. | 💻 Needs your laptop or hardware |  |
 | A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
 | A90 | Private mode switch. | 🆕 New this session | private conversation: nothing kept or remembered |
-| A91 | Tool forge. | ⏳ Not yet (free to build) |  |
+| A91 | Tool forge. | ✗ Not for Atlas | Atlas never runs code an AI wrote; MCP servers add tools instead |
 | A92 | Turn any web API into tools. | ◐ Partly |  |
-| A93 | Script library. | ⏳ Not yet (free to build) |  |
+| A93 | Script library. | ✗ Not for Atlas | Atlas never runs scripts an AI wrote; saved workflows replay missions instead |
 | A94 | Plug in existing MCP tools. | ✅ In Atlas, tested |  |
 | A95 | Tools that document themselves. | ✅ In Atlas, tested |  |
 | A96 | Tool report card. | ✅ In Atlas, tested |  |
@@ -230,9 +230,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A108 | Business research templates. | 🆕 New this session | research templates: competitors, swot, market, pricing, suppliers, customers |
 | A109 | Citations in any style. | 🆕 New this session |  |
 | A110 | Long-report writer. | ✅ In Atlas, tested |  |
-| A111 | "Watch me do this." | ⏳ Not yet (free to build) |  |
+| A111 | "Watch me do this." | 💻 Needs your laptop or hardware | recording what you do needs your desktop; workflows can be saved from missions |
 | A112 | Turn a demonstration into a reusable skill. | ◐ Partly |  |
-| A113 | Learn when you take over. | ⏳ Not yet (free to build) |  |
+| A113 | Learn when you take over. | 💻 Needs your laptop or hardware | learning from you taking over needs your desktop sessions |
 | A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
 | A115 | Write in your style. | 🆕 New this session | style measured by Atlas, then written to |
 | A116 | Learns your best hours. | 🆕 New this session | best hours in the weekly review |
@@ -244,7 +244,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
 | A123 | Find buttons even after they're renamed. | ◐ Partly |  |
 | A124 | Never type into the wrong window. | ✅ In Atlas, tested |  |
-| A125 | Pauses the moment you touch the mouse. | ⏳ Not yet (free to build) |  |
+| A125 | Pauses the moment you touch the mouse. | 💻 Needs your laptop or hardware | watching your mouse during control needs your desktop to test safely |
 | A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
 | A127 | Precise browser control. | ◐ Partly |  |
 | A128 | Handles common pop-ups by asking you. | 🆕 New this session | popups_list reads message and buttons; pressing asks; real message box in CI |
@@ -273,7 +273,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A151 | Smart home. | 🆕 New this session | Home Assistant: devices and switching; locks and scripts left out |
 | A152 | Music control. | 🆕 New this session | media keys: play, next, volume, mute |
 | A153 | GitHub. | ◐ Partly |  |
-| A154 | Cloud files. | ⏳ Not yet (free to build) |  |
+| A154 | Cloud files. | 🆕 New this session | Atlas's folder can live in OneDrive, Dropbox or Google Drive |
 | A155 | Chat with JARVIS on Telegram. | 🆕 New this session | your own bot, paired by code; no refuses, yes only for lookups |
 | A156 | Contacts. | ✅ In Atlas, tested |  |
 | A157 | Weather and travel. | 🆕 New this session | weather with backups |
@@ -281,12 +281,12 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A159 | Social media drafts. | 🆕 New this session | social_drafts: limits checked by Atlas, never posted |
 | A160 | Triggers from other services. | 🆕 New this session | triggers: watch, mission, reminder, inbox; steps still ask |
 | A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
-| A162 | Script to animatic. | ⏳ Not yet (free to build) |  |
+| A162 | Script to animatic. | 💲 Paid: not without your OK | a picture per shot needs an image model: a paid service or a strong graphics card |
 | A163 | A cast of character voices. | 🆕 New this session | script_read: a voice per character |
 | A164 | Audiobook production. | 🆕 New this session | audiobook_make: Windows voices, a file per chapter |
 | A165 | Music under narration. | ⏳ Not yet (free to build) |  |
 | A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
-| A167 | Consistent illustration style for kids' books. | ⏳ Not yet (free to build) |  |
+| A167 | Consistent illustration style for kids' books. | 💲 Paid: not without your OK | needs an image model: a paid service or a strong graphics card |
 | A168 | Translation and dubbing. | ⏳ Not yet (free to build) |  |
 | A169 | An honest creative critic. | 🆕 New this session | critique: told not to flatter, quotes, line notes |
 | A170 | Launch kit for each release. | 🆕 New this session | launch_kit: blurb, email, press note, posts, checklist |
