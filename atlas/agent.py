@@ -42,7 +42,7 @@ GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", 
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
                  "todo_done", "conversations_search", "knowledge_search", "knowledge_links", "decision_record",
-                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "home_devices", "home_control", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
+                 "reminder_list", "undo_last", "files_restore", "style_learn", "write_like_me", "clipboard_history", "clipboard_copy", "home_devices", "home_control", "trigger_add", "trigger_remove", "story_add", "story_event", "story_show",
                  "story_timeline", "story_check"}
 # Guesses at the next step, from what Atlas just did: offered as buttons under the answer, never done by themselves
 NEXT_STEPS = {
@@ -213,6 +213,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "script_read": lambda: f"Read {args.get('source') or 'the script'} aloud with a cast of Windows voices into one audio file.",
         "window_arrange": lambda: f"Move the window \"{args.get('title', '?')}\" to {args.get('position', '?')}.",
         "window_layout": lambda: f"Arrange {', '.join(map(str, args.get('titles') or [])) or 'windows'} {args.get('layout', '')}.",
+        "clipboard_copy": lambda: (f"Put item {args.get('number')} from your clipboard history on the clipboard." if args.get('number')
+                                   else f"Put {len(str(args.get('text', '')))} characters on the clipboard."),
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
     return plain() if plain else f"Run {tool}."

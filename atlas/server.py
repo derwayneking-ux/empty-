@@ -12,6 +12,7 @@ import base64
 import binascii
 import json
 import os
+import sys
 import re
 import time
 from contextlib import asynccontextmanager
@@ -39,6 +40,7 @@ from .library import build_library_tools
 from .covers import build_cover_tools
 from .home import build_home_tools
 from .audiobook import build_audio_tools
+from .clipboard import ClipboardHistory, build_clipboard_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
 from .extras import Guardian, build_extra_tools
@@ -158,6 +160,7 @@ class SettingsBody(BaseModel):
     home_place: str | None = Field(default=None, max_length=120)
     guest: bool | None = None
     proactivity: str | None = Field(default=None, pattern="^(quiet|normal|eager)$")
+    clipboard_history: bool | None = None
     daily_token_cap: int | None = Field(default=None, ge=0, le=1_000_000_000)
     daily_limits: dict[str, int] | None = None
     prices: dict[str, float] | None = None
@@ -349,6 +352,18 @@ async def _lifespan(app: FastAPI):
     btask = asyncio.get_running_loop().create_task(backups_daily())
     app.state.loop = asyncio.get_running_loop()
 
+    async def clipboard_watch():  # only while clipboard history is on (Windows)
+        while True:
+            await asyncio.sleep(1.5)
+            clip = getattr(app.state, "clipboard", None)
+            if clip is None or sys.platform != "win32":
+                continue
+            try:
+                clip.poll()
+            except Exception:  # noqa: BLE001
+                pass
+    ctask = asyncio.get_running_loop().create_task(clipboard_watch())
+
     async def inbox_watch():
         while True:
             await asyncio.sleep(60)
@@ -371,6 +386,7 @@ async def _lifespan(app: FastAPI):
     btask.cancel()
     ttask.cancel()
     itask.cancel()
+    ctask.cancel()
     for t in (task, wtask):
         if t:
             t.cancel()
@@ -457,6 +473,9 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_cover_tools())
     tools.update(build_home_tools(lambda: state["settings"]))
     tools.update(build_audio_tools())
+    clip = ClipboardHistory(lambda: bool(state["settings"].clipboard_history) and not state["settings"].guest)
+    app.state.clipboard = clip
+    tools.update(build_clipboard_tools(clip))
     alerts: list[dict[str, Any]] = []
 
     def alert(msg: str, kind: str = "safety") -> None:

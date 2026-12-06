@@ -108,6 +108,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control
+    {"group": "Computer control", "name": "Clipboard history (opt-in): the last 50 texts you copied, to find and copy again",
+     "status": "tested", "note": "In memory only, forgotten when Atlas stops or you turn it off; copies a password "
+     "manager marks private, and text that looks like a password or key, are never kept.",
+     "test": "test_clipboard.py; windows_clipboard_check.py (real Windows clipboard, in CI)"},
     {"group": "Computer control", "name": "Window layouts: snap a window to a half or quarter, center, maximize; side by side, stacked or four at once",
      "status": "tested", "note": "Each move asks. Checked on a real Windows desktop with Notepad in CI.",
      "test": "test_computer.py::test_window_positions_fill_the_work_area; windows_control_check.py"},

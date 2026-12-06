@@ -118,6 +118,7 @@ class Settings:
     guest: bool = False           # guest mode: someone else uses the computer; personal things are off limits
     proactivity: str = "normal"   # quiet, normal or eager: how forward Atlas is with suggestions and alerts
     trusted_lookups: list[str] = field(default_factory=list)  # read-only lookups the user lets run without asking
+    clipboard_history: bool = False  # keep the last copied texts, in memory only (Windows)
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     daily_token_cap: int = 0      # tokens a day the paid brains may use (Claude, OpenAI, OpenRouter); 0 = no cap
@@ -191,7 +192,7 @@ class Settings:
             "verify_answers": self.verify_answers, "simulate": self.simulate,
             "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
-            "trusted_lookups": self.trusted_lookups, "home_url": self.home_url, "home_token_set": bool(self.home_token),
+            "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "home_url": self.home_url, "home_token_set": bool(self.home_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 93 |
+| 🆕 New this session | 94 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 46 |
+| ⏳ Not yet (free to build) | 45 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -38,7 +38,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
 | 21 | Ready-made skills for your main apps. | ◐ Partly |  |
 | 22 | Find any file by describing it. | ✅ In Atlas, tested | files_find |
-| 23 | Clipboard history. | ⏳ Not yet (free to build) |  |
+| 23 | Clipboard history. | 🆕 New this session | opt-in, memory only, never passwords; real Windows check in CI |
 | 24 | Window layouts by voice. | 🆕 New this session | window_arrange and window_layout; checked with Notepad on Windows in CI |
 | 25 | Screenshots and screen recording on command. | ◐ Partly |  |
 | 26 | Named macros. | ✅ In Atlas, tested | workflows |

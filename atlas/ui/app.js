@@ -981,6 +981,7 @@ function loadSettings() {
   $("s-guest").checked = !!settings.guest;
   $("s-proactivity").value = settings.proactivity || "normal";
   $("s-ack").checked = store.get("atlas.ack", "") === "1";
+  $("s-clipboard").checked = !!settings.clipboard_history;
   $("s-home-url").value = settings.home_url || "";
   $("s-home-state").textContent = settings.home_url ? (settings.home_token_set ? "Set up, with a token." : "No token yet.") : "Not set up.";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
@@ -1054,6 +1055,8 @@ $("s-home-assistant-save").addEventListener("click", async () => {
     await refreshStatus(); loadSettings(); settingsMsg("Home Assistant saved.");
   } catch (e) { settingsMsg(e.message, true); }
 });
+$("s-clipboard").addEventListener("change", () => saveSettings({ clipboard_history: $("s-clipboard").checked },
+  $("s-clipboard").checked ? "Clipboard history on (in memory only)." : "Clipboard history off and forgotten."));
 $("s-ack").addEventListener("change", () => { store.set("atlas.ack", $("s-ack").checked ? "1" : ""); settingsMsg("Saved."); });
 $("s-proactivity").addEventListener("change", () => saveSettings({ proactivity: $("s-proactivity").value },
   { quiet: "Atlas will keep quiet.", normal: "Suggestions will wait on Home.", eager: "Atlas will speak up once a day." }[$("s-proactivity").value]));
