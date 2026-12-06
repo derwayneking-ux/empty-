@@ -41,6 +41,13 @@ def call(method: str, path: str, body: dict | None = None, timeout: float = 900)
 def check(name: str, ok: bool, detail: str) -> None:
     results.append((name, ok, detail))
     print(f"{'PASS' if ok else 'FAIL'} {name}: {detail}", flush=True)
+    if not ok:  # what the model actually sent and got back, from Atlas's activity log
+        try:
+            rows = [r for r in call("GET", "/api/activity") if r["action"] in ("tool.run", "tool.done", "approval.denied")]
+            for r in rows[:6][::-1]:
+                print(f"     {r['action']}: {json.dumps(r['detail'])[:400]}", flush=True)
+        except Exception as exc:  # noqa: BLE001 - details are a bonus
+            print(f"     (no activity: {exc})", flush=True)
 
 
 def chat_with_approvals(text: str, allow: bool | None) -> tuple[dict, list[dict]]:

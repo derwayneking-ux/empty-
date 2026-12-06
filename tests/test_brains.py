@@ -304,3 +304,21 @@ def test_answers_from_the_web_carry_their_real_links(tmp_path, monkeypatch):
         answer = out["r"].json()["answer"]
     # the model named its source but gave no link: Atlas adds the one the search really returned
     assert answer.endswith("— Atlas: sources: https://en.wikipedia.org/wiki/Boiling_point")
+
+
+def test_wrapped_or_misnamed_arguments_are_repaired():
+    from atlas.tools import _obj, repair_args
+
+    s = {"type": "string"}
+    contact = _obj({"name": s, "phone": s, "email": s, "note": s}, ["name"])
+    assert repair_args(contact, {"contact": {"name": "Sam Rivera", "phone": "+1 555 0100"}}) == \
+        {"name": "Sam Rivera", "phone": "+1 555 0100"}
+    assert repair_args(contact, {"parameters": {"first_name": "Sam", "last_name": "Rivera"}})["name"] == "Sam Rivera"
+    assert repair_args(contact, {"name": "Sam", "email": "null", "note": "None"}) == {"name": "Sam"}
+    assert repair_args(contact, {"name": "Sam", "contact": {"name": "Not this"}}) == {"name": "Sam"}  # right names win
+    event = _obj({"title": s, "when": s, "minutes": {"type": "number"}}, ["title", "when"])
+    assert repair_args(event, {"event": {"title": "Lunch", "when": "tomorrow 1pm"}, "minutes": 60}) == \
+        {"minutes": 60, "title": "Lunch", "when": "tomorrow 1pm"}
+    mcp = _obj({"server": s, "tool": s, "arguments": {"type": "object"}}, ["server", "tool"])
+    assert repair_args(mcp, {"server": "x", "tool": "y", "arguments": {"a": 1}})["arguments"] == {"a": 1}  # kept as is
+    assert repair_args(contact, "not a dict") == {}

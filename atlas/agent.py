@@ -13,7 +13,7 @@ from typing import Any, Callable
 from . import brains, builtin, llm, talkstyle
 from .config import PROVIDERS, Settings
 from .security import TRUSTABLE, Risk, must_ask, needs_approval, redact
-from .tools import Tool, ToolError
+from .tools import repair_args, Tool, ToolError
 
 MAX_STEPS = 12
 
@@ -300,6 +300,7 @@ class Assistant:
         tool = self.tools.get(name)
         if tool is None:
             return f"There is no tool called {name}.", True
+        args = repair_args(tool.parameters, args)  # before the permission check: what is approved is what runs
         try:
             risk = tool.risk(args)
         except Exception as exc:  # noqa: BLE001 - a broken risk check must never let the call through
@@ -322,6 +323,7 @@ class Assistant:
             out, failed = str(exc), True
         except Exception as exc:  # noqa: BLE001
             out, failed = f"The tool failed: {type(exc).__name__}: {exc}", True
+        self.audit("tool.done", {"tool": name, "ok": not failed, "output": str(out)[:300]})
         if self.record is not None:
             self.record.note(name, not failed)  # learning which tools work
         return out, failed

@@ -34,3 +34,28 @@ class Tool:
 
 def _obj(props: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+
+
+NULLS = {"null", "none", "undefined", "n/a", ""}
+
+
+def repair_args(parameters: dict, args: dict) -> dict:
+    """Small AI brains often wrap or misname arguments: {"contact": {"name": ...}}, {"parameters": {...}},
+    "first_name" + "last_name", or "null" for a value they do not have. Bring them back to the tool's own names. Only
+    names the tool knows are filled in, and nothing the brain gave under a right name is replaced."""
+    if not isinstance(args, dict):
+        return {}
+    props = (parameters or {}).get("properties") or {}
+    out = {k: v for k, v in args.items() if not (isinstance(v, str) and v.strip().lower() in NULLS and k in props)}
+    for _ in range(2):  # nested one or two levels deep
+        for k, v in list(out.items()):
+            if isinstance(v, dict) and k not in props or (isinstance(v, dict) and props.get(k, {}).get("type") == "string"):
+                out.pop(k)
+                for kk, vv in v.items():
+                    out.setdefault(kk, vv)
+    if "name" in props and not out.get("name"):
+        first = out.get("first_name") or out.get("firstName") or out.get("given_name") or ""
+        last = out.get("last_name") or out.get("lastName") or out.get("family_name") or out.get("surname") or ""
+        if first or last:
+            out["name"] = f"{first} {last}".strip()
+    return out
