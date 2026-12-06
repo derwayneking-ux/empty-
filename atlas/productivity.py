@@ -492,6 +492,8 @@ def build_productivity_tools(reminders: Reminders, ask_ai: Callable[[str, str], 
         lines.append("Reminders in the next 24 hours: " + ("; ".join(f"{when_text(r['due'])} {r['text']}" for r in soon)
                                                            if soon else "none."))
         extra = briefing_extra()
+        if hasattr(extra, "__await__"):
+            extra = await extra
         if extra:
             lines.append(extra)
         return ToolResult(True, "\n".join(lines))

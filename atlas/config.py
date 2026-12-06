@@ -112,6 +112,9 @@ class Settings:
     simulate: bool = False        # simulation mode: describe what would be done instead of doing anything that asks
     mail: dict[str, Any] = field(default_factory=dict)  # outgoing mail server: host, port, security, user, from_addr
     mail_password: str = ""       # stored protected, like the AI keys
+    quiet_start: str = ""         # quiet hours, "22:00" to "07:00": reminders and alerts wait; "" = off
+    quiet_end: str = ""
+    home_place: str = ""          # for the weather in the daily briefing (looked up online); "" = none
 
     # ------------------------------------------------------------------ files
     @classmethod
@@ -166,9 +169,22 @@ class Settings:
             "assistant_name": self.assistant_name, "call_me": self.call_me, "talk_style": self.talk_style,
             "provider": self.provider, "model": self.model, "voice_replies": self.voice_replies,
             "verify_answers": self.verify_answers, "simulate": self.simulate,
+            "quiet_start": self.quiet_start, "quiet_end": self.quiet_end, "quiet_now": quiet_now(self),
+            "home_place": self.home_place,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),
             "active_provider": active, "active_model": self.active_model(),
             "providers": [{"id": k, "label": v["label"], "default_model": v["model"], "key_url": v["key_url"],
                            "has_key": bool(self.key_for(k))} for k, v in PROVIDERS.items()],
             "data_dir": str(data_dir()),
         }
+
+
+def quiet_now(s: "Settings", now: "datetime | None" = None) -> bool:
+    """Inside the quiet hours (which may run past midnight)?"""
+    from datetime import datetime
+
+    if not (s.quiet_start and s.quiet_end):
+        return False
+    t = (now or datetime.now()).strftime("%H:%M")
+    a, b = s.quiet_start.zfill(5), s.quiet_end.zfill(5)
+    return a <= t < b if a < b else (t >= a or t < b)

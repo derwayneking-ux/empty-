@@ -201,7 +201,13 @@ CURRENCY = [Source("Frankfurter (European Central Bank rates)", _fx_frankfurter)
 _CODES = {"dollar": "USD", "dollars": "USD", "usd": "USD", "$": "USD", "euro": "EUR", "euros": "EUR", "€": "EUR",
           "pound": "GBP", "pounds": "GBP", "sterling": "GBP", "£": "GBP", "yen": "JPY", "¥": "JPY", "rupee": "INR",
           "rupees": "INR", "yuan": "CNY", "renminbi": "CNY", "franc": "CHF", "francs": "CHF", "won": "KRW",
-          "peso": "MXN", "pesos": "MXN", "real": "BRL", "reais": "BRL", "rand": "ZAR", "krona": "SEK", "krone": "NOK"}
+          "peso": "MXN", "pesos": "MXN", "real": "BRL", "reais": "BRL", "rand": "ZAR", "krona": "SEK", "krone": "NOK",
+          # the Caribbean
+          "tt dollars": "TTD", "tt dollar": "TTD", "tt$": "TTD", "trini dollars": "TTD", "trinidad dollars": "TTD",
+          "jamaican dollars": "JMD", "jamaican dollar": "JMD", "j$": "JMD", "barbados dollars": "BBD",
+          "bajan dollars": "BBD", "bds$": "BBD", "ec dollars": "XCD", "eastern caribbean dollars": "XCD", "ec$": "XCD",
+          "guyana dollars": "GYD", "guyanese dollars": "GYD", "bahamian dollars": "BSD", "belize dollars": "BZD",
+          "cayman dollars": "KYD", "us dollars": "USD", "us$": "USD", "euros": "EUR"}
 
 
 def currency_code(text: str) -> str:
@@ -305,7 +311,14 @@ COUNTRIES = {"uk": "GB", "united kingdom": "GB", "britain": "GB", "great britain
              "japan": "JP", "south korea": "KR", "korea": "KR", "china": "CN", "india": "IN", "brazil": "BR",
              "mexico": "MX", "argentina": "AR", "south africa": "ZA", "nigeria": "NG", "kenya": "KE", "egypt": "EG",
              "jamaica": "JM", "philippines": "PH", "singapore": "SG", "indonesia": "ID", "turkey": "TR",
-             "ukraine": "UA", "russia": "RU"}
+             "ukraine": "UA", "russia": "RU",
+             # the Caribbean
+             "trinidad": "TT", "tobago": "TT", "trinidad and tobago": "TT", "t&t": "TT", "tt": "TT",
+             "barbados": "BB", "bahamas": "BS", "the bahamas": "BS", "guyana": "GY", "belize": "BZ", "grenada": "GD",
+             "st lucia": "LC", "saint lucia": "LC", "st vincent": "VC", "saint vincent": "VC", "dominica": "DM",
+             "antigua": "AG", "antigua and barbuda": "AG", "st kitts": "KN", "saint kitts": "KN", "suriname": "SR",
+             "haiti": "HT", "dominican republic": "DO", "cuba": "CU", "puerto rico": "PR", "aruba": "AW",
+             "curacao": "CW", "curaçao": "CW", "cayman islands": "KY", "bermuda": "BM"}
 
 
 def country_code(text: str) -> str:

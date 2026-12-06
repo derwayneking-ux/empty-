@@ -37,7 +37,7 @@ from .knowledge import (Benchmark, Contacts, Decisions, ToolRecord, Workflows, b
                         proposals, vault_search)
 from .security import Risk
 from .tools import Tool, ToolResult, _obj
-from .config import PROVIDERS, Settings, data_dir, write_private
+from .config import PROVIDERS, Settings, data_dir, quiet_now, write_private
 from .llm import LLMError
 from .mcp import PRESETS, McpError, McpRegistry, build_mcp_tools, preset_config
 from .security import redact
@@ -134,6 +134,9 @@ class SettingsBody(BaseModel):
     voice_replies: bool | None = None
     verify_answers: bool | None = None
     simulate: bool | None = None
+    quiet_start: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
+    quiet_end: str | None = Field(default=None, pattern=r"^$|^([01]?\d|2[0-3]):[0-5]\d$")
+    home_place: str | None = Field(default=None, max_length=120)
 
 
 class KeyBody(BaseModel):
@@ -267,7 +270,18 @@ def create_app(port: int = 8765) -> FastAPI:
             missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit, plan_hints)
         return missions_box["m"]
 
-    def briefing_extra() -> str:
+    async def briefing_extra() -> str:
+        weather_line = ""
+        if settings().home_place and not state["stopped"]:  # the home place in Settings is the consent to look it up
+            try:
+                from . import sources
+
+                weather_line = "\n" + (await sources.weather(settings().home_place)).split("\n(")[0]
+            except ToolError as exc:
+                weather_line = f"\nWeather for {settings().home_place}: not available ({exc})"
+        return await asyncio.to_thread(_briefing_rest) + weather_line
+
+    def _briefing_rest() -> str:
         bad = [f"{f['check']}: {f['found']}" for f in diagnose() if f["level"] != "ok"]
         open_ = [f"{m['objective'][:80]} ({m['status']})" for m in missions().all()
                  if m["status"] in ("running", "planning", "interrupted", "stopped")]
@@ -443,6 +457,8 @@ def create_app(port: int = 8765) -> FastAPI:
 
     @app.get("/api/reminders/due")
     async def reminders_due() -> list[dict[str, Any]]:
+        if quiet_now(settings()):  # quiet hours: they wait, and come when the quiet hours end
+            return []
         return [r | {"when": when_text(r["due"])} for r in reminders.due()]
 
     @app.post("/api/reminders/{rid}/done")
@@ -545,6 +561,8 @@ def create_app(port: int = 8765) -> FastAPI:
 
     @app.get("/api/alerts")
     async def alerts_due() -> list[dict[str, Any]]:
+        if quiet_now(settings()):  # quiet hours: alerts wait too
+            return []
         out = list(alerts)
         alerts.clear()
         return out

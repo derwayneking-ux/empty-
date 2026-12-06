@@ -490,3 +490,47 @@ def test_stop_everything_and_unlock(tmp_path, monkeypatch):
         assert c.post("/api/unlock", headers=h).json() == {"stopped": False}
         assert c.get("/api/health").json()["stopped"] is False
         assert asyncio.run(again.state.assistant.run_tool("time_now", {}))[1] is False
+
+
+def test_quiet_hours_hold_reminders_and_alerts(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from fastapi.testclient import TestClient
+
+    from atlas import config
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    s = config.Settings(quiet_start="22:00", quiet_end="07:00")
+    assert config.quiet_now(s, datetime(2026, 12, 6, 23, 30)) and config.quiet_now(s, datetime(2026, 12, 6, 6, 59))
+    assert not config.quiet_now(s, datetime(2026, 12, 6, 7, 0)) and not config.quiet_now(s, datetime(2026, 12, 6, 12, 0))
+    assert not config.quiet_now(config.Settings(), datetime(2026, 12, 6, 23, 30))  # none set: never quiet
+    day = config.Settings(quiet_start="13:00", quiet_end="14:00")
+    assert config.quiet_now(day, datetime(2026, 12, 6, 13, 30)) and not config.quiet_now(day, datetime(2026, 12, 6, 14, 1))
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        assert c.post("/api/settings", json={"quiet_start": "25:00", "quiet_end": "07:00"}, headers=h).status_code == 422
+        now = datetime.now()
+        # quiet hours around now: a due reminder waits
+        start, end = f"{(now.hour - 1) % 24:02d}:00", f"{(now.hour + 2) % 24:02d}:00"
+        assert c.post("/api/settings", json={"quiet_start": start, "quiet_end": end}, headers=h).json()["quiet_now"]
+        from atlas import productivity  # a reminder already due, in the store the app reads
+        rem = productivity.Reminders(tmp_path / "data" / "reminders.json")
+        rem.add("stretch", "in 1 minutes")
+        items = rem.all()
+        items[0]["due"] = 0
+        rem._save(items)
+        assert c.get("/api/reminders/due", headers=h).json() == []
+        # quiet hours over: it comes
+        assert c.post("/api/settings", json={"quiet_start": "", "quiet_end": ""}, headers=h).json()["quiet_now"] is False
+        assert [x["text"] for x in c.get("/api/reminders/due", headers=h).json()] == ["stretch"]
+
+
+def test_caribbean_money_and_holidays_are_understood():
+    from atlas import sources
+
+    assert sources.currency_code("TT dollars") == "TTD" and sources.currency_code("j$") == "JMD"
+    assert sources.currency_code("EC dollars") == "XCD" and sources.currency_code("bajan dollars") == "BBD"
+    assert sources.country_code("Trinidad and Tobago") == "TT" and sources.country_code("T&T") == "TT"
+    assert sources.country_code("St Lucia") == "LC" and sources.country_code("Guyana") == "GY"

@@ -315,6 +315,18 @@
           for mistakes; one more AI call per answer)</label>
         <label class="check small"><input type="checkbox" id="s-simulate"> Simulation mode (Atlas describes what it
           would do instead of doing anything that needs your permission)</label>
+        <div class="row">
+          <label class="field">Quiet hours from <input id="s-quiet-start" type="time"></label>
+          <label class="field">to <input id="s-quiet-end" type="time"></label>
+          <button id="s-quiet-save">Save quiet hours</button>
+        </div>
+        <p class="muted small">In quiet hours, reminders and alerts wait until the morning. Leave both empty for none.</p>
+        <div class="row">
+          <label class="field">Home place, for the weather in your daily briefing
+            <input id="s-home" maxlength="120" placeholder="e.g. Port of Spain"></label>
+          <button id="s-home-save">Save</button>
+        </div>
+        <p class="muted small">Atlas looks the weather up online (Open-Meteo) for this place only. Leave empty for none.</p>
       </div>
       <div class="card">
         <h3>Erase my data</h3>

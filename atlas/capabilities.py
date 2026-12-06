@@ -140,6 +140,13 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Chosen from a live survey of 202 free public APIs (142 judged safe): HTTPS, no key, a "
      "trusted operator, nothing privacy-sensitive sent. The survey and a live check of every source run in CI.",
      "test": "test_sources.py::test_the_first_source_that_answers_wins_and_a_failed_one_rests; api_survey.py"},
+    {"group": "Daily", "name": "Quiet hours: reminders and alerts wait until they end", "status": "tested",
+     "note": "Settings: from and to (past midnight works).", "test": "test_app.py::test_quiet_hours_hold_reminders_and_alerts"},
+    {"group": "Daily", "name": "Daily briefing with the weather for your home place", "status": "tested",
+     "note": "Settings: home place. Looked up online only for that place.", "test": "test_sources.py; live: sources_check.py"},
+    {"group": "Sources", "name": "Caribbean money and holidays: TT, Jamaican, EC, Bajan dollars and more; T&T and the islands",
+     "status": "tested", "note": "Rates the ECB does not publish (TTD, JMD) come from the backup source.",
+     "test": "test_app.py::test_caribbean_money_and_holidays_are_understood; live: sources_check.py (USD to JMD)"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "

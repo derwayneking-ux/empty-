@@ -689,6 +689,9 @@ function loadSettings() {
   $("s-model").value = settings.model || "";
   $("s-verify").checked = !!settings.verify_answers;
   $("s-simulate").checked = !!settings.simulate;
+  $("s-quiet-start").value = settings.quiet_start || "";
+  $("s-quiet-end").value = settings.quiet_end || "";
+  $("s-home").value = settings.home_place || "";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();
@@ -702,6 +705,13 @@ $("s-brain-save").addEventListener("click", () => saveSettings({ provider: $("s-
 $("s-verify").addEventListener("change", () => saveSettings({ verify_answers: $("s-verify").checked }));
 $("s-simulate").addEventListener("change", () => saveSettings({ simulate: $("s-simulate").checked },
   $("s-simulate").checked ? "Simulation mode on: nothing that needs permission will run." : "Simulation mode off."));
+$("s-quiet-save").addEventListener("click", () => {
+  const a = $("s-quiet-start").value, b = $("s-quiet-end").value;
+  if (!!a !== !!b) { settingsMsg("Give both times, or leave both empty.", true); return; }
+  saveSettings({ quiet_start: a, quiet_end: b }, a ? `Quiet from ${a} to ${b}.` : "No quiet hours.");
+});
+$("s-home-save").addEventListener("click", () => saveSettings({ home_place: $("s-home").value.trim() },
+  $("s-home").value.trim() ? "Your briefing will include the weather there." : "No weather in the briefing."));
 $("s-voice").addEventListener("change", () => store.set("atlas.voice", $("s-voice").value));
 $("s-rate").addEventListener("change", () => store.set("atlas.rate", $("s-rate").value));
 $("s-voice-test").addEventListener("click", () => speak(`Hello, I am ${settings ? settings.assistant_name : "Atlas"}.`));
