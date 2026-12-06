@@ -175,3 +175,28 @@ a.button:hover, label.button:hover { border-color: var(--blue); }
 .away h3 { margin: 0; }
 .away ul { margin: 8px 0 0; padding-left: 18px; }
 .away .small-btn { margin-left: auto; padding: 4px 10px; }
+
+/* Light theme (Settings), for bright rooms and daytime */
+:root[data-theme="light"] {
+  --bg: #eef3fa; --panel: rgba(255, 255, 255, 0.92); --panel2: rgba(244, 248, 255, 0.95);
+  --border: rgba(40, 90, 170, 0.22); --text: #13213a; --muted: #55657f; --blue: #2563d9; --cyan: #0b8db3; --neon: #12994a;
+}
+:root[data-theme="light"] body { background: var(--bg); }
+:root[data-theme="light"] button.danger, :root[data-theme="light"] .off { color: #b3261e; }
+:root[data-theme="light"] .stopped-banner { color: #7a1a14; }
+:root[data-theme="light"] .msg.formatted a { color: #1a56c4; }
+:root[data-theme="light"] .msg.formatted code { background: rgba(0, 0, 0, 0.06); }
+:root[data-theme="light"] .msg.formatted pre { background: rgba(0, 0, 0, 0.05); }
+input, textarea, select { color: inherit; }
+
+/* Command palette (Ctrl+K) */
+.palette { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; justify-content: center;
+  align-items: flex-start; padding-top: 12vh; z-index: 50; }
+.palette.hidden { display: none; }
+.palette-box { width: min(620px, 90vw); background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); overflow: hidden; }
+.palette-box input { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: 14px 16px;
+  font-size: 1.05em; outline: none; }
+.palette-box ul { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
+.palette-box li { padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+.palette-box li.sel { background: var(--panel2); outline: 1px solid var(--blue); }

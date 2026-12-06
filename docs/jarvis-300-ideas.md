@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 85 |
-| 🆕 New this session | 18 |
+| 🆕 New this session | 20 |
 | ◐ Partly | 53 |
-| ⏳ Not yet (free to build) | 122 |
+| ⏳ Not yet (free to build) | 120 |
 | 💻 Needs your laptop or hardware | 14 |
 | 💲 Paid: not without your OK | 3 |
 | ✗ Not for Atlas | 5 |
@@ -98,8 +98,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 80 | Restore point before big changes. | ◐ Partly |  |
 | 81 | Orb that reacts to your voice. | ⏳ Not yet (free to build) |  |
 | 82 | Mini mode. | ⏳ Not yet (free to build) |  |
-| 83 | Command palette. | ⏳ Not yet (free to build) |  |
-| 84 | Themes. | ⏳ Not yet (free to build) |  |
+| 83 | Command palette. | 🆕 New this session |  |
+| 84 | Themes. | 🆕 New this session |  |
 | 85 | Properly formatted answers. | 🆕 New this session |  |
 | 86 | Mission timeline. | ✅ In Atlas, tested |  |
 | 87 | Accessibility. | ◐ Partly |  |

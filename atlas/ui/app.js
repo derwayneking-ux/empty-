@@ -412,6 +412,48 @@ function approvalCard(a) {
       el("span", { class: "muted small", text: `Risk: ${a.risk}. Waits up to 5 minutes, then counts as no.` })));
 }
 let lastPending = "";
+// ------------------------------------------------------------------ theme
+function applyTheme() { document.documentElement.dataset.theme = store.get("atlas.theme", "dark"); }
+applyTheme();
+$("s-light").addEventListener("change", () => { store.set("atlas.theme", $("s-light").checked ? "light" : "dark"); applyTheme(); });
+
+// ------------------------------------------------------------------ command palette (Ctrl+K)
+const COMMANDS = [
+  ["Go to Home", () => show("home")], ["Go to Chat", () => show("chat")], ["Go to Missions", () => show("missions")],
+  ["Go to Permissions", () => show("approvals")], ["Go to MCP servers", () => show("mcp")], ["Go to Memory", () => show("memory")],
+  ["Go to Capabilities", () => show("capabilities")], ["Go to Activity", () => show("activity")], ["Go to Settings", () => show("settings")],
+  ["New conversation", () => { show("chat"); $("new-chat")?.click(); }],
+  ["Stop everything", () => stopEverything()],
+  ["Switch light or dark theme", () => { store.set("atlas.theme", store.get("atlas.theme", "dark") === "light" ? "dark" : "light"); applyTheme(); }],
+  ["Read answers aloud on or off", () => { $("speak").checked = !$("speak").checked; $("speak").dispatchEvent(new Event("change")); }],
+  ["Back up now", () => { show("settings"); $("backup-now").click(); }],
+  ["Prepare my day", () => askFromPalette("Prepare my day.")],
+  ["What's wrong with my computer?", () => askFromPalette("Find out what's wrong with my computer.")],
+];
+let paletteItems = [], paletteSel = 0;
+function askFromPalette(text) { show("chat"); $("input").value = text; $("composer").requestSubmit(); }
+function renderPalette() {
+  const q = $("palette-input").value.trim().toLowerCase();
+  paletteItems = COMMANDS.filter(([name]) => !q || name.toLowerCase().includes(q));
+  if (q) paletteItems.push([`Ask Atlas: "${$("palette-input").value.trim()}"`, () => askFromPalette($("palette-input").value.trim())]);
+  paletteSel = Math.min(paletteSel, Math.max(paletteItems.length - 1, 0));
+  $("palette-list").replaceChildren(...paletteItems.map(([name, run], i) =>
+    el("li", { class: i === paletteSel ? "sel" : "", text: name, onclick: () => { closePalette(); run(); } })));
+}
+function openPalette() { $("palette").classList.remove("hidden"); $("palette-input").value = ""; paletteSel = 0; renderPalette(); $("palette-input").focus(); }
+function closePalette() { $("palette").classList.add("hidden"); }
+$("palette-input").addEventListener("input", () => { paletteSel = 0; renderPalette(); });
+$("palette-input").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closePalette();
+  else if (e.key === "ArrowDown") { paletteSel = Math.min(paletteSel + 1, paletteItems.length - 1); renderPalette(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { paletteSel = Math.max(paletteSel - 1, 0); renderPalette(); e.preventDefault(); }
+  else if (e.key === "Enter" && paletteItems[paletteSel]) { const run = paletteItems[paletteSel][1]; closePalette(); run(); }
+});
+$("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closePalette(); });
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); openPalette(); }
+});
+
 // ------------------------------------------------------------------ stop everything (the panic button)
 function showStopped(on) {
   $("stopped-banner").classList.toggle("hidden", !on);
@@ -778,6 +820,7 @@ function loadSettings() {
   $("s-quiet-start").value = settings.quiet_start || "";
   $("s-quiet-end").value = settings.quiet_end || "";
   $("s-home").value = settings.home_place || "";
+  $("s-light").checked = store.get("atlas.theme", "dark") === "light";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
   $("speak").checked = !!settings.voice_replies;
   const vs = voices();

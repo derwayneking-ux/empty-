@@ -36,6 +36,12 @@
 
   <main>
     <div class="toasts" id="toasts" aria-live="assertive"></div>
+    <div class="palette hidden" id="palette" role="dialog" aria-label="Command palette">
+      <div class="palette-box">
+        <input id="palette-input" placeholder="Type a command, or anything to ask Atlas… (Esc to close)" autocomplete="off">
+        <ul id="palette-list"></ul>
+      </div>
+    </div>
     <div class="stopped-banner hidden" id="stopped-banner" role="alert">
       <strong>Atlas is stopped.</strong> No mission, tool or watch runs until you unlock it. You can still chat.
       <button id="unlock">Unlock</button>
@@ -331,6 +337,7 @@
           <button id="s-home-save">Save</button>
         </div>
         <p class="muted small">Atlas looks the weather up online (Open-Meteo) for this place only. Leave empty for none.</p>
+        <label class="check small"><input type="checkbox" id="s-light"> Light theme</label>
       </div>
       <div class="card">
         <h3>Erase my data</h3>

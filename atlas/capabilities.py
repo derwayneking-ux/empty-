@@ -168,6 +168,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "Study helper: flashcards and practice questions (CXC, CAPE or any course)", "status": "tested",
      "note": "From notes or a document; saved in Study as a page and an Anki-ready CSV. Quality depends on the brain.",
      "test": "test_life.py::test_study_cards_from_notes_or_a_document"},
+    {"group": "System", "name": "Command palette: Ctrl+K, then type a command or anything to ask", "status": "tested",
+     "note": "", "test": "robot: command palette and theme"},
+    {"group": "System", "name": "Light and dark themes", "status": "tested", "note": "Settings, or the command palette.",
+     "test": "robot: command palette and theme"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "

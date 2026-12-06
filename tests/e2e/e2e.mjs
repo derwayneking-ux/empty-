@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "formatted answers", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -467,6 +467,28 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       if (r.h !== 1 || r.li !== 3 || r.ol !== 1 || r.strong !== 1 || r.td !== 2) throw new Error(`not formatted: ${JSON.stringify(r)}`);
       if (JSON.stringify(r.links) !== JSON.stringify(["https://example.org/x", "https://example.org/y"])) throw new Error(`links: ${r.links}`);
       if (r.live !== 0 || r.pre !== "<b>raw</b>" || !r.text.includes("<img src=x onerror=alert(1)>")) throw new Error("HTML from an answer became live");
+    });
+    await step("command palette and theme", async () => {
+      await page.keyboard.press("Control+K");
+      await page.locator("#palette").waitFor({ state: "visible" });
+      await page.fill("#palette-input", "light or dark");
+      await page.keyboard.press("Enter");
+      await page.locator("#palette").waitFor({ state: "hidden" });
+      const light = await page.evaluate(() => document.documentElement.dataset.theme);
+      const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+      if (light !== "light" || bg !== "#eef3fa") throw new Error(`the theme did not change: ${light} ${bg}`);
+      await page.keyboard.press("Control+K");
+      await page.fill("#palette-input", "light or dark");
+      await page.keyboard.press("Enter");
+      if (await page.evaluate(() => document.documentElement.dataset.theme) !== "dark") throw new Error("could not switch back");
+      await page.keyboard.press("Control+K");  // anything else is asked of Atlas
+      await page.fill("#palette-input", `palette ${round}`);
+      await page.keyboard.press("Enter");
+      await lastAnswer().filter({ hasText: `You said: palette ${round}` }).waitFor();
+      await page.keyboard.press("Control+K");
+      await page.fill("#palette-input", "go to activity");
+      await page.keyboard.press("Enter");
+      await page.locator("#page-activity").waitFor({ state: "visible" });
     });
     await step("stop everything", async () => {
       await page.click("#stop-all");
