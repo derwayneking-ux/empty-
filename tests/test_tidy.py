@@ -28,7 +28,7 @@ def test_what_it_tidies(tmp_path):
     (root / "camera").mkdir()
     ws.mkdir()
     log = root / "activity.log"
-    log.write_text("".join(json.dumps({"n": i, "pad": "x" * 300}) + "\n" for i in range(LOG_KEEP_LINES + 500)), encoding="utf-8")
+    log.write_bytes("".join(json.dumps({"n": i, "pad": "x" * 300}) + "\n" for i in range(LOG_KEEP_LINES + 500)).encode())
     old_shot, new_shot = root / "screenshots" / "old.png", root / "screenshots" / "new.png"
     old_shot.write_bytes(b"x"), new_shot.write_bytes(b"y")
     age(old_shot, 40)

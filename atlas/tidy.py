@@ -39,16 +39,16 @@ def tidy(root: Path, workspace: Path, now: float | None = None) -> dict[str, Any
 
     log = root / "activity.log"
     if log.is_file() and log.stat().st_size > LOG_MAX:
-        lines = log.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+        lines = log.read_bytes().splitlines(keepends=True)  # bytes: the same on Windows (no \r added)
         size, n = 0, 0  # keep the newest lines: at most LOG_KEEP_LINES, and at most half the size limit
         for line in reversed(lines):
-            size += len(line.encode("utf-8"))
+            size += len(line)
             if n >= LOG_KEEP_LINES or size > LOG_MAX // 2:
                 break
             n += 1
         old, keep = lines[:len(lines) - n], lines[len(lines) - n:]
-        (root / "activity.old.log").write_text("".join(old), encoding="utf-8")
-        log.write_text("".join(keep), encoding="utf-8")
+        (root / "activity.old.log").write_bytes(b"".join(old))
+        log.write_bytes(b"".join(keep))
         done["activity_lines_moved"] = len(old)
 
     tmp = [p for p in root.rglob("*.tmp") if p.is_file() and now - p.stat().st_mtime > 3600]
