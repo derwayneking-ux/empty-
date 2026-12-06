@@ -36,6 +36,7 @@ ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and com
               "operator": "You are the computer operator: work the apps carefully, check the screen after each action.",
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 DENIED = "The user did not allow this."
+SOURCE_TOOLS = {"web_search", "web_read", "research_report", "encyclopedia", "news_headlines", "summarize"}
 
 
 def atlas_note(used: list[dict[str, Any]]) -> str:
@@ -354,6 +355,7 @@ class Assistant:
         self.history.append(llm.user_message(text))
         self.transcript.append({"role": "user", "text": text, "at": time.time()})
         used: list[dict[str, Any]] = []
+        links: list[str] = []  # addresses the web tools really returned
         outcomes: list[dict[str, Any]] = []  # with why a tool did not work, for Atlas's own note
         checked = None
         try:
@@ -365,12 +367,16 @@ class Assistant:
                 results = []
                 for call, (out, err) in zip(reply.tool_calls, await self.run_tools(reply.tool_calls)):
                     used.append({"tool": call.name, "ok": not err})
+                    if not err and call.name in SOURCE_TOOLS:
+                        links += [u for u in re.findall(r"https://[^\s<>()\"'\]]+", out) if u not in links]
                     outcomes.append({"tool": call.name, "ok": not err, "denied": out.startswith(DENIED), "why": out[:160]})
                     results.append((call, out, err))
                 self.history.extend(llm.tool_results_messages(kind, results))
             else:
                 reply = llm.Reply("I stopped after several tool steps without finishing. Tell me how to go on.")
             answer = (reply.text or "(no answer)") + atlas_note(outcomes) + exact_results(reply.text or "", outcomes)
+            if links and "http" not in (reply.text or ""):  # the web was used: say where from, with the real links
+                answer += "\n\n— Atlas: sources: " + ", ".join(u.rstrip(".,;:") for u in links[:3])
             if s.verify_answers and reply.text and not reply.stopped:
                 answer, corrected = await brains.self_check(s, provider, text, answer)
                 checked = "corrected" if corrected else "ok"

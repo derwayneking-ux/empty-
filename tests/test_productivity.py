@@ -101,7 +101,8 @@ def test_when_parsing():
             "today at 3pm": (12, 5, 15, 0), "Monday at 2pm": (12, 7, 14, 0), "next friday 10am": (12, 11, 10, 0),
             "December 7 at 1pm": (12, 7, 13, 0), "7 December 13:00": (12, 7, 13, 0), "Dec 7th at 1 p.m.": (12, 7, 13, 0),
             "noon": (12, 5, 12, 0), "tomorrow": (12, 6, 9, 0), "2026-12-07 13:00": (12, 7, 13, 0),
-            "Saturday at 9am": (12, 12, 9, 0), "January 3 at 8:00": (1, 3, 8, 0)}
+            "Saturday at 9am": (12, 12, 9, 0), "January 3 at 8:00": (1, 3, 8, 0),
+            "tomorrow at 13:00;1 hour": (12, 6, 13, 0)}  # a real model's way of saying the length
     for text, (mo, d, h, mi) in said.items():
         got = pr.parse_when(text, now)
         assert (got.month, got.day, got.hour, got.minute) == (mo, d, h, mi), (text, got)

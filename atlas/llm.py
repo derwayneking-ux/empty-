@@ -214,6 +214,24 @@ def _for_ollama(m: dict[str, Any]) -> dict[str, Any]:
     return m
 
 
+def _closed(text: str) -> str:
+    """JSON cut off mid-way, with its open strings, arrays and objects closed (whatever was cut is lost)."""
+    stack, in_str, esc = [], False, False
+    for ch in text:
+        if in_str:
+            esc, in_str = (False, in_str) if esc else (ch == "\\", ch != '"')
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "[{":
+            stack.append("]" if ch == "[" else "}")
+        elif ch in "]}" and stack:
+            stack.pop()
+    out = text + ('"' if in_str else "")
+    out = re.sub(r',\s*("[^"]*"\s*:?\s*)?$', "", out)  # a dangling key or comma
+    return out + "".join(reversed(stack))
+
+
 def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None:
     """{"name": "system_diagnose", "parameters": {...}} written as text instead of as a tool call, naming a tool that
     was offered: that is a tool call. Small models do this in a few ways, all seen with a real one: the whole answer,
@@ -222,8 +240,12 @@ def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None
     body = text.strip()
     body = re.sub(r"```(?:json)?\s*|\s*```", "", body).strip()
     start = body.find('{"name"') if not body.startswith("{") else 0
-    if start < 0 or not body.endswith("}"):
+    if start < 0:
         return None
+    if not body.endswith("}"):  # cut off before the end (a long call, as a real model wrote): close what is open
+        if start:
+            return None
+        body = _closed(body)
     body = body[start:]
     obj = None
     for attempt in (body, body.replace('\\"', '"')):  # also with \" for " (a real reminder_add)

@@ -258,3 +258,49 @@ def test_tools_that_ask_nothing_run_at_the_same_time(tmp_path, monkeypatch):
     order.clear()
     asyncio.run(a.run_tools([llm.ToolCall("1", "read_a", {}), llm.ToolCall("3", "write_c", {})]))
     assert order == ["read_a start", "read_a end"]  # the write was simulated, after the read finished
+
+
+def test_answers_from_the_web_carry_their_real_links(tmp_path, monkeypatch):
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from atlas import builtin, llm
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+
+    async def search(q, client=None):
+        return [{"title": "Boiling point", "url": "https://en.wikipedia.org/wiki/Boiling_point", "snippet": "100 °C",
+                 "source": "Wikipedia"}]
+
+    monkeypatch.setattr(builtin, "search", search)
+    replies = [llm.Reply("", [llm.ToolCall("c1", "web_search", {"query": "boiling"})], {"role": "assistant", "content": "",
+               "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "web_search",
+                                                                            "arguments": json.dumps({"query": "boiling"})}}]}),
+               llm.Reply("It is 100 °C (Wikipedia).", [], {"role": "assistant", "content": "It is 100 °C (Wikipedia)."})]
+
+    async def complete(*a, **k):
+        return replies.pop(0)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        c.post("/api/settings", json={"simulate": False}, headers=h)
+        import threading
+        out = {}
+        t = threading.Thread(target=lambda: out.setdefault("r", c.post("/api/chat", json={"text": "boiling point?"}, headers=h)))
+        t.start()
+        import time as _t
+        for _ in range(100):
+            ap = c.get("/api/approvals", headers=h).json()
+            if ap:
+                c.post(f"/api/approvals/{ap[0]['id']}", json={"allow": True}, headers=h)
+                break
+            _t.sleep(0.02)
+        t.join(10)
+        answer = out["r"].json()["answer"]
+    # the model named its source but gave no link: Atlas adds the one the search really returned
+    assert answer.endswith("— Atlas: sources: https://en.wikipedia.org/wiki/Boiling_point")

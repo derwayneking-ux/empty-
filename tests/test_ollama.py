@@ -180,3 +180,15 @@ def test_tool_calls_written_as_text_the_ways_a_real_model_wrote_them():
     for text in ('{"name": "files_delete", "parameters": {}}', 'Example: {"a": 1}', "Plain text.",
                  'I could run {"name": "system_diagnose", "parameters": {}} if you like.'):
         assert written(text, offered) is None, text
+
+
+def test_a_call_cut_off_mid_way_is_closed_and_run():
+    from atlas.llm import _call_written_as_text as written
+
+    # what a real model wrote for a presentation, cut off before the end
+    cut = ('{"name":"doc_slides","parameters":{"path":"solar.pptx","slides":[{"title":"What is solar power?",'
+           '"bullets":[],"notes":""},{"title":"Benefits","bullets":["Clean", "Che')
+    assert written(cut, {"doc_slides"}) == {"name": "doc_slides", "arguments": {"path": "solar.pptx", "slides": [
+        {"title": "What is solar power?", "bullets": [], "notes": ""}, {"title": "Benefits", "bullets": ["Clean"]}]}}
+    assert written('{"name":"other","parameters":{"a":', {"doc_slides"}) is None
+    assert written('Here: {"name":"doc_slides","parameters":{"path":"x"', {"doc_slides"}) is None  # cut, after a sentence

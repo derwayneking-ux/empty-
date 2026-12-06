@@ -334,6 +334,7 @@ def parse_when(text: str, now: datetime | None = None) -> datetime:
         pass
     t = raw.lower().replace("a.m.", "am").replace("p.m.", "pm").replace("o'clock", "")
     t = re.sub(r"\bfor\s+(?:an?|one|two|three|half an|\d+(?:\.\d+)?)\s*(?:hours?|hrs?|minutes?|mins?)\b.*$", "", t)
+    t = re.sub(r"[;,]\s*(?:an?|one|two|three|half an|\d+(?:\.\d+)?)\s*(?:hours?|hrs?|minutes?|mins?)\b.*$", "", t)
     t = " ".join(re.sub(r"[,;!?]|\.(?!\d)", " ", t).split())
     count = "|".join(sorted(map(re.escape, _COUNT), key=len, reverse=True))
     m = re.fullmatch(rf"in\s+(\d+(?:\.\d+)?|{count})\s*(minute|min|hour|hr|day|week)s?", t)
