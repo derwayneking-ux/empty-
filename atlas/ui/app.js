@@ -114,7 +114,19 @@ function bar(label, value, text) {
     el("div", { class: "label" }, el("span", { text: label }), el("span", { class: "muted", text })),
     el("div", { class: "track" }, el("div", { class: "fill" + (value >= 85 ? " hot" : ""), style: null })));
 }
+// While you were away: what happened since you last pressed "Got it" (from Atlas's own activity log)
+async function loadAway() {
+  const since = Number(store.get("atlas.seen", "0")) || 0;
+  let items = [];
+  try { items = await api(`/api/away?since=${since}`); } catch { return; }
+  $("away").classList.toggle("hidden", items.length === 0);
+  const icon = { mission: "◎", alert: "🛡", reminder: "⏰", stop: "■" };
+  $("away-list").replaceChildren(...items.map((x) => el("li", { text: `${icon[x.kind] || "•"} ${new Date(x.at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${x.text}` })));
+}
+$("away-ok").addEventListener("click", () => { store.set("atlas.seen", String(Date.now() / 1000)); $("away").classList.add("hidden"); });
+
 async function loadHome() {
+  loadAway();
   $("greeting").textContent = greetingWord();
   $("greet-name").textContent = settings && settings.call_me ? `, ${settings.call_me}.` : ".";
   try {

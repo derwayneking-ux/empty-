@@ -480,7 +480,33 @@ def create_app(port: int = 8765) -> FastAPI:
     async def reminders_due() -> list[dict[str, Any]]:
         if quiet_now(settings()):  # quiet hours: they wait, and come when the quiet hours end
             return []
-        return [r | {"when": when_text(r["due"])} for r in reminders.due()]
+        due = reminders.due()
+        for r in due:
+            audit("reminder.due", {"text": r["text"]})
+        return [r | {"when": when_text(r["due"])} for r in due]
+
+    @app.get("/api/away")
+    async def while_away(since: float = 0) -> list[dict[str, Any]]:
+        """While you were away: what happened since you last looked, from Atlas's own activity log (facts, not a
+        summary by the AI)."""
+        out = []
+        for e in reversed(audit.tail(2000)):  # oldest first
+            if e.get("at", 0) <= since:
+                continue
+            d, a = e.get("detail") or {}, e.get("action")
+            if a == "mission.finished":
+                try:
+                    goal = missions().get(d.get("id", ""))["objective"][:120]
+                except KeyError:
+                    goal = "a mission"
+                out.append({"at": e["at"], "kind": "mission", "text": f"Mission {d.get('status', 'ended')}: {goal}"})
+            elif a == "guardian.alert":
+                out.append({"at": e["at"], "kind": "alert", "text": str(d.get("text", ""))[:300]})
+            elif a == "reminder.due":
+                out.append({"at": e["at"], "kind": "reminder", "text": f"Reminder: {str(d.get('text', ''))[:200]}"})
+            elif a == "stop.everything":
+                out.append({"at": e["at"], "kind": "stop", "text": "Stop everything was pressed."})
+        return out[-30:]
 
     @app.post("/api/reminders/{rid}/done")
     async def reminder_done(rid: str) -> dict[str, Any]:

@@ -171,3 +171,7 @@ a.button:hover, label.button:hover { border-color: var(--blue); }
 .msg.formatted table { border-collapse: collapse; margin: 6px 0; }
 .msg.formatted th, .msg.formatted td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
 .msg.formatted a { color: #8cc4ff; }
+.away { margin-bottom: 14px; }
+.away h3 { margin: 0; }
+.away ul { margin: 8px 0 0; padding-left: 18px; }
+.away .small-btn { margin-left: auto; padding: 4px 10px; }

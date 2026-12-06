@@ -534,3 +534,30 @@ def test_caribbean_money_and_holidays_are_understood():
     assert sources.currency_code("EC dollars") == "XCD" and sources.currency_code("bajan dollars") == "BBD"
     assert sources.country_code("Trinidad and Tobago") == "TT" and sources.country_code("T&T") == "TT"
     assert sources.country_code("St Lucia") == "LC" and sources.country_code("Guyana") == "GY"
+
+
+def test_while_you_were_away(tmp_path, monkeypatch):
+    import time as _t
+
+    from fastapi.testclient import TestClient
+
+    from atlas import productivity
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    h = {"x-atlas-client": "1"}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        seen = _t.time()
+        rem = productivity.Reminders(tmp_path / "data" / "reminders.json")
+        rem.add("water the plants", "in 1 minutes")
+        items = rem.all()
+        items[0]["due"] = 0
+        rem._save(items)
+        c.get("/api/reminders/due", headers=h)
+        c.post("/api/stop-everything", headers=h)
+        c.post("/api/unlock", headers=h)
+        got = c.get(f"/api/away?since={seen}", headers=h).json()
+        assert [(x["kind"], x["text"]) for x in got] == [("reminder", "Reminder: water the plants"),
+                                                         ("stop", "Stop everything was pressed.")]
+        assert c.get(f"/api/away?since={_t.time() + 1}", headers=h).json() == []  # after "Got it": nothing new

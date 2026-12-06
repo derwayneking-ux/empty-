@@ -158,6 +158,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Formatted answers: headings, lists, bold, code, tables and links", "status": "tested",
      "note": "Built safely: nothing in an answer is read as HTML; only http(s) links are clickable.",
      "test": "robot: formatted answers (with an HTML-injection attempt)"},
+    {"group": "Daily", "name": "While you were away: what happened since you last looked, on Home", "status": "tested",
+     "note": "Missions finished or failed, alerts, watch changes, reminders that came due, Stop everything; from the "
+     "activity log, not written by the AI.", "test": "test_app.py::test_while_you_were_away"},
     # 5. Research
     {"group": "Research", "name": "Web search (DuckDuckGo, else Wikipedia) and reading pages", "status": "tested",
      "note": "Asks every time; local-network pages refused. DuckDuckGo blocks automated searches at times (it did on "
