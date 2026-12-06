@@ -38,7 +38,8 @@ audiobook.synthesize("The market opens at six. The rain stops by noon.", two, ra
 cues = stt.captions(two)
 print(f"ok   captions: {cues}")
 text = stt.srt(cues)
-if not cues or " --> " not in text or any(b < a for a, b, _ in cues) or cues[0][0] > 2.0:
+in_order = all(cues[i + 1][0] >= cues[i][1] - 0.05 and cues[i + 1][0] > cues[i][0] + 0.5 for i in range(len(cues) - 1))
+if not cues or " --> " not in text or any(b < a for a, b, _ in cues) or cues[0][0] > 2.0 or not in_order:
     print("FAIL the captions are not right")
     sys.exit(1)
 print(text)

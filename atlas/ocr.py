@@ -32,8 +32,26 @@ $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
 if ($engine -eq $null) { Write-Output 'ATLAS_NO_OCR'; exit 0 }
 $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
 Write-Output 'ATLAS_OCR_START'
-$result.Lines | ForEach-Object { $_.Text }
+$inv = [Globalization.CultureInfo]::InvariantCulture
+foreach ($line in $result.Lines) { foreach ($w in $line.Words) {
+  $b = $w.BoundingRect
+  Write-Output ('W|' + $b.X.ToString($inv) + '|' + $b.Y.ToString($inv) + '|' + $b.Height.ToString($inv) + '|' + $w.Text)
+} }
 """
+
+
+def rows_from_words(words: list[tuple[float, float, float, str]]) -> list[str]:
+    """Windows reads columns as separate lines ("TOTAL" apart from "31.25"); put words back into the rows they are on,
+    left to right, by where they sit on the page."""
+    rows: list[list[tuple[float, float, float, str]]] = []
+    for w in sorted(words, key=lambda w: w[1] + w[2] / 2):
+        mid = w[1] + w[2] / 2
+        row = next((r for r in rows if abs(mid - (r[0][1] + r[0][2] / 2)) < max(r[0][2], w[2]) * 0.6), None)
+        if row is None:
+            rows.append([w])
+        else:
+            row.append(w)
+    return [" ".join(x[3] for x in sorted(r, key=lambda x: x[0])) for r in rows]
 
 
 def read_image(path: Path, timeout: float = 120) -> list[str]:
@@ -52,7 +70,15 @@ def read_image(path: Path, timeout: float = 120) -> list[str]:
                         "character recognition part) in Settings, Time & language.")
     if r.returncode != 0 or "ATLAS_OCR_START" not in out:
         raise ToolError("Windows could not read the picture: " + (r.stderr or out).strip()[-300:])
-    return [ln.strip() for ln in out.split("ATLAS_OCR_START", 1)[1].splitlines() if ln.strip()]
+    words = []
+    for ln in out.split("ATLAS_OCR_START", 1)[1].splitlines():
+        parts = ln.strip().split("|", 4)
+        if len(parts) == 5 and parts[0] == "W":
+            try:
+                words.append((float(parts[1]), float(parts[2]), float(parts[3]), parts[4]))
+            except ValueError:
+                continue
+    return rows_from_words(words)
 
 
 def receipt_total(lines: list[str]) -> float | None:

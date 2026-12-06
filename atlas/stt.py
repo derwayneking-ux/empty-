@@ -33,11 +33,14 @@ $r.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))
 $r.SetInputToWaveFile($env:ATLAS_STT_IN)
 $parts = @()
 while ($true) {
+  $offset = $r.RecognizerAudioPosition.TotalSeconds  # where this listening began in the recording
   $res = $r.Recognize(); if ($res -eq $null) { break }
   $parts += $res.Text
   if ($env:ATLAS_STT_CUES) {
     $a = $res.Audio
-    Write-Output ('ATLAS_CUE:' + $a.AudioPosition.TotalSeconds + '|' + $a.Duration.TotalSeconds + '|' + $res.Text)
+    $start = $offset + $a.AudioPosition.TotalSeconds
+    Write-Output ('ATLAS_CUE:' + $start.ToString([Globalization.CultureInfo]::InvariantCulture) + '|' +
+                  $a.Duration.TotalSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) + '|' + $res.Text)
   }
 }
 $r.Dispose()
@@ -87,7 +90,13 @@ def cues_from(out: str) -> list[tuple[float, float, str]]:
                 cues.append((a, a + max(0.5, float(dur.replace(",", "."))), text.strip()))
             except ValueError:
                 continue
-    return [c for c in cues if c[2]]
+    cues = sorted((c for c in cues if c[2]), key=lambda c: c[0])
+    fixed = []
+    for start, end, text in cues:  # never overlapping: a cue ends before the next begins
+        if fixed and start < fixed[-1][1]:
+            fixed[-1] = (fixed[-1][0], max(fixed[-1][0] + 0.3, start), fixed[-1][2])
+        fixed.append((start, end, text))
+    return fixed
 
 
 def srt(cues: list[tuple[float, float, str]], width: int = 42) -> str:
