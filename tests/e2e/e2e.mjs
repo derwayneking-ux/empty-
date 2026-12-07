@@ -181,9 +181,15 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await docs().locator(".ok", { hasText: "on" }).waitFor();
     });
     await step("openclaw preset form", async () => {
-      await page.getByRole("button", { name: "+ OpenClaw" }).click();
+      await page.getByRole("button", { name: "+ OpenClaw", exact: true }).click();
       const token = page.locator("#preset-form input[type=password]");
       await token.waitFor();
+      await page.locator("#preset-form").getByRole("button", { name: "Cancel" }).click();
+      await page.locator("#preset-form").waitFor({ state: "hidden" });
+      // OpenClaw's own command (openclaw mcp serve): nothing to fill in, it explains what it needs
+      await page.getByRole("button", { name: "+ OpenClaw (its own command)", exact: true }).click();
+      await page.locator("#preset-form", { hasText: "openclaw mcp serve" }).waitFor();
+      if (await page.locator("#preset-form input").count()) throw new Error("the command preset should ask nothing");
       await page.locator("#preset-form").getByRole("button", { name: "Cancel" }).click();
       await page.locator("#preset-form").waitFor({ state: "hidden" });
     });
