@@ -3,7 +3,8 @@
 Starts Atlas the way a user does, chooses the local brain, and checks each answer against what really happened:
 the calculator's run is in the tool record, the memory holds the fact, the file is on disk, a refused write left no
 file, a mission planned and worked by the model produced its file and a report, and ten real-world requests
-were done for real (undo, reminder, calendar, contact and call, duplicates, watch, presentation, web research),
+were done for real (undo, reminder, calendar, contact and call, duplicates, watch, presentation, translation,
+web research),
 and a real picture was read by a real vision model (Atlas Vision).
 
     python tests/real_ai_check.py [model]       (Ollama must be running with the model pulled)
@@ -233,6 +234,14 @@ try:
         text = " ".join(sh.text_frame.text for sl in deck.slides for sh in sl.shapes if sh.has_text_frame).lower()
     check("\"make me a presentation\" makes a real deck", slides >= 3 and "solar" in text,
           f"tools {used}, deck {decks[0].name if decks else None}, {slides} slides, text {text[:100]!r}, answer {r['answer'][:1200]!r}")
+
+    r, asked, used = fresh("Translate this into Spanish and save it: Good morning, my friend. The market opens at six.",
+                           allow=True)
+    saved = sorted(work.rglob("*Spanish*.txt"), key=lambda x: -x.stat().st_mtime)
+    said = saved[0].read_text(encoding="utf-8").lower() if saved else ""
+    check("\"translate this\" saves a real translation", "translate_doc" in used + [a["tool"] for a in asked]
+          and any(w in said for w in ("buenos", "amigo", "mercado")), f"tools {used}, file {saved[0].name if saved else None}, "
+          f"text {said[:160]!r}")
 
     r, asked, used = fresh("Search the web for the boiling point of water at sea level in degrees Celsius, and give me "
                            "the answer with the link to your source.", allow=True)

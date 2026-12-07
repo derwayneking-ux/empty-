@@ -402,6 +402,11 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Plain rules, not the AI: a fact changed between chapters, someone at an event after "
      "dying or before being born, ages that don't add up, eye or hair colour that differs from the bible, the dead "
      "turning up in a later chapter.", "test": "test_story.py::test_a_new_chapter_is_checked_against_the_bible"},
+    {"group": "Creative", "name": "Translation and dubbing: a document translated by your AI and, if you want, read aloud by a Windows voice for that language",
+     "status": "tested", "note": "Paragraphs, names, numbers and Markdown kept; saved in Studio/Translations. Audio needs "
+     "a Windows voice for the language (Settings, Time & language, Speech); without one Atlas says so instead of using "
+     "an English voice. Have a fluent speaker check it before publishing.",
+     "test": "test_dubbing.py::test_translated_saved_and_dubbed; real_ai_check.py (a real model translates, in CI)"},
     {"group": "Creative", "name": "Music under narration: a music bed lowered under the voice, up in the pauses, faded in and out",
      "status": "tested", "note": "Offline, WAV files (an audiobook chapter Atlas made is one); the music repeats if it is "
      "short; the narration file is kept as it was. Use music you have the rights to.",

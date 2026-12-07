@@ -84,6 +84,8 @@ INTENTS = [
     ({"ebook", "epub", "kindl", "publi", "book", "manus", "novel"}, ["ebook_make", "cover_make", "prepublish_check"]),
     ({"audio", "audib", "narra", "read", "aloud", "voice", "voices", "recor", "podca", "cast"},
      ["audiobook_make", "script_read", "voices_list"]),
+    ({"trans", "dub", "dubbi", "langu", "spani", "frenc", "portu", "creol", "germa", "itali", "chine", "japan",
+      "hindi", "arabi", "dutch", "russi", "korea"}, ["translate_doc"]),
     ({"short", "shortc", "hotke", "keybo", "keys", "how", "where", "menu", "excel", "word", "outlo", "notep", "teams",
       "explo", "brows", "chrom", "edge"}, ["app_tips"]),
     ({"note", "notes", "obsid", "vault", "jot", "daily", "logse", "joplin", "notio"},

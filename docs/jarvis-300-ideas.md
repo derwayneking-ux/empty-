@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 134 |
+| 🆕 New this session | 135 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 9 |
+| ⏳ Not yet (free to build) | 8 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -287,7 +287,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A165 | Music under narration. | 🆕 New this session | A music bed under a narration, lowered under the voice and faded in and out, offline (atlas/mixing.py) |
 | A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
 | A167 | Consistent illustration style for kids' books. | 💲 Paid: not without your OK | needs an image model: a paid service or a strong graphics card |
-| A168 | Translation and dubbing. | ⏳ Not yet (free to build) |  |
+| A168 | Translation and dubbing. | 🆕 New this session | translate_doc: translated by the AI brain, saved; audio:true reads it with a Windows voice for that language |
 | A169 | An honest creative critic. | 🆕 New this session | critique: told not to flatter, quotes, line notes |
 | A170 | Launch kit for each release. | 🆕 New this session | launch_kit: blurb, email, press note, posts, checklist |
 | A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |

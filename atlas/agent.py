@@ -224,6 +224,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "app_end": lambda: f"End the app \"{args.get('name', '?')}\": ask it to close, then end it if it does not. Unsaved work in it may be lost.",
         "ebook_make": lambda: f"Make an EPUB ebook of {args.get('source') or 'the manuscript'}" + (f" titled \"{args.get('title')}\"" if args.get('title') else "") + ", in Studio/Ebooks.",
         "notes_add": lambda: f"Add to the note \"{args.get('name', '?')}\" in your notes app: {str(args.get('text', ''))[:120]}",
+        "translate_doc": lambda: f"Translate {args.get('source') or 'the text'} into {args.get('language', '?')} and save it in Studio/Translations"
+                                 + (", and read it aloud with a Windows voice." if args.get("audio") else "."),
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
