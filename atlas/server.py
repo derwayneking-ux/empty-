@@ -50,6 +50,7 @@ from .ebook import build_ebook_tools, build_prepublish_tools
 from .ocr import build_ocr_tools
 from .mixing import build_mixing_tools
 from .vault import build_vault_tools, check_folder
+from .appcards import build_appcard_tools
 from .analyst import build_analyst_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
@@ -545,6 +546,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_prepublish_tools())
     tools.update(build_ocr_tools())
     tools.update(build_mixing_tools())
+    tools.update(build_appcard_tools())
     tools.update(build_vault_tools(lambda: state["settings"].notes_folder))
     tools.update(build_analyst_tools(memory, assistant.ask_ai))
 

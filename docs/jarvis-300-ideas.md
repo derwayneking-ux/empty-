@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 132 |
+| 🆕 New this session | 133 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 11 |
+| ⏳ Not yet (free to build) | 10 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -161,7 +161,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A39 | Each agent in its own sandbox. | ✗ Not for Atlas | Atlas's agents run no code of their own, only Atlas's tools, each asking first |
 | A40 | See who's doing what. | ◐ Partly |  |
 | A41 | A live snapshot of your computer. | ✅ In Atlas, tested | system status |
-| A42 | App knowledge cards. | ⏳ Not yet (free to build) |  |
+| A42 | App knowledge cards. | 🆕 New this session | Cards for 14 common apps (shortcuts, where things are, traps) given to the operator; app_tips looks one up |
 | A43 | Predict, then confirm. | 🆕 New this session | each step's check is given to it; the end check confirms with evidence |
 | A44 | Undo for anything reversible. | ✅ In Atlas, tested |  |
 | A45 | Knows what changed today. | 🆕 New this session | Today so far on Home, from the activity log |

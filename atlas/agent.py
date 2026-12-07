@@ -28,7 +28,7 @@ ROLE_TOOLS = {
     "operator": {"app_open", "windows_list", "window_focus", "window_close", "keyboard_type", "keyboard_keys", "mouse_click",
                  "screen_capture", "screen_compare", "screen_look", "settings_open", "system_status", "system_diagnose",
                  "time_now", "ui_elements", "ui_press", "ui_fill", "browser_tabs", "browser_tab_switch",
-                 "browser_tab_close", "software_search", "software_install"},
+                 "browser_tab_close", "software_search", "software_install", "app_tips"},
     "analyst": {"calculate", "files_read", "files_list", "doc_read", "files_find", "files_duplicates", "files_compare",
                 "doc_sheet", "files_write", "system_status", "system_diagnose", "memory_list", "time_now"},
 }
@@ -578,6 +578,10 @@ class Assistant:
                          used: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
         kind, key, model = PROVIDERS[provider]["kind"], s.key_for(provider), brains.model_for(s, provider)
         builtin.BRAIN.set(provider)
+        if role == "operator":  # how the apps this step names work, so the operator does not guess at menus
+            from .appcards import CARDS, cards_for
+
+            instruction += "\n\nApp notes:\n" + "\n".join([CARDS["windows"]["card"]] + cards_for(instruction))
         if role in ROLE_BRIEF:
             instruction = ROLE_BRIEF[role] + "\n\n" + instruction
         history: list[dict[str, Any]] = [llm.user_message(instruction)]

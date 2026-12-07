@@ -156,6 +156,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "real", "note": "Windows UI Automation. Reading never asks; pressing and filling in ask first. Greyed-out "
      "and missing controls are reported, never guessed.", "test": "test_uia.py; Windows CI: windows_uia_check.py filled, "
      "ticked and submitted a real form"},
+    {"group": "Computer control", "name": "App knowledge cards: shortcuts, where things are and traps for 14 common apps, given to the operator",
+     "status": "tested", "note": "Windows, Notepad, Word, Excel, PowerPoint, Outlook, browsers, File Explorer, Settings, "
+     "Task Manager, Paint, Teams, Calculator, screenshots; the cards for the apps a step names go with it.",
+     "test": "test_appcards.py::test_the_operator_gets_the_cards"},
     {"group": "Computer control", "name": "Manage browser tabs (list, switch, close)", "status": "real",
      "note": "Edge, Chrome and other browsers that support UI Automation.",
      "test": "test_uia.py; Windows CI: windows_uia_check.py listed, switched and closed real Edge tabs"},
