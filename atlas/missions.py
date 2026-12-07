@@ -47,6 +47,12 @@ PLAN_PROMPT = (
 
 ROLES = {"researcher", "writer", "operator", "analyst"}
 
+JUDGE_PROMPT = (
+    "You compare two plans for the same objective and choose the one more likely to get it fully done: every part of "
+    "the objective covered, the most direct tools, no wasted or risky steps, fewer steps when both are complete. "
+    "Reply with JSON only: {\"choice\": \"A\" or \"B\", \"why\": \"one short sentence\"}.")
+COMPARE_FROM = 3  # plans with at least this many steps are compared with a second plan before work starts
+
 
 class OverBudget(Exception):
     def __init__(self, used: int, budget: int):
@@ -368,9 +374,41 @@ class Missions:
         if not steps:
             steps = [{"title": m["objective"], "check": "The objective is achieved."}]
             self._log(m, "The plan could not be read, so the mission runs as one step.")
+        elif len(steps) >= COMPARE_FROM:
+            steps = await self._compare(m, steps, hint)
         m["steps"] = self._new_steps(steps, 1)
         self._log(m, f"Plan: {len(m['steps'])} steps.")
         self.save(m)
+
+    async def _compare(self, m: dict[str, Any], first: list[dict[str, Any]], hint: str) -> list[dict[str, Any]]:
+        """A bigger mission: ask for a second, different plan and keep the better of the two."""
+        def listing(steps: list[dict[str, Any]]) -> str:
+            return "\n".join(f"{i}. {st['title']}" for i, st in enumerate(steps, 1))
+
+        try:
+            raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else "")
+                                    + f"\n\nAnother planner proposed:\n{listing(first)}\n\nPropose a different plan "
+                                    "that is simpler or more reliable, as JSON.")
+        except Exception:  # noqa: BLE001 - a second opinion is a bonus; the first plan stands
+            return first
+        other = self._parse_steps(raw)
+        if not other or [st["title"] for st in other] == [st["title"] for st in first]:
+            return first
+        choice, why = "", ""
+        try:
+            verdict = _json(await self.ask_ai(JUDGE_PROMPT, f"Objective: {m['objective']}\n\nPlan A:\n{listing(first)}"
+                                              f"\n\nPlan B:\n{listing(other)}"))
+            choice = str(verdict.get("choice", "")).strip().upper()[:1]
+            why = str(verdict.get("why", "")).strip()[:200]
+        except Exception:  # noqa: BLE001 - an unreadable judgement falls back to the plain rule below
+            pass
+        if choice not in ("A", "B"):
+            choice, why = ("B", "it needs fewer steps") if len(other) < len(first) else ("A", "it was first and is no longer")
+        chosen, dropped = (first, other) if choice == "A" else (other, first)
+        m["plans_compared"] = {"chosen": choice, "why": why, "other": [st["title"] for st in dropped]}
+        self._log(m, f"Compared two plans and chose {'the first' if choice == 'A' else 'the second'}"
+                  + (f": {why}" if why else "") + ".")
+        return chosen
 
     def _parse_steps(self, raw: str) -> list[dict[str, Any]]:
         try:
@@ -583,6 +621,11 @@ class Missions:
             if m["verdict"].get("requirements"):
                 lines += ["## Requirements checked"] + [f"- {'✓' if r['met'] else '✗'} {r['requirement']}"
                                                         for r in m["verdict"]["requirements"]] + [""]
+        if m.get("plans_compared"):
+            pc = m["plans_compared"]
+            lines += ["## Plans compared", f"Two plans were compared and the {'first' if pc['chosen'] == 'A' else 'second'} "
+                      f"was chosen{': ' + pc['why'] if pc.get('why') else ''}. The other plan was:"]
+            lines += [f"{i}. {t}" for i, t in enumerate(pc["other"], 1)] + [""]
         lines.append("## Steps")
         for s in m["steps"]:
             tools = ", ".join(f"{u['tool']}{'' if u.get('ok') else ' (failed)'}" for u in s["tools"]) or "none"

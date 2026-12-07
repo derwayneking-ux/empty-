@@ -111,6 +111,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "help still works.", "test": "test_app.py::test_guest_mode_keeps_personal_things_off_limits"},
     {"group": "Missions", "name": "Permission before sensitive actions, inside missions too", "status": "tested", "note": "",
      "test": "test_app.py::test_tool_calls_wait_for_permission, e2e robot"},
+    {"group": "Missions", "name": "Bigger missions compare two plans before starting and keep the better one, with the reason",
+     "status": "tested", "note": "From three steps up; small tasks start at once. The plan not chosen is in the report.",
+     "test": "test_missions.py::test_a_bigger_mission_compares_two_plans_and_keeps_the_better"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control

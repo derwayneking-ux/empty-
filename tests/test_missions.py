@@ -728,3 +728,66 @@ def test_a_mission_stops_when_its_budget_is_spent(dirs):
     assert m["status"] == "stopped" and m["budget"] == 5000
     assert [s["status"] for s in m["steps"]][:1] == ["done"] and m["steps"][1]["status"] == "pending"
     assert "budget of 5,000 tokens is spent (6,000 used)" in m["log"][-1]["text"]
+
+
+BIG = json.dumps({"steps": [{"title": "Open Word", "role": "operator"}, {"title": "Type the list", "role": "operator"},
+                            {"title": "Save it as list.docx", "role": "operator"}]})
+DIRECT = json.dumps({"steps": [{"title": "Write list.docx with the list using the document tool", "role": "writer"}]})
+
+
+def _compare_director(tmp_path, judge, second=DIRECT):
+    asked = []
+
+    async def ask_ai(system, prompt):
+        asked.append((system, prompt))
+        if "plan missions" in system:
+            return second if "Another planner proposed" in prompt else BIG
+        if "compare two plans" in system:
+            return judge
+        return COMPLETE
+
+    async def work(prompt, role="generalist"):
+        await asyncio.sleep(0)
+        return ("Saved. RESULT: list.docx saved", [{"tool": "doc_word", "ok": True}])
+
+    return Missions(tmp_path / "missions", ask_ai, work), asked
+
+
+def test_a_bigger_mission_compares_two_plans_and_keeps_the_better(dirs):
+    async def go():
+        d, asked = _compare_director(dirs, json.dumps({"choice": "B", "why": "the document tool is direct"}))
+        return await finish(d, d.start("Make a Word list of my tools")), asked
+
+    m, asked = asyncio.run(go())
+    assert [s["title"] for s in m["steps"]] == ["Write list.docx with the list using the document tool"]
+    assert m["plans_compared"] == {"chosen": "B", "why": "the document tool is direct",
+                                   "other": ["Open Word", "Type the list", "Save it as list.docx"]}
+    assert any("Compared two plans and chose the second: the document tool is direct." == x["text"] for x in m["log"])
+    assert "## Plans compared" in m["report"] and "1. Open Word" in m["report"]
+    judged = [p for s, p in asked if "compare two plans" in s][0]
+    assert "Plan A:\n1. Open Word" in judged and "Plan B:\n1. Write list.docx" in judged
+
+
+def test_an_unreadable_judgement_keeps_the_shorter_plan_and_small_plans_are_not_compared(dirs):
+    async def go():
+        d, _ = _compare_director(dirs, "I like both")
+        return await finish(d, d.start("Make a Word list of my tools"))
+
+    m = asyncio.run(go())
+    assert m["plans_compared"]["chosen"] == "B" and m["plans_compared"]["why"] == "it needs fewer steps"
+
+    async def small():
+        asked = []
+        d = director(dirs, [("Searched. RESULT: 3 facts found", [{"tool": "web_search", "ok": True}]),
+                            ("Saved. RESULT: summary.docx saved", [{"tool": "doc_word", "ok": True}])])
+        real = d.ask_ai
+
+        async def spy(system, prompt):
+            asked.append(system)
+            return await real(system, prompt)
+        d.ask_ai = spy
+        await finish(d, d.start("Summarise the facts about X into a file"))
+        return asked
+
+    asked = asyncio.run(small())
+    assert sum("plan missions" in s for s in asked) == 1 and not any("compare two plans" in s for s in asked)

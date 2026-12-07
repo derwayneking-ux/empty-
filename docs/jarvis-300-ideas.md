@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 130 |
+| 🆕 New this session | 131 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 13 |
+| ⏳ Not yet (free to build) | 12 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -122,7 +122,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 |---|---|---|---|
 | A1 | Plan, then act. | ✅ In Atlas, tested |  |
 | A2 | Check its own work. | ✅ In Atlas, tested |  |
-| A3 | Compare several plans before choosing. | ⏳ Not yet (free to build) |  |
+| A3 | Compare several plans before choosing. | 🆕 New this session | Missions of 3+ steps get a second, different plan; a judge picks the better one and the report says why |
 | A4 | Learn from mistakes. | ✅ In Atlas, tested |  |
 | A5 | Say how sure it is. | 🆕 New this session |  |
 | A6 | Ask itself several times for important answers. | ✅ In Atlas, tested |  |
