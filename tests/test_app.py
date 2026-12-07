@@ -587,6 +587,34 @@ def test_a_tripwire_stops_everything_when_permission_is_asked_again_and_again(tm
         assert any(e["action"] == "stop.tripwire" for e in c.get("/api/activity").json())
 
 
+def test_requests_the_person_allows_never_set_off_the_tripwire(tmp_path, monkeypatch):
+    import asyncio
+
+    from fastapi.testclient import TestClient
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    app = create_app()
+    a = app.state.assistant
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
+        async def many():
+            async def yes():
+                while True:
+                    for k, v in list(a.approvals.items()):
+                        if not v.future.done():
+                            a.decide(k, True)
+                    await asyncio.sleep(0.005)
+            t = asyncio.create_task(yes())
+            out = [await a.run_tool("files_write", {"path": f"f{i}.txt", "content": "x"}) for i in range(15)]
+            t.cancel()
+            return out
+        out = asyncio.run(many())
+        assert c.get("/api/health").json()["stopped"] is False  # a mission saving many files is not a runaway
+        assert not any(o[0].startswith("Atlas is stopped") for o in out)
+
+
 def test_guest_mode_keeps_personal_things_off_limits(tmp_path, monkeypatch):
     import asyncio
 

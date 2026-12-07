@@ -52,3 +52,23 @@ def test_no_model_means_words_as_before(tmp_path):
     m.add("x")
     assert asyncio.run(Meaning(tmp_path / "v.json", None, finder).related("anything", m.for_ai())) == []
     assert round(cosine([1, 0], [1, 0]), 3) == 1.0 and cosine([1, 0], [0, 1]) == 0.0 and cosine([0, 0], [1, 1]) == 0.0
+
+
+def test_task_labels_go_before_facts_and_questions(tmp_path):
+    import asyncio
+
+    from atlas.meaning import Meaning, prefixes
+
+    seen = []
+
+    async def embedder(model, texts):
+        seen.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    async def finder():
+        return "nomic-embed-text:latest"
+
+    m = Meaning(tmp_path / "v.json", embedder, finder)
+    asyncio.run(m.related("What instrument do I play?", [{"id": "a", "fact": "Plays steelpan"}]))
+    assert seen == ["search_document: Plays steelpan", "search_query: What instrument do I play?"]
+    assert prefixes("all-minilm") == ("", "")

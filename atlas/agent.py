@@ -313,7 +313,7 @@ class Assistant:
             self.on_decision(a.tool, allow)
         return True
 
-    TRIPWIRE = (8, 60.0)  # this many permission requests within this many seconds: something is wrong, stop
+    TRIPWIRE = (8, 60.0)  # this many requests refused or unanswered within this many seconds: something is wrong, stop
 
     async def _ask(self, tool: str, args: dict[str, Any], risk: Risk) -> bool:
         now = time.time()
@@ -326,7 +326,10 @@ class Assistant:
         a = Approval(uuid.uuid4().hex[:12], tool, args, risk.value, time.time(), loop.create_future())
         self.approvals[a.id] = a
         try:
-            return await asyncio.wait_for(asyncio.shield(a.future), APPROVAL_WAIT)
+            allowed = await asyncio.wait_for(asyncio.shield(a.future), APPROVAL_WAIT)
+            if allowed and now in self.asked_at:  # the person said yes: they are in control, so it does not count
+                self.asked_at.remove(now)
+            return allowed
         except asyncio.TimeoutError:
             if not a.future.done():
                 a.future.set_result(False)

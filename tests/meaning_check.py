@@ -41,7 +41,11 @@ async def main() -> int:
         top = await meaning.related(question, m.for_ai(), limit=3)
         ok = ids[fact] in top
         found += ok
-        print(f"{'ok  ' if ok else 'MISS'} {question!r} -> {fact!r}")
+        scores = await meaning.scored(question, m.for_ai())
+        mine = next((round(sim, 3) for sim, fid in scores if fid == ids[fact]), None)
+        rank = next((i + 1 for i, (_, fid) in enumerate(scores) if fid == ids[fact]), None)
+        print(f"{'ok  ' if ok else 'MISS'} {question!r} -> {fact!r} (similarity {mine}, rank {rank}, "
+              f"best other {round(next((s for s, f in scores if f != ids[fact]), 0), 3)})")
     print(f"Memory by meaning ({model}): {found} of {len(CASES)} found in the top 3")
     return 0 if found >= len(CASES) - 1 else 1
 

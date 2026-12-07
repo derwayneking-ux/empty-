@@ -123,8 +123,80 @@ def srt(cues: list[tuple[float, float, str]], width: int = 42) -> str:
     return "\n".join(out)
 
 
+def speech_spans(path: Path, frame: float = 0.02, min_gap: float = 0.25) -> list[tuple[float, float]]:
+    """Where someone is speaking in a WAV: (start, end) of each loud stretch, split where a silence lasts at least
+    `min_gap` seconds. Worked out from the sound itself, because the recogniser's own positions are unreliable."""
+    import array
+    import math
+
+    levels = []
+    with wave.open(str(path), "rb") as w:
+        width, ch, rate = w.getsampwidth(), w.getnchannels(), w.getframerate()
+        per = max(1, int(rate * frame))
+        while True:
+            raw = w.readframes(per)  # read a little at a time: an hour of audio never sits in memory at once
+            if not raw:
+                break
+            if width == 1:
+                xs = [b - 128 for b in raw[::4 * ch]]
+            elif width in (2, 4):
+                a = array.array("h" if width == 2 else "i")
+                a.frombytes(raw[: len(raw) - len(raw) % width])
+                if sys.byteorder == "big":
+                    a.byteswap()
+                xs = a[:: 4 * ch]  # every fourth sample of the first channel is plenty to hear loudness
+            else:  # 24-bit: the top two bytes of a sample are enough
+                xs = [int.from_bytes(raw[i + 1:i + 3], "little", signed=True) for i in range(0, len(raw) - 2, 12 * ch)]
+            levels.append(math.sqrt(sum(x * x for x in xs) / max(1, len(xs))))
+    if not levels or max(levels) == 0:
+        return []
+    loud = max(levels) * 0.08
+    spans: list[list[float]] = []
+    for k, lv in enumerate(levels):
+        if lv < loud:
+            continue
+        t = k * frame
+        if spans and t - spans[-1][1] < min_gap:
+            spans[-1][1] = t + frame
+        else:
+            spans.append([t, t + frame])
+    return [(round(a, 3), round(b, 3)) for a, b in spans if b - a >= 0.1]
+
+
+def place(cues: list[tuple[float, float, str]], spans: list[tuple[float, float]]) -> list[tuple[float, float, str]]:
+    """Put the recognised phrases, in order, on the stretches of speech: one each when the counts match (the
+    closest stretches joined when there are more), else spread by word count over the speech."""
+    if not cues or not spans:
+        return cues
+    spans = list(spans)
+    while len(spans) > len(cues):  # join the two stretches with the shortest silence between them
+        k = min(range(len(spans) - 1), key=lambda i: spans[i + 1][0] - spans[i][1])
+        spans[k:k + 2] = [(spans[k][0], spans[k + 1][1])]
+    if len(spans) == len(cues):
+        return [(a, b, c[2]) for (a, b), c in zip(spans, cues)]
+    total = sum(b - a for a, b in spans)
+    words = [max(1, len(c[2].split())) for c in cues]
+    out, done = [], 0
+
+    def at(x: float) -> float:  # a point that far (in seconds of speech) into the speech
+        for a, b in spans:
+            if x <= b - a:
+                return a + x
+            x -= b - a
+        return spans[-1][1]
+
+    for c, n in zip(cues, words):
+        start, done = done, done + n
+        out.append((round(at(total * start / sum(words)), 3), round(at(total * done / sum(words)), 3), c[2]))
+    return out
+
+
 def captions(path: Path, lang: str = "en-US", timeout: float = 900) -> list[tuple[float, float, str]]:
-    return cues_from(_run(path, lang, True, timeout))
+    cues = cues_from(_run(path, lang, True, timeout))
+    try:
+        return place(cues, speech_spans(path))
+    except (wave.Error, EOFError, ValueError):
+        return cues
 
 
 def transcribe(path: Path, lang: str = "en-US", timeout: float = 600) -> str:
