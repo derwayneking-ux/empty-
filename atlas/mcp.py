@@ -987,7 +987,12 @@ class McpRegistry:
             note("variables", False, "not set: " + ", ".join(missing))
         if cfg.transport == "stdio":
             found = shutil.which(cfg.command)
-            note("program", bool(found) or Path(cfg.command).is_file(), found or f"{cfg.command} was not found")
+            note("program", bool(found) or Path(cfg.command).is_file(), found or (
+                f"{cfg.command} was not found on this computer. Install it (for an npm package: npm install -g "
+                f"{cfg.command}), then restart Atlas so it sees the new program; or give the program's full path."
+                if cfg.command not in ("npx", "node", "uvx", "python", "py") else
+                f"{cfg.command} was not found: install {'Node.js' if cfg.command in ('npx', 'node') else 'it'}, then "
+                "restart Atlas."))
             if cfg.cwd:
                 note("folder", Path(cfg.cwd).is_dir(), cfg.cwd)
         else:
@@ -1045,6 +1050,13 @@ PRESETS: dict[str, dict[str, Any]] = {
                    # Least privilege to start with: status and chat; the user can widen it. Every chat is approved.
                    "toolFilter": {"include": ["openclaw_status", "openclaw_instances", "openclaw_chat"]},
                    "requestTimeoutMs": 300000},
+    },
+    "openclaw-cli": {
+        "name": "OpenClaw (its own command)",
+        "about": "OpenClaw's own MCP server: runs 'openclaw mcp serve' on this computer. Needs OpenClaw installed "
+                 "(npm install -g openclaw) and set up with 'openclaw onboard'. Atlas asks you before every call to it.",
+        "fields": [],
+        "config": {"command": "openclaw", "args": ["mcp", "serve"], "requestTimeoutMs": 300000},
     },
 }
 

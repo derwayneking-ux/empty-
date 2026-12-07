@@ -565,3 +565,31 @@ def test_openclaw_preset(tmp_path):
             mcp.preset_config("openclaw", values)
     with pytest.raises(McpError, match="no preset"):
         mcp.preset_config("nope", {})
+
+
+def test_openclaws_own_command_and_a_remote_url(tmp_path, monkeypatch):
+    """The config people paste from OpenClaw's docs, and a remote server by URL: imported, stored, explained."""
+    import json as _json
+
+    from fastapi.testclient import TestClient
+
+    from atlas.server import create_app
+
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty-path"))  # OpenClaw is not installed here
+    H = {"x-atlas-client": "1"}
+    cfg = {"mcpServers": {"openclaw": {"command": "openclaw", "args": ["mcp", "serve"]},
+                          "mine": {"url": "https://your-domain.com/mcp"}}}
+    with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
+        r = c.post("/api/mcp/import", headers=H, json={"text": _json.dumps(cfg)}).json()
+        by = {x["name"]: x for x in r["servers"]}
+        assert by["openclaw"]["transport"] == "stdio" and by["openclaw"]["args"] == ["mcp", "serve"]
+        assert by["mine"]["transport"] == "http" and by["mine"]["url"] == "https://your-domain.com/mcp"
+        doc = c.post("/api/mcp/servers/openclaw/doctor", headers=H).json()
+        program = next(x for x in doc["checks"] if x["check"] == "program")
+        assert not program["ok"] and "npm install -g openclaw" in program["detail"] and "restart Atlas" in program["detail"]
+        c.delete("/api/mcp/servers/openclaw", headers=H)
+        r = c.post("/api/mcp/presets/openclaw-cli", headers=H, json={"values": {}}).json()
+        added = next(x for x in r["servers"] if x["name"] == "openclaw-cli")
+        assert added["command"] == "openclaw" and added["args"] == ["mcp", "serve"]
