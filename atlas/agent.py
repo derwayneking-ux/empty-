@@ -12,6 +12,7 @@ from typing import Any, Awaitable, Callable
 
 from . import brains, builtin, llm, talkstyle
 from .config import PROVIDERS, Settings
+from . import prefetch
 from .security import TRUSTABLE, Risk, must_ask, needs_approval, redact
 from .tools import repair_args, Tool, ToolError
 
@@ -270,6 +271,7 @@ class Assistant:
         self.approvals: dict[str, Approval] = {}
         self.stopped: Callable[[], bool] = lambda: False  # Stop everything; set by the server
         self.tripped: Callable[[str], None] = lambda why: None  # a tripwire went off; the server stops everything
+        self.early_lookup = prefetch.lookup  # likely lookups started early (trusted ones only)
         self.lock = asyncio.Lock()
         self._load()
 
@@ -445,6 +447,8 @@ class Assistant:
                     raise llm.LLMError("Atlas is offline (Settings) and has no local brain. Install Ollama for an AI "
                                        "that works with no internet, or turn the offline switch off.")
                 raise llm.LLMError("No AI key yet. Add one in Settings (Groq has a free tier; Local AI needs no key).")
+            if not s.simulate:  # lookups the user lets run without asking start now, while the brain reads
+                prefetch.start(text, s, self.early_lookup)
             if council or debate:
                 return await self._council(s, text, debate)
             # Backup brains: when a brain does not answer (offline, busy, rate-limited, a key that stopped working),

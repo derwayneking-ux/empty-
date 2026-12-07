@@ -336,6 +336,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Sources", "name": "Offline knowledge library: whole encyclopedia articles kept on this computer, searchable with no internet",
      "status": "tested", "note": "Save a topic while online; every lookup is kept in short too; with no internet the "
      "encyclopedia answers from the library and says so.", "test": "test_sources.py::test_the_offline_library"},
+    {"group": "Sources", "name": "Likely lookups start early: weather and exchange rates fetched while the AI reads your message",
+     "status": "tested", "note": "Only for the lookups you let run without asking, never in offline mode; the AI then "
+     "gets the answer from Atlas's ten-minute copy.", "test": "test_prefetch.py::test_the_lookup_starts_before_the_brain_answers"},
     {"group": "Sources", "name": "Answer cache: the same lookup within 10 minutes is not asked again; offline, a copy up to a day old",
      "status": "tested", "note": "The answer says when it comes from Atlas's copy because no source answered.",
      "test": "test_sources.py::test_answers_are_reused_for_a_while_and_a_copy_helps_when_offline"},

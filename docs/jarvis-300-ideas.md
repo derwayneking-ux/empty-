@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 131 |
+| 🆕 New this session | 132 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 12 |
+| ⏳ Not yet (free to build) | 11 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -295,7 +295,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A173 | Shorter prompts. | ◐ Partly |  |
 | A174 | Background work at idle times. | 🆕 New this session | the tidy-up waits for 30 idle minutes |
 | A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |
-| A176 | Start likely lookups early. | ⏳ Not yet (free to build) |  |
+| A176 | Start likely lookups early. | 🆕 New this session | Weather and exchange-rate lookups start while the AI reads the message (trusted lookups only, never offline) |
 | A177 | Run independent tools at once. | 🆕 New this session |  |
 | A178 | Starts in under 3 seconds. | ◐ Partly |  |
 | A179 | Low memory use. | ✅ In Atlas, tested |  |
