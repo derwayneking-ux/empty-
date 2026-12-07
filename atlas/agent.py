@@ -24,7 +24,8 @@ ROLE_TOOLS = {
                    "files_read", "files_list", "doc_read", "files_find", "conversations_search", "files_write", "doc_word"},
     "writer": {"files_write", "files_read", "files_list", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read",
                "files_find", "files_move", "files_versions", "files_restore", "files_compare", "memory_list", "time_now",
-               "calculate", "undo_list", "undo_last", "message_draft", "calendar_export"},
+               "calculate", "undo_list", "undo_last", "message_draft", "calendar_export", "video_edit", "video_info",
+               "translate_doc", "music_under", "captions_make"},
     "operator": {"app_open", "windows_list", "window_focus", "window_close", "keyboard_type", "keyboard_keys", "mouse_click",
                  "screen_capture", "screen_compare", "screen_look", "settings_open", "system_status", "system_diagnose",
                  "time_now", "ui_elements", "ui_press", "ui_fill", "browser_tabs", "browser_tab_switch",
@@ -226,6 +227,11 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "notes_add": lambda: f"Add to the note \"{args.get('name', '?')}\" in your notes app: {str(args.get('text', ''))[:120]}",
         "translate_doc": lambda: f"Translate {args.get('source') or 'the text'} into {args.get('language', '?')} and save it in Studio/Translations"
                                  + (", and read it aloud with a Windows voice." if args.get("audio") else "."),
+        "video_edit": lambda: f"Video: {str(args.get('action', '?')).replace('_', ' ')} {args.get('source', '?')}"
+                              + (f" from {args.get('start')}" if args.get('start') not in (None, '') else "")
+                              + (f" to {args.get('end')}" if args.get('end') not in (None, '') else "")
+                              + ", saved as a new file in Studio/Video (the original is kept).",
+        "video_understand": lambda: f"Show frames of {args.get('source', '?')} to the AI brain to answer: {args.get('question') or 'what happens in it'}",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",

@@ -407,6 +407,12 @@ CAPABILITIES: list[dict[str, str]] = [
      "a Windows voice for the language (Settings, Time & language, Speech); without one Atlas says so instead of using "
      "an English voice. Have a fluent speaker check it before publishing.",
      "test": "test_dubbing.py::test_translated_saved_and_dubbed; real_ai_check.py (a real model translates, in CI)"},
+    {"group": "Creative", "name": "Video editing by asking: trim, cut out, join, vertical or square, mute, speed, music under it, captions track",
+     "status": "tested", "note": "With ffmpeg (free; Atlas installs it with your permission). Every edit is a new file in "
+     "Studio/Video; the original is never changed.", "test": "test_video.py::test_edits_make_new_files_and_keep_the_original"},
+    {"group": "Vision", "name": "Understands video clips: frames across the clip shown to the AI that can see, plus what is said",
+     "status": "tested", "note": "Asks first, since the frames go to the AI brain. Speech is heard offline on Windows.",
+     "test": "test_video.py::test_a_clip_is_understood_from_frames_across_it"},
     {"group": "Creative", "name": "Music under narration: a music bed lowered under the voice, up in the pauses, faded in and out",
      "status": "tested", "note": "Offline, WAV files (an audiobook chapter Atlas made is one); the music repeats if it is "
      "short; the narration file is kept as it was. Use music you have the rights to.",

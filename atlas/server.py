@@ -52,6 +52,7 @@ from .mixing import build_mixing_tools
 from .vault import build_vault_tools, check_folder
 from .appcards import build_appcard_tools
 from .dubbing import build_dubbing_tools
+from .video import build_video_tools
 from .analyst import build_analyst_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
@@ -549,6 +550,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_mixing_tools())
     tools.update(build_appcard_tools())
     tools.update(build_dubbing_tools(assistant.ask_ai))
+    tools.update(build_video_tools(assistant.look))
     tools.update(build_vault_tools(lambda: state["settings"].notes_folder))
     tools.update(build_analyst_tools(memory, assistant.ask_ai))
 

@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 135 |
+| 🆕 New this session | 137 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 8 |
+| ⏳ Not yet (free to build) | 6 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -80,7 +80,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 62 | Writing room. | 🆕 New this session | Write page: saved as you type, Continue, critique, read aloud |
 | 63 | Ebook builder. | 🆕 New this session | ebook_make: EPUB 3 with chapters, contents, cover |
 | 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
-| 65 | Edit video by voice. | ⏳ Not yet (free to build) |  |
+| 65 | Edit video by voice. | 🆕 New this session | video_edit: trim, cut out, join, vertical, square, mute, speed, music, captions, by asking (ffmpeg); originals kept |
 | 66 | Automatic captions. | 🆕 New this session | captions_make: an .srt from a WAV, offline, timed from the speech in the recording; checked on real Windows in CI |
 | 67 | Covers and thumbnails. | 🆕 New this session | cover_make: book, thumbnail, square, podcast, story |
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
@@ -178,7 +178,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A56 | Only your voice can approve. | 💻 Needs your laptop or hardware | voice biometrics need your own voice recorded on your PC |
 | A57 | Hears household sounds you care about. | ✗ Not for Atlas |  |
 | A58 | Reads receipts, forms and handwriting. | ◐ Partly |  |
-| A59 | Understands video clips. | ⏳ Not yet (free to build) |  |
+| A59 | Understands video clips. | 🆕 New this session | video_understand: six frames across the clip on one sheet for the vision AI, plus offline speech on Windows |
 | A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
 | A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
 | A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
