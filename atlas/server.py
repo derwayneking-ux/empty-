@@ -48,6 +48,8 @@ from .meaning import Meaning
 from .stt import build_stt_tools
 from .ebook import build_ebook_tools, build_prepublish_tools
 from .ocr import build_ocr_tools
+from .mixing import build_mixing_tools
+from .vault import build_vault_tools, check_folder
 from .analyst import build_analyst_tools
 from .suggest import health_alert_shown, suggestions
 from .usage import Usage, install as install_usage
@@ -174,6 +176,7 @@ class SettingsBody(BaseModel):
     private_chat: bool | None = None
     mission_budget: int | None = Field(default=None, ge=0, le=100_000_000)
     reply_language: str | None = Field(default=None, max_length=30)
+    notes_folder: str | None = Field(default=None, max_length=400)
 
     @field_validator("reply_language")
     @classmethod
@@ -541,6 +544,8 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_ebook_tools())
     tools.update(build_prepublish_tools())
     tools.update(build_ocr_tools())
+    tools.update(build_mixing_tools())
+    tools.update(build_vault_tools(lambda: state["settings"].notes_folder))
     tools.update(build_analyst_tools(memory, assistant.ask_ai))
 
     async def call_history(a):  # the calls Atlas started, newest first, from its own activity log
@@ -695,6 +700,11 @@ def create_app(port: int = 8765) -> FastAPI:
         for k, v in body.model_dump(exclude_none=True).items():
             if k == "provider" and v and v not in PROVIDERS:
                 raise HTTPException(400, "Unknown AI provider.")
+            if k == "notes_folder" and v.strip():
+                try:
+                    v = str(check_folder(v.strip()))
+                except ToolError as exc:
+                    raise HTTPException(400, str(exc))
             setattr(s, k, v.strip() if isinstance(v, str) else v)
         if body.private_chat is True and not was_private:  # a private conversation starts fresh, and leaves no trace
             assistant.reset()
@@ -1240,6 +1250,20 @@ def create_app(port: int = 8765) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         raise HTTPException(404, "Unknown action.")
+
+    @app.get("/api/updates")
+    async def updates_check() -> dict[str, Any]:
+        """Only when the user presses Check for updates: is a newer Atlas published? Nothing is downloaded."""
+        from .updates import check
+
+        if settings().offline:
+            raise HTTPException(409, "Offline mode is on, so Atlas does not go online to check for updates.")
+        try:
+            r = await check()
+        except ToolError as exc:
+            raise HTTPException(502, str(exc))
+        audit("updates.checked", {"latest": r.get("latest"), "newer": r["newer"]})
+        return r
 
     @app.get("/api/capabilities")
     async def capabilities() -> dict[str, Any]:

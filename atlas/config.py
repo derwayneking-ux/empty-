@@ -132,6 +132,7 @@ class Settings:
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
+    notes_folder: str = ""        # the user's notes app folder (an Obsidian vault or any folder of Markdown notes)
     daily_token_cap: int = 0      # tokens a day the paid brains may use (Claude, OpenAI, OpenRouter); 0 = no cap
     daily_limits: dict[str, int] = field(default_factory=dict)  # requests a day per brain, e.g. {"groq": 1000}
     prices: dict[str, float] = field(default_factory=dict)      # the user's price per million tokens, per brain
@@ -209,7 +210,7 @@ class Settings:
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
             "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
             "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget,
-            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
+            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

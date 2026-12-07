@@ -984,6 +984,7 @@ function loadSettings() {
   $("m-pass").placeholder = settings.mail_password_set ? "saved (leave empty to keep)" : "";
   $("s-name").value = settings.assistant_name;
   $("s-callme").value = settings.call_me;
+  $("s-notes").value = settings.notes_folder || "";
   $("s-styles").replaceChildren(...settings.talk_styles.map((st) => el("button", {
     class: settings.talk_style === st.id ? "on" : "", role: "radio", "aria-checked": String(settings.talk_style === st.id),
     text: st.label, onclick: () => saveSettings({ talk_style: st.id }, `${st.label}.`) })));
@@ -1102,6 +1103,21 @@ $("s-limits-save").addEventListener("click", () => {
                  mission_budget: Math.round(num("s-mission-budget")) }, "Limits saved.");
 });
 $("s-names-save").addEventListener("click", () => saveSettings({ assistant_name: $("s-name").value.trim() || "Atlas", call_me: $("s-callme").value.trim() }));
+$("s-update").addEventListener("click", async () => {
+  const msg = $("s-update-msg");
+  msg.className = "small muted"; msg.textContent = "Checking…";
+  try {
+    const r = await api("/api/updates");
+    const parts = [r.message];
+    msg.className = r.newer ? "small ok" : "small muted";
+    msg.replaceChildren(document.createTextNode(parts.join(" ")));
+    for (const [label, url] of [["Download the installer", r.installer], ["What changed", r.page]]) {
+      if (r.newer && url) msg.append(" ", el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: label }));
+    }
+  } catch (e) { msg.className = "small error"; msg.textContent = e.message; }
+});
+$("s-notes-save").addEventListener("click", () => saveSettings({ notes_folder: $("s-notes").value.trim() },
+  $("s-notes").value.trim() ? "Atlas will use your notes there." : "No notes folder now."));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
 $("s-brain-test").addEventListener("click", async () => {
   const provider = $("s-provider").value || (settings && settings.active_provider) || "";

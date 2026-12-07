@@ -165,6 +165,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "whichever installed one can, for example moondream at 1.7 GB or llava).",
      "test": "test_computer.py::test_looking_*, test_local_models.py::test_atlas_finds_the_local_model_that_can_see; "
      "real-AI check: a real picture read by moondream"},
+    {"group": "Vision", "name": "Read the text in a picture (OCR): screenshots, documents, receipts and signs, offline",
+     "status": "tested", "note": "With the text recogniser built into Windows; words are put back into the rows they "
+     "sit on, and a receipt's total is picked out.",
+     "test": "test_ocr.py::test_rows_rebuilt_from_word_positions; windows_ocr_check.py (a real receipt read on Windows, in CI)"},
     {"group": "Vision", "name": "Camera input, only when you press the camera button", "status": "tested",
      "note": "Asks every time, takes one picture, turns the camera off at once; metadata such as location is removed; "
      "pictures can be erased. Needs a camera and a vision-capable brain.",
@@ -388,6 +392,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Plain rules, not the AI: a fact changed between chapters, someone at an event after "
      "dying or before being born, ages that don't add up, eye or hair colour that differs from the bible, the dead "
      "turning up in a later chapter.", "test": "test_story.py::test_a_new_chapter_is_checked_against_the_bible"},
+    {"group": "Creative", "name": "Music under narration: a music bed lowered under the voice, up in the pauses, faded in and out",
+     "status": "tested", "note": "Offline, WAV files (an audiobook chapter Atlas made is one); the music repeats if it is "
+     "short; the narration file is kept as it was. Use music you have the rights to.",
+     "test": "test_mixing.py::test_a_mix_in_the_narrations_format_with_music_first_and_last"},
     {"group": "Research", "name": "Summarise any document in Atlas's folder or a web page", "status": "tested",
      "note": "A web page asks first.", "test": "test_life.py::test_summarise_a_document_or_a_web_page"},
     {"group": "Memory", "name": "Memories with dates, your own categories, where they came from, and end dates",
@@ -439,6 +447,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Memory page.", "test": "test_knowledge.py::test_vault_searches_everything, e2e robot"},
     {"group": "Memory", "name": "Track important decisions with reasons and projects", "status": "tested", "note": "",
      "test": "test_knowledge.py"},
+    {"group": "Memory", "name": "Your notes app: search, read and add to your Obsidian vault (or any folder of Markdown notes)",
+     "status": "tested", "note": "Choose the folder in Settings. Adding asks first and only ever appends or starts a note; "
+     "nothing is replaced or deleted, hidden folders (.obsidian, .trash) are skipped, nothing outside the folder is "
+     "touched, and guest mode keeps your notes off limits.", "test": "test_vault.py"},
     {"group": "Memory", "name": "Knowledge graph with linked entities", "status": "tested",
      "note": "People and projects are linked when notes, decisions or memories mention them together; each link shows why.",
      "test": "test_knowledge_graph_links_people_and_projects; robot: knowledge links"},
@@ -447,6 +459,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "note": "Needs a microphone; Edge sends audio to Microsoft's speech service, and Atlas asks first.", "test": "e2e robot (consent prompt)"},
     {"group": "Voice", "name": "Read answers aloud; hands-free; interrupt by speaking", "status": "needs", "note": "Uses Windows voices.",
      "test": "e2e robot (setting kept)"},
+    {"group": "Voice", "name": "Captions: an .srt file with timings from a WAV recording, made offline",
+     "status": "tested", "note": "The words come from the Windows recogniser; the timings come from where the speech "
+     "actually is in the recording, so captions never overlap. Check the words before publishing.",
+     "test": "test_stt.py::test_captions_are_timed_from_the_sound_itself; windows_stt_check.py (real speech, in CI)"},
     {"group": "Voice", "name": "Talk styles: Normal, Terse, Ultra terse", "status": "tested", "note": "", "test": "test_app.py, e2e robot"},
     # 8. Daily assistance
     {"group": "Daily", "name": "Reminders that pop up (and are spoken) when due", "status": "tested", "note": "",
@@ -499,6 +515,9 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_knowledge.py::test_tool_record_learns_unreliable_tools"},
     {"group": "System", "name": "Self-benchmark with regression alerts", "status": "real", "note": "Capabilities page > Run self-test.",
      "test": "test_knowledge.py::test_real_self_benchmark_passes, e2e robot"},
+    {"group": "System", "name": "Check for updates (a button in Settings): is a newer Atlas published, what changed, where to get it",
+     "status": "tested", "note": "Only when you press it, and never in offline mode; nothing is downloaded or installed "
+     "by itself, and only links to GitHub itself are shown.", "test": "test_updates.py"},
     {"group": "System", "name": "Self-improvement proposals", "status": "tested",
      "note": "Proposes fixes from its own record (failing tools, self-test, missions, health), each with evidence. "
              "Atlas never changes its own code or settings.",

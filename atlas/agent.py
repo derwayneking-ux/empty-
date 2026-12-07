@@ -37,7 +37,7 @@ ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and com
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 DENIED = "The user did not allow this."
 GUEST = "Guest mode is on: Atlas does not read or change the owner's personal things (memory, contacts, journal...)."
-GUEST_BLOCKED = {"memory_save", "memory_list", "memory_forget", "contact_save", "contact_find", "call_start",
+GUEST_BLOCKED = {"notes_search", "notes_read", "notes_add", "memory_save", "memory_list", "memory_forget", "contact_save", "contact_find", "call_start",
                  "email_send", "message_draft", "journal_add", "journal_read", "spend_add", "spend_report", "habit_done",
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",
@@ -222,6 +222,8 @@ def explain(tool: str, args: dict[str, Any]) -> str:
                                    else f"Put {len(str(args.get('text', '')))} characters on the clipboard."),
         "app_end": lambda: f"End the app \"{args.get('name', '?')}\": ask it to close, then end it if it does not. Unsaved work in it may be lost.",
         "ebook_make": lambda: f"Make an EPUB ebook of {args.get('source') or 'the manuscript'}" + (f" titled \"{args.get('title')}\"" if args.get('title') else "") + ", in Studio/Ebooks.",
+        "notes_add": lambda: f"Add to the note \"{args.get('name', '?')}\" in your notes app: {str(args.get('text', ''))[:120]}",
+        "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)

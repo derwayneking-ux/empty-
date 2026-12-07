@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 125 |
-| ◐ Partly | 35 |
-| ⏳ Not yet (free to build) | 17 |
+| 🆕 New this session | 130 |
+| ◐ Partly | 34 |
+| ⏳ Not yet (free to build) | 13 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -25,7 +25,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 7 | Daily database backup. | 🆕 New this session | a backup a day, kept a week |
 | 8 | Repair option. | ◐ Partly |  |
 | 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
-| 10 | Manual update check. | ⏳ Not yet (free to build) |  |
+| 10 | Manual update check. | 🆕 New this session | Check for updates button in Settings: asks GitHub for the latest release when pressed, never installs by itself (atlas/updates.py) |
 | 11 | Finish and test call mode. | ◐ Partly |  |
 | 12 | "Hey JARVIS" | 💻 Needs your laptop or hardware | an always-on wake word needs a microphone listening all day on your PC (and your OK); push to talk is built |
 | 13 | Barge-in. | ◐ Partly |  |
@@ -81,7 +81,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 63 | Ebook builder. | 🆕 New this session | ebook_make: EPUB 3 with chapters, contents, cover |
 | 64 | Kids' song pipeline. | 💲 Paid: not without your OK | music generation services cost money |
 | 65 | Edit video by voice. | ⏳ Not yet (free to build) |  |
-| 66 | Automatic captions. | ⏳ Not yet (free to build) |  |
+| 66 | Automatic captions. | 🆕 New this session | captions_make: an .srt from a WAV, offline, timed from the speech in the recording; checked on real Windows in CI |
 | 67 | Covers and thumbnails. | 🆕 New this session | cover_make: book, thumbnail, square, podcast, story |
 | 68 | Shot lists for action videos. | ✗ Not for Atlas |  |
 | 69 | Idea inbox. | 🆕 New this session |  |
@@ -172,7 +172,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
 | A51 | Combine the screen's structure with vision. | ✅ In Atlas, tested |  |
 | A52 | Numbered-box clicking. | 🆕 New this session | numbered controls from UI Automation, pressed by number |
-| A53 | Built-in text reading (OCR). | ◐ Partly |  |
+| A53 | Built-in text reading (OCR). | 🆕 New this session | ocr_read with the Windows text recogniser: rows rebuilt, receipt totals; a real receipt read on Windows in CI |
 | A54 | Knows when you're at the desk (off by default). | 💻 Needs your laptop or hardware | needs your camera, on your PC, off by default |
 | A55 | Hand gestures. | ✗ Not for Atlas |  |
 | A56 | Only your voice can approve. | 💻 Needs your laptop or hardware | voice biometrics need your own voice recorded on your PC |
@@ -277,14 +277,14 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A155 | Chat with JARVIS on Telegram. | 🆕 New this session | your own bot, paired by code; no refuses, yes only for lookups |
 | A156 | Contacts. | ✅ In Atlas, tested |  |
 | A157 | Weather and travel. | 🆕 New this session | weather with backups |
-| A158 | Notes apps. | ⏳ Not yet (free to build) |  |
+| A158 | Notes apps. | 🆕 New this session | Notes app folder in Settings (an Obsidian vault or any Markdown folder): search, read, add; never replaces (atlas/vault.py) |
 | A159 | Social media drafts. | 🆕 New this session | social_drafts: limits checked by Atlas, never posted |
 | A160 | Triggers from other services. | 🆕 New this session | triggers: watch, mission, reminder, inbox; steps still ask |
 | A161 | Continuity engine for your universe. | 🆕 New this session | story_check: rules, not the AI; checks new chapters too |
 | A162 | Script to animatic. | 💲 Paid: not without your OK | a picture per shot needs an image model: a paid service or a strong graphics card |
 | A163 | A cast of character voices. | 🆕 New this session | script_read: a voice per character |
 | A164 | Audiobook production. | 🆕 New this session | audiobook_make: Windows voices, a file per chapter |
-| A165 | Music under narration. | ⏳ Not yet (free to build) |  |
+| A165 | Music under narration. | 🆕 New this session | A music bed under a narration, lowered under the voice and faded in and out, offline (atlas/mixing.py) |
 | A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
 | A167 | Consistent illustration style for kids' books. | 💲 Paid: not without your OK | needs an image model: a paid service or a strong graphics card |
 | A168 | Translation and dubbing. | ⏳ Not yet (free to build) |  |
