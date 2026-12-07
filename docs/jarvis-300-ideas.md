@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 133 |
+| 🆕 New this session | 134 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 10 |
+| ⏳ Not yet (free to build) | 9 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -188,7 +188,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A66 | A different voice for each agent. | 🆕 New this session | script_read gives each character its own voice |
 | A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
 | A68 | JARVIS in meetings. | 💻 Needs your laptop or hardware | joining meetings needs your meeting apps and accounts |
-| A69 | More expressive speech. | ⏳ Not yet (free to build) |  |
+| A69 | More expressive speech. | 🆕 New this session | Audiobooks and scripts read with SSML: pauses, livelier dialogue and questions, louder exclamations, stressed words |
 | A70 | Voice shortcuts with no thinking delay. | 🆕 New this session | instant commands, no AI asked |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
 | A72 | Morning suggestions, waiting silently. | 🆕 New this session | rule-based suggestions wait on Home, with an Ask Atlas button |

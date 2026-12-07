@@ -87,7 +87,7 @@ try:
     port_file = data / "port.txt"  # Atlas writes the port it chose here
     for _ in range(240):
         if port_file.exists() and port_file.read_text(encoding="utf-8").strip():
-            URL = f"http://127.0.0.1:{int(port_file.read_text(encoding="utf-8"))}"
+            URL = "http://127.0.0.1:%d" % int(port_file.read_text(encoding="utf-8"))
             try:
                 if call("GET", "/api/health", timeout=2).get("app") == "atlas":
                     break

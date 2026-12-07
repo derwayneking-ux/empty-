@@ -31,7 +31,10 @@ if ($env:ATLAS_TTS_VOICE) { $s.SelectVoice($env:ATLAS_TTS_VOICE) }
 $s.Rate = [int]$env:ATLAS_TTS_RATE
 $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(22050, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
 $s.SetOutputToWaveFile($env:ATLAS_TTS_OUT, $fmt)
-$s.Speak([IO.File]::ReadAllText($env:ATLAS_TTS_TEXT, [Text.Encoding]::UTF8))
+$t = [IO.File]::ReadAllText($env:ATLAS_TTS_TEXT, [Text.Encoding]::UTF8)
+if ($t.StartsWith('<speak')) {  # expressive reading: pauses, livelier dialogue and questions, in the voice's language
+  $s.SpeakSsml($t.Replace('xml:lang="en-US"', 'xml:lang="' + $s.Voice.Culture.Name + '"'))
+} else { $s.Speak($t) }
 $s.Dispose()
 """
 _PS_VOICES = r"""
@@ -66,6 +69,33 @@ def synthesize(text: str, out: Path, voice: str = "", rate: int = 0) -> None:
                                 "ATLAS_TTS_RATE": str(max(-10, min(int(rate), 10)))})
     finally:
         os.unlink(src)
+
+
+def expressive(text: str) -> str:
+    """The text as SSML for the Windows voices, read more like a person would: a pause between paragraphs and at
+    an ellipsis or dash, dialogue in quotes a little higher and quicker, exclamations louder and higher, questions
+    a little higher, *words* and _words_ stressed."""
+    from xml.sax.saxutils import escape
+
+    def sentence(t: str) -> str:
+        t = t.strip()
+        if not t:
+            return ""
+        x = escape(t)  # quotes first: the tags added after them have quote marks of their own
+        x = re.sub(r"[“\"]([^”\"]{1,400})[”\"]", r'<prosody pitch="high" rate="medium">\1</prosody>', x)
+        x = re.sub(r"(?:\*|_)(\w[^*_<>]{0,60}?)(?:\*|_)", r'<emphasis level="strong">\1</emphasis>', x)
+        x = re.sub(r"\s*(?:\.\.\.|…)\s*", ' <break time="500ms"/> ', x)
+        x = re.sub(r"\s+[—–]\s+|—", ' <break time="250ms"/> ', x)
+        if t.endswith("!"):
+            return f'<prosody pitch="high" volume="loud">{x}</prosody>'
+        if t.endswith("?"):
+            return f'<prosody pitch="high">{x}</prosody>'
+        return x
+
+    paras = [q for q in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if q.strip()]
+    body = '\n<break time="700ms"/>\n'.join(
+        " ".join(sentence(x) for x in re.split(r"(?<=[.!?])\s+(?=[\"“A-Z0-9])", " ".join(q.split()))) for q in paras)
+    return f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">{body}</speak>'
 
 
 def chapters(text: str) -> list[tuple[str, str]]:
@@ -151,8 +181,11 @@ def build_audio_tools(speak: Callable[[str, Path, str, int], None] = synthesize,
         folder.mkdir(parents=True, exist_ok=True)
         made, total = [], 0.0
         for n, (name, body) in enumerate(chapters(text), 1):
-            f = folder / f"{n:02d} {re.sub(r'[^\w -]', '', name)[:50].strip() or 'Chapter'}.wav"
-            await asyncio.to_thread(speak, f"{name}.\n\n{body}", f, str(a.get("voice") or ""), int(a.get("rate") or 0))
+            safe = re.sub(r"[^\w -]", "", name)[:50].strip() or "Chapter"
+            f = folder / f"{n:02d} {safe}.wav"
+            words = f"{name}.\n\n{body}"
+            await asyncio.to_thread(speak, words if a.get("plain") else expressive(words), f, str(a.get("voice") or ""),
+                                    int(a.get("rate") or 0))
             total += seconds(f)
             made.append(f.name)
         return ToolResult(True, f"Saved {len(made)} chapter file(s) in Studio/Audiobooks/{title} "
@@ -173,7 +206,8 @@ def build_audio_tools(speak: Callable[[str, Path, str, int], None] = synthesize,
             parts = []
             for i, (sp, words) in enumerate(lines):
                 p = Path(tmp) / f"{i:04d}.wav"
-                await asyncio.to_thread(speak, words, p, roles.get(sp, ""), int(a.get("rate") or 0))
+                await asyncio.to_thread(speak, words if a.get("plain") else expressive(words), p, roles.get(sp, ""),
+                                        int(a.get("rate") or 0))
                 parts.append(p)
             total = join_wavs(parts, out)
         who = "; ".join(f"{sp.title()}: {v}" for sp, v in roles.items()) or "the default voice"
@@ -188,11 +222,13 @@ def build_audio_tools(speak: Callable[[str, Path, str, int], None] = synthesize,
     text_or_file = {"text": s, "source": {"type": "string", "description": "a document in Atlas's folder"}, "title": s}
     return {
         "audiobook_make": Tool("audiobook_make", "Turn a book or document into audio files (one WAV per chapter) with "
-                               "the free Windows voices, offline.", _obj({**text_or_file, "voice": s,
-                                                                         "rate": {"type": "integer"}}, []),
+                               "the free Windows voices, offline, read expressively (plain: true for a flat reading).",
+                               _obj({**text_or_file, "voice": s, "rate": {"type": "integer"},
+                                     "plain": {"type": "boolean"}}, []),
                                lambda a: Risk.WRITE, book),
         "script_read": Tool("script_read", "Read a script aloud into one audio file with a cast of voices: each "
                             "character ('NAME: words' lines) gets their own Windows voice, the narrator another.",
-                            _obj({**text_or_file, "rate": {"type": "integer"}}, []), lambda a: Risk.WRITE, script),
+                            _obj({**text_or_file, "rate": {"type": "integer"}, "plain": {"type": "boolean"}}, []),
+                            lambda a: Risk.WRITE, script),
         "voices_list": Tool("voices_list", "The Windows voices on this computer.", _obj({}, []), lambda a: Risk.READ, lst),
     }

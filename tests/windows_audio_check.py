@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from pathlib import Path
 import tempfile
 import time
 
@@ -45,4 +46,19 @@ out = step("a script read by a cast of voices", lambda: asyncio.run(tools["scrip
 f = next((builtin.workspace() / "Studio" / "Audiobooks").glob("*Scene.wav"))
 step("the script file has both lines", lambda: f"{audiobook.seconds(f):.1f} s" if audiobook.seconds(f) > 2.0
      else (_ for _ in ()).throw(AssertionError("too short")))
+# expressive reading: the same words with pauses between paragraphs and at an ellipsis come out longer, in SSML
+tmp = Path(tempfile.mkdtemp())
+words = 'The market was quiet...\n\n"Is anyone there?" she asked.\n\nNobody answered!'
+
+
+def longer():
+    audiobook.synthesize(words, tmp / "plain.wav")
+    audiobook.synthesize(audiobook.expressive(words), tmp / "ssml.wav")
+    a, b = audiobook.seconds(tmp / "plain.wav"), audiobook.seconds(tmp / "ssml.wav")
+    if not b > a + 0.8:
+        raise AssertionError(f"expressive {b:.2f} s is not longer than plain {a:.2f} s")
+    return f"plain {a:.2f} s, expressive {b:.2f} s"
+
+
+step("expressive reading pauses where a person would", longer)
 print("Windows audio: all checks passed")

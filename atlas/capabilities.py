@@ -473,6 +473,10 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "The words come from the Windows recogniser; the timings come from where the speech "
      "actually is in the recording, so captions never overlap. Check the words before publishing.",
      "test": "test_stt.py::test_captions_are_timed_from_the_sound_itself; windows_stt_check.py (real speech, in CI)"},
+    {"group": "Voice", "name": "Expressive reading for audiobooks and scripts: pauses, livelier dialogue, questions and exclamations",
+     "status": "tested", "note": "SSML for the Windows voices: a pause between paragraphs and at an ellipsis or dash, "
+     "quoted dialogue and questions a little higher, exclamations louder, *stressed* words; plain: true reads it flat.",
+     "test": "test_audiobook.py::test_expressive_reading_is_valid_ssml_and_plain_stays_plain; windows_audio_check.py (real voices, in CI)"},
     {"group": "Voice", "name": "Talk styles: Normal, Terse, Ultra terse", "status": "tested", "note": "", "test": "test_app.py, e2e robot"},
     # 8. Daily assistance
     {"group": "Daily", "name": "Reminders that pop up (and are spoken) when due", "status": "tested", "note": "",

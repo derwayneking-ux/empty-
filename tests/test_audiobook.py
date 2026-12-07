@@ -53,3 +53,21 @@ def test_an_audiobook_and_a_cast_reading(ws):
     f = next((builtin.workspace() / "Studio" / "Audiobooks").glob("*Scene 1.wav"))
     with wave.open(str(f)) as w:
         assert w.getnframes() == 3 * 22050  # the three parts, joined
+
+
+def test_expressive_reading_is_valid_ssml_and_plain_stays_plain(ws):
+    import xml.dom.minidom
+
+    from atlas.audiobook import expressive
+
+    x = expressive('It was early. "Who is there?" she asked... Not a *sound* — nothing.\n\nThe rain came! Over? Tom & Ana.')
+    xml.dom.minidom.parseString(x)  # well-formed, with & escaped
+    assert x.startswith('<speak version="1.0"') and 'xml:lang="en-US"' in x
+    assert '<prosody pitch="high" rate="medium">Who is there?</prosody>' in x
+    assert x.count('<break time="500ms"/>') == 1 and x.count('<break time="250ms"/>') == 1
+    assert '<break time="700ms"/>' in x and '<emphasis level="strong">sound</emphasis>' in x
+    assert '<prosody pitch="high" volume="loud">The rain came!</prosody>' in x and "Tom &amp; Ana." in x
+    tools = build_audio_tools(fake_speak, lambda: ["Voice A"])
+    asyncio.run(tools["audiobook_make"].run({"text": "It was early. The vendors came.", "title": "E"}))
+    asyncio.run(tools["audiobook_make"].run({"text": "It was early. The vendors came.", "title": "P", "plain": True}))
+    assert fake_speak.calls[0][0].startswith("<speak") and not fake_speak.calls[1][0].startswith("<speak")
