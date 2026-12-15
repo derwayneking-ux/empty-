@@ -117,6 +117,8 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "A video and audio editor specialist: missions like \"trim it, make it vertical, add music and captions\" run step by step",
      "status": "tested", "note": "The editor gets only the video, audio, caption and translation tools, works on copies "
      "and checks each result before the next edit.", "test": "test_video.py::test_a_mission_step_for_the_editor_gets_the_video_tools_only"},
+    {"group": "Missions", "name": "A different brain for each specialist: choose which AI the researcher, writer, operator, analyst and editor use", "status": "tested", "note": "Settings; Automatic uses the strongest brain you have; private notes still go only to the local AI.", "test": "test_agents_panel.py::test_each_specialist_uses_the_brain_chosen_for_it"},
+    {"group": "Missions", "name": "See who is doing what: each mission at work with its step, specialist, brain and budget left, and its own Stop", "status": "tested", "note": "On Home, under Current mission.", "test": "test_agents_panel.py::test_who_is_doing_what"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control

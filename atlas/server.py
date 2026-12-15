@@ -183,6 +183,17 @@ class SettingsBody(BaseModel):
     reply_language: str | None = Field(default=None, max_length=30)
     notes_folder: str | None = Field(default=None, max_length=400)
     restore_points: bool | None = None
+    role_brains: dict[str, str] | None = None
+
+    @field_validator("role_brains")
+    @classmethod
+    def _known_roles(cls, v):
+        if v is None:
+            return v
+        roles = {"researcher", "writer", "operator", "analyst", "editor"}
+        if any(k not in roles for k in v) or any(x and x not in PROVIDERS for x in v.values()):
+            raise ValueError("Specialists: " + ", ".join(sorted(roles)) + "; brains: " + ", ".join(PROVIDERS))
+        return {k: x for k, x in v.items() if x}
 
     @field_validator("reply_language")
     @classmethod
@@ -501,14 +512,14 @@ def create_app(port: int = 8765) -> FastAPI:
         bad = record.unreliable()
         return ("Tools that have been unreliable lately (prefer other ways): " + ", ".join(bad)) if bad else ""
 
+    def spent_on(m: dict[str, Any]) -> int:  # the tokens a mission has used so far (its own task in usage)
+        t = usage.task(f"mission {m['id']}: {m['objective'][:60]}")
+        return int(t.get("in", 0)) + int(t.get("out", 0))
+
     def missions() -> Missions:  # created on first use, inside the running event loop
         if "m" not in missions_box:
-            def spent(m: dict[str, Any]) -> int:  # the tokens this mission has used so far (its own task in usage)
-                t = usage.task(f"mission {m['id']}: {m['objective'][:60]}")
-                return int(t.get("in", 0)) + int(t.get("out", 0))
-
             missions_box["m"] = Missions(data_dir() / "missions", assistant.ask_ai, assistant.work, audit, plan_hints,
-                                         spent, lambda: settings().mission_budget)
+                                         spent_on, lambda: settings().mission_budget)
         return missions_box["m"]
 
     async def briefing_extra() -> str:
@@ -1157,6 +1168,27 @@ def create_app(port: int = 8765) -> FastAPI:
     async def missions_list() -> list[dict[str, Any]]:
         return [{k: m[k] for k in ("id", "objective", "status", "created", "updated")} | {
             "done": sum(1 for s in m["steps"] if s["status"] == "done"), "total": len(m["steps"])} for m in missions().all()]
+
+    @app.get("/api/agents")
+    async def agents_now() -> list[dict[str, Any]]:
+        """Who is doing what: every mission at work, its current step, which specialist and brain, and its budget."""
+        out = []
+        s = settings()
+        for m in missions().all():
+            if m["status"] not in ("planning", "running", "verifying"):
+                continue
+            st = next((x for x in m["steps"] if x["status"] == "running"), None)
+            role = (st or {}).get("role", "")
+            brain = (s.role_brains or {}).get(role) or brains.route(s, "plan " + m["objective"]) or ""
+            used = spent_on(m)
+            out.append({"id": m["id"], "objective": m["objective"], "status": m["status"],
+                        "step": (st or {}).get("title", "Planning" if m["status"] == "planning" else "Checking the result"),
+                        "role": role or ("planner" if m["status"] == "planning" else "checker"),
+                        "brain": brains.label(brain) if brain else "",
+                        "done": sum(1 for x in m["steps"] if x["status"] == "done"), "total": len(m["steps"]),
+                        "used": used, "budget": m.get("budget") or 0,
+                        "left": max(0, (m.get("budget") or 0) - used) if m.get("budget") else None})
+        return out
 
     def mission_note(objective: str) -> str:
         brain = brains.route(settings(), "plan " + objective)

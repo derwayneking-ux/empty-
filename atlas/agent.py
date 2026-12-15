@@ -621,6 +621,9 @@ class Assistant:
         """Do one task with all the tools, in its own conversation (mission steps). Sensitive tools still ask."""
         s = self.settings()
         first = brains.route(s, "plan " + instruction)  # missions are complex: the strongest brain
+        chosen = (s.role_brains or {}).get(role)
+        if chosen and chosen in brains.usable(s):  # the brain you chose for this specialist goes first
+            first = chosen
         if not first:
             raise llm.LLMError("No AI key yet. Add one in Settings.")
         order = brains.backups(s, "plan " + instruction, first)

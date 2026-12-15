@@ -207,6 +207,15 @@ async function loadHome() {
       $("home-mission").replaceChildren(el("div", { text: cur.objective }),
         el("div", { class: "muted", text: `${cur.status} · ${cur.done} of ${cur.total} steps` }), prog);
     }
+    const busy = await api("/api/agents");  // who is doing what, each with its own Stop
+    if (busy.length) {
+      $("home-mission").append(el("h4", { class: "small", text: "Working now" }), el("ul", { class: "plain small agents" },
+        ...busy.map((a) => el("li", {},
+          el("strong", { text: `${a.role}` }), ` (${a.brain || "no brain"}): ${a.step} — ${a.objective.slice(0, 60)}`,
+          a.budget ? el("span", { class: "muted", text: ` · ${a.left.toLocaleString()} of ${a.budget.toLocaleString()} tokens left` }) : null,
+          " ", el("button", { class: "danger small-btn", text: "Stop", "aria-label": `Stop: ${a.objective.slice(0, 60)}`,
+            onclick: async () => { await api(`/api/missions/${a.id}/stop`, { method: "POST" }); loadHome(); } })))));
+    }
   } catch { /* offline */ }
   try {
     const rs = await api("/api/reminders");
@@ -1148,6 +1157,18 @@ function loadSettings() {
   $("s-language").replaceChildren(el("option", { value: "", text: "The language I write in" }),
     ...Object.keys(settings.languages || {}).map((l) => el("option", { value: l, text: l })));
   $("s-language").value = settings.reply_language || "";
+  const ROLES = { researcher: "Researcher", writer: "Writer", operator: "Operator", analyst: "Analyst", editor: "Editor" };
+  $("s-role-brains").replaceChildren(...Object.entries(ROLES).map(([role, label]) => {
+    const sel = el("select", { "aria-label": `Brain for the ${label.toLowerCase()}`, onchange: () => {
+      const choice = {};
+      for (const s of document.querySelectorAll("#s-role-brains select")) choice[s.dataset.role] = s.value;
+      saveSettings({ role_brains: choice }, `${label}: ${sel.value || "automatic"}.`);
+    } }, el("option", { value: "", text: "Automatic" }),
+      ...settings.providers.filter((p) => p.has_key).map((p) => el("option", { value: p.id, text: p.label })));
+    sel.dataset.role = role;
+    sel.value = (settings.role_brains || {})[role] || "";
+    return el("label", { class: "field small" }, `${label} `, sel);
+  }));
   $("s-home-url").value = settings.home_url || "";
   $("s-home-state").textContent = settings.home_url ? (settings.home_token_set ? "Set up, with a token." : "No token yet.") : "Not set up.";
   $("s-folder").textContent = `Settings, memory, missions and the activity log are in ${settings.data_dir}`;
