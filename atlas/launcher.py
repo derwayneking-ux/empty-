@@ -255,6 +255,13 @@ def serve(port: int, show: bool) -> None:
     first_run_note()
     begin_start()
     app = create_app(port)
+    if not os.environ.get("ATLAS_SAFE") and not os.environ.get("ATLAS_NO_GUARD"):
+        from .guard import start
+
+        try:  # the independent watchdog, in its own process; it ends when Atlas ends
+            app.state.guard_token = start(port, data_dir())
+        except OSError as exc:
+            print(f"The watchdog could not start: {exc}", flush=True)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None,
                                           timeout_graceful_shutdown=3))
     app.state.server = server
@@ -357,6 +364,11 @@ def main(argv: list[str] | None = None) -> None:
             print("\n".join(lines), flush=True)
             if getattr(sys, "frozen", False) and not cli_out:  # the installed app has no console: show what was done
                 show_error("Repair Atlas", "\n".join(lines))
+            return
+        if args[:1] == ["--guard"] and len(args) >= 3:  # the independent watchdog's own process
+            from .guard import run
+
+            run(int(args[1]), int(args[2]), data_dir() / "activity.log", os.environ.pop("ATLAS_GUARD_TOKEN", ""))
             return
         if args[:1] == ["--apply-update"] and len(args) >= 3:  # the update helper, also used by the Windows build test
             from .updater import launch

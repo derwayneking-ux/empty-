@@ -247,6 +247,7 @@ def close_window(title: str) -> dict[str, Any]:
 
 def not_responding() -> list[dict[str, Any]]:
     """Windows that Windows itself says are not responding (hung)."""
+    _need_windows("Finding frozen apps")
     user32 = _user32()
     return [w for w in list_windows() if user32.IsHungAppWindow(w["handle"])]
 
@@ -263,8 +264,13 @@ def end_app(name: str, wait: float = 5.0) -> dict[str, Any]:
         pids = {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().removesuffix(".exe") == want}
     if not pids:
         raise ToolError(f"No running app matches {name!r}.")
-    if any(p in (os.getpid(), os.getppid()) for p in pids):
-        raise ToolError("Atlas does not end itself this way; use Turn off Atlas.")
+    own = {os.getpid(), os.getppid()}
+    try:  # and Atlas's own helpers, such as the independent watchdog
+        own |= {c.pid for c in psutil.Process(os.getpid()).children(recursive=True)}
+    except psutil.Error:
+        pass
+    if any(p in own for p in pids):
+        raise ToolError("Atlas does not end itself or its watchdog this way; use Turn off Atlas.")
     for w in wins:
         _user32().PostMessageW(w["handle"], 0x0010, 0, 0)  # WM_CLOSE: the polite way first
     gone, alive = psutil.wait_procs([psutil.Process(p) for p in pids if psutil.pid_exists(p)], timeout=wait)

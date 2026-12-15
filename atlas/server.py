@@ -1242,6 +1242,18 @@ def create_app(port: int = 8765) -> FastAPI:
 
     assistant.tripped = tripwire
 
+    @app.post("/api/guard/stop")
+    async def guard_stop(request: Request) -> dict[str, Any]:
+        """The independent watchdog stops everything; only it has the key (nothing in the window or the AI does)."""
+        import hmac
+
+        key = getattr(app.state, "guard_token", "")
+        if not key or not hmac.compare_digest(request.headers.get("x-atlas-guard", ""), key):
+            raise HTTPException(403, "Only Atlas's watchdog can do this.")
+        body = await request.json()
+        tripwire("the independent watchdog saw that " + str(body.get("why", "something went wrong"))[:200])
+        return {"stopped": True}
+
     @app.post("/api/stop-everything")
     async def stop_everything() -> dict[str, Any]:
         state["stopped"] = True

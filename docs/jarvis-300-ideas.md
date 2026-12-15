@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 142 |
-| ◐ Partly | 30 |
+| 🆕 New this session | 144 |
+| ◐ Partly | 28 |
 | ⏳ Not yet (free to build) | 5 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -252,7 +252,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A130 | Replay what it did. | ✅ In Atlas, tested |  |
 | A131 | A written rulebook. | ✅ In Atlas, tested |  |
 | A132 | Tripwires. | 🆕 New this session |  |
-| A133 | An independent watchdog. | ◐ Partly |  |
+| A133 | An independent watchdog. | 🆕 New this session | A separate watchdog process reads the activity log and stops everything on runaway behaviour; the AI cannot end it |
 | A134 | Only the tools a job needs. | ✅ In Atlas, tested |  |
 | A135 | Autonomy by category. | 🆕 New this session | only read-only public lookups, one by one; everything else always asks |
 | A136 | Attack tests before every release. | ✅ In Atlas, tested | prompt-injection tests |
@@ -308,7 +308,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A186 | Settings that upgrade safely. | ✅ In Atlas, tested |  |
 | A187 | Trace every mission end to end. | ✅ In Atlas, tested |  |
 | A188 | Hot and cold storage. | 🆕 New this session | conversations over 90 days compressed, still searched |
-| A189 | Ready for Mac and Linux later. | ◐ Partly |  |
+| A189 | Ready for Mac and Linux later. | 🆕 New this session | Windows-only parts mapped in docs/platforms.md; every tool runs on Linux in CI without crashing |
 | A190 | Disaster recovery. | 🆕 New this session | daily backups, export |
 | A191 | "Why did you do that?" | ✅ In Atlas, tested |  |
 | A192 | Teaching mode. | 🆕 New this session | Teach me talk style |
