@@ -25,7 +25,7 @@ import uuid
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote, urljoin, urlparse
 
 import httpx
@@ -93,6 +93,7 @@ def _stems(text: str) -> set[str]:
 
 # The brain answering right now (set by the assistant for each turn), so private notes only reach the brains allowed
 BRAIN: ContextVar[str] = ContextVar("atlas_brain", default="")
+ACTIVE_PROJECT: Callable[[], str] = lambda: ""  # the project being worked on (set by the app); new notes go under it
 USER_TEXT: ContextVar[str] = ContextVar("atlas_user_text", default="")  # the user's own words this turn
 PRIVACY = {"any": "any AI brain", "local": "the local brain only (never sent online)", "me": "only you (no AI sees it)"}
 
@@ -693,7 +694,7 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
                 note = f" (kept for good: Atlas could not read the end date \"{str(a['until'])[:40]}\")"
         fact = a.get("fact") or a.get("text") or a.get("memory") or a.get("note") or a.get("content") or ""
         privacy = str(a.get("privacy") or "any").lower()
-        item = memory.add(str(fact), str(a.get("category") or ""), until, "a conversation",
+        item = memory.add(str(fact), str(a.get("category") or ACTIVE_PROJECT() or ""), until, "a conversation",
                           privacy if privacy in PRIVACY else "any", bool(a.get("important")))
         return ToolResult(True, f"Remembered (id {item['id']}): {memory.line(item)}{note}")
 

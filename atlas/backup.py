@@ -202,7 +202,12 @@ def build_todo_tools(todos: Todos) -> dict[str, Tool]:
     s = {"type": "string"}
 
     async def add(a):
-        t = todos.add(a.get("text", ""))
+        from .builtin import ACTIVE_PROJECT
+
+        text, proj = str(a.get("text", "")), ACTIVE_PROJECT()
+        if proj and not text.startswith(f"[{proj}]"):  # filed under the project being worked on
+            text = f"[{proj}] {text}"
+        t = todos.add(text)
         return ToolResult(True, f"Added to your to-do list: {t['text']}")
 
     async def lst(a):

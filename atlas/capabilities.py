@@ -486,6 +486,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Choose the folder in Settings. Adding asks first and only ever appends or starts a note; "
      "nothing is replaced or deleted, hidden folders (.obsidian, .trash) are skipped, nothing outside the folder is "
      "touched, and guest mode keeps your notes off limits.", "test": "test_vault.py"},
+    {"group": "Memory", "name": "Memory of events: what happened on a day (\"what did we do last Tuesday?\")", "status": "tested", "note": "What you talked about, what Atlas did, files changed and missions, from what Atlas keeps anyway; private conversations are not kept, so not shown.", "test": "test_episodes.py"},
+    {"group": "Memory", "name": "Project memory: switch to a project and its notes come first; new notes and to-dos are filed under it; its files are in Projects/<name>", "status": "tested", "note": "Leave it to go back to everything; guest mode keeps projects off limits.", "test": "test_projects.py::test_working_on_a_project"},
     {"group": "Memory", "name": "Knowledge graph with linked entities", "status": "tested",
      "note": "People and projects are linked when notes, decisions or memories mention them together; each link shows why.",
      "test": "test_knowledge_graph_links_people_and_projects; robot: knowledge links"},

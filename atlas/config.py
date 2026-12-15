@@ -136,6 +136,7 @@ class Settings:
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
     role_brains: dict[str, str] = field(default_factory=dict)  # mission specialist -> the AI brain it uses first
+    active_project: str = ""      # the project being worked on (its notes first; new notes and to-dos filed under it)
     restore_points: bool = True   # a Windows restore point before Atlas installs a program (one a day at most)
     sync_folder: str = ""         # a folder two computers share (OneDrive...), for moving settings and memory between them
     notes_folder: str = ""        # the user's notes app folder (an Obsidian vault or any folder of Markdown notes)
@@ -216,7 +217,7 @@ class Settings:
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
             "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
             "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget,
-            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "role_brains": self.role_brains, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
+            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "role_brains": self.role_brains, "active_project": self.active_project, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

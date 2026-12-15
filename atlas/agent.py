@@ -46,7 +46,7 @@ ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and com
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 DENIED = "The user did not allow this."
 GUEST = "Guest mode is on: Atlas does not read or change the owner's personal things (memory, contacts, journal...)."
-GUEST_BLOCKED = {"notes_search", "notes_read", "notes_add", "memory_save", "memory_list", "memory_forget", "contact_save", "contact_find", "call_start",
+GUEST_BLOCKED = {"project_switch", "project_leave", "project_list", "episode_day", "notes_search", "notes_read", "notes_add", "memory_save", "memory_list", "memory_forget", "contact_save", "contact_find", "call_start",
                  "email_send", "message_draft", "journal_add", "journal_read", "spend_add", "spend_report", "habit_done",
                  "habit_report", "idea_add", "idea_list", "goal_set", "goal_board", "weekly_review", "calendar_list",
                  "calendar_add", "calendar_remove", "calendar_export", "daily_briefing", "todo_add", "todo_list",

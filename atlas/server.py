@@ -487,7 +487,12 @@ def create_app(port: int = 8765) -> FastAPI:
     app.state.audit = audit
     memory = Memory(data_dir() / "memory.json")
     tools = {**build_builtin_tools(memory), **({} if safe_mode() else build_mcp_tools(registry))}
-    assistant = Assistant(lambda: state["settings"], tools, audit, memory.prompt, data_dir() / "conversation.json")
+    from .projects import build_project_tools, memory_prompt
+
+    assistant = Assistant(lambda: state["settings"], tools, audit,
+                          memory_prompt(memory.prompt, lambda: "" if state["settings"].guest else state["settings"].active_project),
+                          data_dir() / "conversation.json")
+    builtin.ACTIVE_PROJECT = lambda: state["settings"].active_project
     pictures = Pictures(data_dir() / "pictures.json", {"camera": data_dir() / "camera", "screen": data_dir() / "screenshots"})
     meaning = Meaning(data_dir() / "memory_vectors.json")
     assistant.related = lambda text: meaning.related(text, memory.for_ai())
@@ -580,6 +585,7 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_video_tools(assistant.look))
     tools.update(build_browser_tools(data_dir()))
     tools.update(build_appskill_tools())
+    tools.update(build_project_tools(lambda: state["settings"], lambda s: save(s), memory))
     tools.update(build_vault_tools(lambda: state["settings"].notes_folder))
     tools.update(build_analyst_tools(memory, assistant.ask_ai))
 
@@ -614,7 +620,10 @@ def create_app(port: int = 8765) -> FastAPI:
     calendar = Calendar(data_dir() / "calendar.json")
     tools.update(build_daily_tools(calendar, lambda: settings(), contacts))
     workflows = Workflows(data_dir() / "workflows.json")
+    from .episodes import build_episode_tools
     from .skills import build_skill_tools
+
+    tools.update(build_episode_tools(data_dir, lambda: audit.tail(20000), lambda: assistant.transcript))
 
     tools.update(build_skill_tools(workflows, assistant.ask_ai, lambda: list(reversed(audit.tail(2000)))))
     triggers = Triggers(data_dir() / "triggers.json")
