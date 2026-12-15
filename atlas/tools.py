@@ -39,6 +39,13 @@ def _obj(props: dict[str, Any], required: list[str]) -> dict[str, Any]:
 NULLS = {"null", "none", "undefined", "n/a", ""}
 
 
+def yes(v) -> bool:
+    """A yes/no argument, as a brain may send it: true, "true", "yes", 1 are yes; "false", "no", 0, "" are no."""
+    if isinstance(v, str):
+        return v.strip().lower() in ("true", "yes", "y", "1", "on")
+    return bool(v)
+
+
 def repair_args(parameters: dict, args: dict, tool_names: set[str] | frozenset[str] = frozenset()) -> dict:
     """Small AI brains often wrap or misname arguments: {"contact": {"name": ...}}, {"parameters": {...}},
     "first_name" + "last_name", or "null" for a value they do not have. Bring them back to the tool's own names. Only

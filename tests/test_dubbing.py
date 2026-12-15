@@ -60,3 +60,15 @@ def test_no_voice_for_the_language_is_said_plainly(ws):
     out = asyncio.run(tools["translate_doc"].run({"text": "Good morning, Ana.", "language": "es", "audio": True})).output
     assert "Windows has no Spanish voice on this computer" in out
     assert (ws / "Studio" / "Translations" / "Translation (Spanish).txt").read_text(encoding="utf-8") == "Buenos días, Ana."
+
+
+def test_native_names_words_in_the_wrong_place_and_false_as_text(ws):
+    assert dubbing.language("español") == ("Spanish", "es-ES") and dubbing.language("Kreyòl") == ("Haitian Creole", "ht-HT")
+    assert dubbing.language("Twi") == ("Twi", "")
+    tools = dubbing.build_dubbing_tools(fake_ai, lambda: [("Microsoft Helena", "es-ES")], speak)
+    speak.calls = []
+    # what llama3.2 really sent: the sentence as "source", the language in Spanish, audio "false" as text
+    out = asyncio.run(tools["translate_doc"].run({"source": "Good morning, my friend.", "language": "español",
+                                                  "audio": "false"})).output
+    assert "Saved the Spanish translation" in out and speak.calls == []  # "false" means no audio
+    assert (ws / "Studio" / "Translations" / "Translation (Spanish).txt").read_text(encoding="utf-8") == "Buenos días, my friend."

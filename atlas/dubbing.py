@@ -14,7 +14,7 @@ from typing import Awaitable, Callable
 
 from .config import LANGUAGES
 from .security import Risk
-from .tools import Tool, ToolError, ToolResult, _obj
+from .tools import Tool, ToolError, ToolResult, _obj, yes
 
 TRANSLATE = ("You translate for a personal assistant. Translate the user's text into {lang}. Keep the meaning and "
              "tone, every paragraph break, names, numbers and Markdown exactly. Reply with the translation only: no "
@@ -27,13 +27,23 @@ $s.GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object { $_.Voic
 """
 
 
+NATIVE = {  # what a language calls itself, and other names people (and small brains) use
+    "español": "Spanish", "espanol": "Spanish", "castellano": "Spanish", "français": "French", "francais": "French",
+    "português": "Portuguese", "portugues": "Portuguese", "deutsch": "German", "italiano": "Italian",
+    "nederlands": "Dutch", "kreyòl": "Haitian Creole", "kreyol": "Haitian Creole", "creole": "Haitian Creole",
+    "haitian": "Haitian Creole", "papiamentu": "Papiamento", "हिन्दी": "Hindi", "中文": "Chinese",
+    "mandarin": "Chinese", "العربية": "Arabic", "日本語": "Japanese", "한국어": "Korean", "русский": "Russian",
+}
+
+
 def language(name: str) -> tuple[str, str]:
-    """('Spanish', 'es-ES') from a name or a code such as 'es' or 'pt-BR'."""
+    """('Spanish', 'es-ES') from a name, a native name ('español') or a code such as 'es' or 'pt-BR'."""
     n = name.strip()
+    n = NATIVE.get(n.lower(), n)
     for k, code in LANGUAGES.items():
         if n.lower() in (k.lower(), code.lower(), code.split("-")[0].lower()):
             return k, code
-    if re.fullmatch(r"[A-Za-z][A-Za-z ()-]{1,40}", n):
+    if re.fullmatch(r"[^\W\d_][^\W\d_ ()'-]*(?:[ ()'-]+[^\W\d_]+)*\)?", n) and len(n) <= 40:
         return n.title(), ""  # a language Atlas has no voice code for: translate, but no audio
     raise ToolError("Which language? For example Spanish, French, Portuguese or Haitian Creole.")
 
@@ -94,6 +104,9 @@ def build_dubbing_tools(ask_ai: Callable[[str, str], Awaitable[str]],
 
         name, code = language(str(a.get("language") or ""))
         src = str(a.get("source") or "").strip()
+        if src and not a.get("text") and not builtin.inside(src).is_file() and len(src.split()) >= 3:
+            a = {**a, "text": src}  # the brain put the words to translate where a file name goes
+            src = ""
         if src:
             p = builtin.inside(src)
             if not p.is_file():
@@ -110,7 +123,7 @@ def build_dubbing_tools(ask_ai: Callable[[str, str], Awaitable[str]],
         builtin.before_write(out)
         out.write_text(done, encoding="utf-8")
         msg = f"Saved the {name} translation as {out.relative_to(builtin.workspace()).as_posix()}."
-        if a.get("audio"):
+        if yes(a.get("audio")):
             try:
                 v = voice_for(code, await asyncio.to_thread(voices))
             except ToolError as exc:

@@ -21,7 +21,7 @@ from typing import Callable
 
 from . import builtin
 from .security import Risk
-from .tools import Tool, ToolError, ToolResult, _obj
+from .tools import Tool, ToolError, ToolResult, _obj, yes
 
 _PS_SPEAK = r"""
 $ErrorActionPreference = 'Stop'
@@ -184,7 +184,7 @@ def build_audio_tools(speak: Callable[[str, Path, str, int], None] = synthesize,
             safe = re.sub(r"[^\w -]", "", name)[:50].strip() or "Chapter"
             f = folder / f"{n:02d} {safe}.wav"
             words = f"{name}.\n\n{body}"
-            await asyncio.to_thread(speak, words if a.get("plain") else expressive(words), f, str(a.get("voice") or ""),
+            await asyncio.to_thread(speak, words if yes(a.get("plain")) else expressive(words), f, str(a.get("voice") or ""),
                                     int(a.get("rate") or 0))
             total += seconds(f)
             made.append(f.name)
@@ -206,7 +206,7 @@ def build_audio_tools(speak: Callable[[str, Path, str, int], None] = synthesize,
             parts = []
             for i, (sp, words) in enumerate(lines):
                 p = Path(tmp) / f"{i:04d}.wav"
-                await asyncio.to_thread(speak, words if a.get("plain") else expressive(words), p, roles.get(sp, ""),
+                await asyncio.to_thread(speak, words if yes(a.get("plain")) else expressive(words), p, roles.get(sp, ""),
                                         int(a.get("rate") or 0))
                 parts.append(p)
             total = join_wavs(parts, out)

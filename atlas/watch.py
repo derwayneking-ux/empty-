@@ -8,6 +8,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -119,6 +120,9 @@ def build_watch_tools(watches: Watches) -> dict[str, Tool]:
                                           for w in ws) or "Nothing is being watched.")
 
     async def rm(a):
+        said = builtin.USER_TEXT.get().lower()
+        if said and not re.search(r"\b(stop|remove|cancel|delete|end|unwatch|no longer|don'?t|quit|clear)\b", said):
+            raise ToolError("Not removed: the user did not ask to stop watching anything. Leave the watch in place.")
         return ToolResult(True, "Stopped watching." if watches.remove(str(a.get("id", ""))) else "No watch with that id.")
 
     def add_risk(a):
