@@ -249,6 +249,10 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "document_open": lambda: f"Open {args.get('file', '?')} in its app.",
         "browser_go": lambda: f"Go to {args.get('url', '?')} in your {args.get('browser') or 'Edge'} window (it is brought to the front).",
         "spotify_search": lambda: f"Search Spotify for \"{args.get('query', '?')}\".",
+        "skill_export": lambda: f"Save the workflow \"{args.get('name', '?')}\" as a skill file in Studio/Skills.",
+        "skill_import": lambda: f"Add the skill in {args.get('file', '?')} as a workflow (its text is shown to you).",
+        "skill_from_demo": lambda: f"Turn what Atlas did in the last {args.get('minutes') or 30} minutes into a reusable skill"
+                                   + (f" called \"{args.get('name')}\"" if args.get('name') else "") + ".",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",

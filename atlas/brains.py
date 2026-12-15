@@ -89,6 +89,8 @@ INTENTS = [
     ({"folde", "explo", "downl", "deskt", "docum", "open"}, ["explorer_open", "document_open"]),
     ({"spoti", "song", "artis", "album", "podca", "playl"}, ["spotify_search", "media_control"]),
     ({"go", "visit", "addre", "url", "edge", "chrom", "tab"}, ["browser_go", "browser_open"]),
+    ({"skill", "teach", "learn", "demo", "share", "workf", "again", "same", "repea"},
+     ["skill_from_demo", "skill_export", "skill_import", "workflow_run", "workflow_save"]),
     ({"recor", "scree", "captu", "demo", "tutor"}, ["screen_record", "screen_capture"]),
     ({"video", "clip", "clips", "movie", "film", "mp4", "tikto", "reels", "short", "verti", "trim", "cut", "edit",
       "ffmpe", "youtu", "foota"}, ["video_edit", "video_info", "video_understand", "software_install"]),

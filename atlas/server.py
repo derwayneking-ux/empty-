@@ -614,6 +614,9 @@ def create_app(port: int = 8765) -> FastAPI:
     calendar = Calendar(data_dir() / "calendar.json")
     tools.update(build_daily_tools(calendar, lambda: settings(), contacts))
     workflows = Workflows(data_dir() / "workflows.json")
+    from .skills import build_skill_tools
+
+    tools.update(build_skill_tools(workflows, assistant.ask_ai, lambda: list(reversed(audit.tail(2000)))))
     triggers = Triggers(data_dir() / "triggers.json")
     tools.update(build_trigger_tools(triggers, lambda: [w["name"] for w in workflows.all()]))
     trigger_missions: set[str] = set()
