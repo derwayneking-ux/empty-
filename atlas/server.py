@@ -585,6 +585,9 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_video_tools(assistant.look))
     tools.update(build_browser_tools(data_dir()))
     tools.update(build_appskill_tools())
+    from .github import GitHub, build_github_tools
+
+    tools.update(build_github_tools(GitHub(lambda: state["settings"].github_token)))
     tools.update(build_project_tools(lambda: state["settings"], lambda s: save(s), memory))
     tools.update(build_vault_tools(lambda: state["settings"].notes_folder))
     tools.update(build_analyst_tools(memory, assistant.ask_ai))
@@ -839,6 +842,18 @@ def create_app(port: int = 8765) -> FastAPI:
             watcher.cancel()
 
     app.state.telegram_handlers = (phone_chat, phone_decide)
+
+    @app.post("/api/github")
+    async def github_setup(body: dict[str, Any]) -> dict[str, Any]:
+        """The GitHub token (kept protected, never shown again); an empty one removes it."""
+        tok = str(body.get("token") or "").strip()
+        if tok and not re.fullmatch(r"(github_pat_|ghp_)[A-Za-z0-9_]{20,250}", tok):
+            raise HTTPException(400, "That does not look like a GitHub token (they start with github_pat_).")
+        s = settings()
+        s.github_token = tok
+        save(s)
+        audit("github.setup", {"token": "saved" if tok else "removed"})
+        return {"set": bool(tok)}
 
     @app.get("/api/telegram")
     async def telegram_view() -> dict[str, Any]:

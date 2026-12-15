@@ -468,6 +468,17 @@
         </div>
         <p class="small" id="s-tg-state"></p>
       </div>
+      <div class="card" id="github-card">
+        <h3>GitHub (issues, pull requests, releases)</h3>
+        <p class="muted small">Make a fine-grained token on github.com (Settings, Developer settings) for just the
+          repositories you choose, with read access, and write access to issues if Atlas should open them. It is kept
+          protected and never shown again; opening issues and commenting ask every time.</p>
+        <div class="row">
+          <label class="field grow">Token <input id="s-gh-token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+          <button id="s-gh-save">Save</button>
+        </div>
+        <p class="small" id="s-gh-state"></p>
+      </div>
       <div class="card" id="home-card">
         <h3>Smart home (Home Assistant)</h3>
         <p class="muted small">Atlas can see your devices and switch lights, fans, switches, media players, climate and

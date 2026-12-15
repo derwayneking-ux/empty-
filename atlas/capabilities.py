@@ -467,6 +467,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_builtin.py::test_search_falls_back_to_wikipedia_when_duckduckgo_does_not_answer; real-AI check"},
     {"group": "Research", "name": "Deep research report with numbered citations, saved as a file", "status": "tested", "note": "",
      "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
+    {"group": "Research", "name": "GitHub: your repositories' issues, pull requests and releases; open an issue or comment when you say so", "status": "tested", "note": "A fine-grained token for the repositories you choose, kept protected (never in exports or sync); writing is public, so it asks every time; Atlas never merges or deletes.", "test": "test_github.py"},
     {"group": "Research", "name": "Watch web pages and files for changes, with alerts", "status": "tested",
      "note": "Web watches are approved once.", "test": "test_more.py::test_watch_*, e2e robot"},
     # 6. Memory

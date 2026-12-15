@@ -135,6 +135,7 @@ class Settings:
     home_url: str = ""            # Home Assistant on the user's network, e.g. http://homeassistant.local:8123
     home_token: str = ""          # its long-lived access token, stored protected like the AI keys
     telegram_token: str = ""      # the user's own Telegram bot (from @BotFather), stored protected
+    github_token: str = ""        # a fine-grained GitHub token for the repositories the user chose, stored protected
     role_brains: dict[str, str] = field(default_factory=dict)  # mission specialist -> the AI brain it uses first
     active_project: str = ""      # the project being worked on (its notes first; new notes and to-dos filed under it)
     restore_points: bool = True   # a Windows restore point before Atlas installs a program (one a day at most)
@@ -177,6 +178,7 @@ class Settings:
         s.mail_password = unprotect_key(s.mail_password) if isinstance(s.mail_password, str) and s.mail_password else ""
         s.home_token = unprotect_key(s.home_token) if isinstance(s.home_token, str) and s.home_token else ""
         s.telegram_token = unprotect_key(s.telegram_token) if isinstance(s.telegram_token, str) and s.telegram_token else ""
+        s.github_token = unprotect_key(s.github_token) if isinstance(s.github_token, str) and s.github_token else ""
         return s
 
     def save(self) -> None:
@@ -185,6 +187,7 @@ class Settings:
         data["mail_password"] = protect_key(self.mail_password) if self.mail_password else ""
         data["home_token"] = protect_key(self.home_token) if self.home_token else ""
         data["telegram_token"] = protect_key(self.telegram_token) if self.telegram_token else ""
+        data["github_token"] = protect_key(self.github_token) if self.github_token else ""
         write_private(self.path(), json.dumps(data, indent=2))
 
     # ------------------------------------------------------------------ AI provider
@@ -204,7 +207,8 @@ class Settings:
 
     def secrets(self) -> list[str]:
         return ([self.key_for(p) for p in PROVIDERS if self.key_for(p)] + ([self.mail_password] if self.mail_password else [])
-                + ([self.home_token] if self.home_token else []) + ([self.telegram_token] if self.telegram_token else []))
+                + ([self.home_token] if self.home_token else []) + ([self.telegram_token] if self.telegram_token else [])
+                + ([self.github_token] if self.github_token else []))
 
     def public(self) -> dict[str, Any]:
         """For the window: never the keys themselves."""
@@ -217,7 +221,7 @@ class Settings:
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
             "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
             "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget,
-            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "role_brains": self.role_brains, "active_project": self.active_project, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token),
+            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "role_brains": self.role_brains, "active_project": self.active_project, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token), "github_set": bool(self.github_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

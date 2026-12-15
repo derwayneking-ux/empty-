@@ -253,6 +253,13 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "skill_import": lambda: f"Add the skill in {args.get('file', '?')} as a workflow (its text is shown to you).",
         "skill_from_demo": lambda: f"Turn what Atlas did in the last {args.get('minutes') or 30} minutes into a reusable skill"
                                    + (f" called \"{args.get('name')}\"" if args.get('name') else "") + ".",
+        "github_repos": lambda: "Ask GitHub which repositories your token can see.",
+        "github_issues": lambda: f"Read the {args.get('state') or 'open'} issues of {args.get('repo', '?')} on GitHub.",
+        "github_issue_read": lambda: f"Read #{args.get('number', '?')} in {args.get('repo', '?')} on GitHub.",
+        "github_pulls": lambda: f"Read the open pull requests of {args.get('repo', '?')} on GitHub.",
+        "github_releases": lambda: f"Read the releases of {args.get('repo', '?')} on GitHub.",
+        "github_issue_create": lambda: f"Open a public issue in {args.get('repo', '?')}: \"{str(args.get('title', ''))[:100]}\"",
+        "github_comment": lambda: f"Post a public comment on #{args.get('number', '?')} in {args.get('repo', '?')}: \"{str(args.get('body', ''))[:120]}\"",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",

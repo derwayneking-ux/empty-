@@ -1118,6 +1118,7 @@ function loadSettings() {
   $("s-callme").value = settings.call_me;
   $("s-notes").value = settings.notes_folder || "";
   $("sync-folder").value = settings.sync_folder || "";
+  $("s-gh-state").textContent = settings.github_set ? "A token is saved." : "No token yet.";
   api("/api/versions").then((vs) => $("versions-list").replaceChildren(...vs.slice(0, 30).map((v) => el("option", {
     value: String(v.n), text: `${v.good ? "✓ " : ""}${v.n}: ${new Date(v.at * 1000).toLocaleString()} (${v.reason})` })))).catch(() => {});
   $("s-styles").replaceChildren(...settings.talk_styles.map((st) => el("button", {
@@ -1291,6 +1292,13 @@ async function goBack(body) {
 }
 $("versions-good").addEventListener("click", () => goBack({}));
 $("versions-go").addEventListener("click", () => goBack({ n: Number($("versions-list").value) }));
+$("s-gh-save").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/github", { method: "POST", body: { token: $("s-gh-token").value.trim() } });
+    $("s-gh-token").value = "";
+    $("s-gh-state").textContent = r.set ? "Saved. Ask Atlas about your issues or pull requests." : "Removed.";
+  } catch (e) { $("s-gh-state").textContent = e.message; }
+});
 $("s-notes-save").addEventListener("click", () => saveSettings({ notes_folder: $("s-notes").value.trim() },
   $("s-notes").value.trim() ? "Atlas will use your notes there." : "No notes folder now."));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));
