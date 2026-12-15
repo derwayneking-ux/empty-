@@ -415,8 +415,19 @@ async function send(text) {
   addMessage("user", text);
   const many = $("council").checked || $("debate").checked;
   const wait = addMessage("assistant thinking", $("debate").checked ? "The brains are debating…" : many ? "The council is thinking…" : "Thinking…");
+  const live = $("speak").checked ? liveSpeaker() : null;
   try {
-    const r = await api("/api/chat", { method: "POST", body: { text, council: $("council").checked, debate: $("debate").checked } });
+    let streamed = "";
+    const r = await chatStream({ text, council: $("council").checked, debate: $("debate").checked }, (ev) => {
+      if (ev.type === "start" && ev.brain && !many) wait.textContent = `Thinking (${ev.brain})…`;
+      else if (ev.type === "tool") wait.textContent = `Using ${ev.tool.replace(/_/g, " ")}…`;
+      else if (ev.type === "delta") {
+        streamed += ev.text;
+        wait.className = "msg assistant streaming"; wait.textContent = streamed;
+        $("messages").scrollTop = $("messages").scrollHeight;
+        live?.feed(streamed);
+      }
+    });
     wait.remove();
     addMessage("assistant", r.answer, r.tools, r.brain);
     if (r.instant === "page" && r.page) show(r.page);
@@ -425,8 +436,10 @@ async function send(text) {
       $("messages").append(el("div", { class: "chips next-steps" }, ...r.next.map((t) =>
         el("button", { class: "chip", text: t, onclick: (e) => { e.target.parentElement.remove(); send(t); } }))));
     }
-    if ($("speak").checked) speak(r.answer, () => { if ($("handsfree").checked) listen(); });
-    else if ($("handsfree").checked) listen();
+    const next = () => { if ($("handsfree").checked) listen(); };
+    if (live) live.finish(r.answer, next);
+    else if ($("speak").checked) speak(r.answer, next);
+    else next();
   } catch (e) {
     wait.remove();
     addMessage("error", e.message);
@@ -552,6 +565,72 @@ function speak(text, done) {
     u.onerror = () => { if (run === speechRun && i === chunks.length - 1) setOrb("idle"); };
     window.speechSynthesis.speak(u);
   });
+}
+// Speaking while the answer is still arriving: each sentence is said as soon as it is complete
+function liveSpeaker() {
+  if (!("speechSynthesis" in window)) return null;
+  stopSpeaking();
+  const run = ++speechRun;
+  const v = voices().find((x) => x.name === store.get("atlas.voice", ""));
+  const rate = Number(store.get("atlas.rate", "1")) || 1;
+  let said = "", last = null;
+  const say = (t) => {
+    for (const c of speechChunks(t)) {
+      const u = new SpeechSynthesisUtterance(c);
+      if (v) u.voice = v;
+      u.rate = rate;
+      u.onstart = () => { if (run === speechRun) setOrb("speaking"); };
+      window.speechSynthesis.speak(u);
+      last = u;
+    }
+  };
+  return {
+    feed(sofar) {  // the text so far: say the sentences that are now complete
+      if (run !== speechRun) return;
+      const rest = sofar.slice(said.length);
+      const m = rest.match(/^[\s\S]*[.!?](?=\s)/);
+      if (m && m[0].trim().length > 1) { said += m[0]; say(m[0]); }
+    },
+    finish(final, done) {  // the finished answer: say what is left (the checked answer may add a note)
+      if (run !== speechRun) { done?.(); return; }
+      const rest = final.startsWith(said) ? final.slice(said.length) : said ? "" : final;
+      if (rest.trim()) say(rest);
+      const end = () => { if (run === speechRun) { setOrb("idle"); done?.(); } };
+      if (last && window.speechSynthesis.speaking) last.onend = end; else end();
+    },
+  };
+}
+// The answer as it arrives (falls back to waiting for the whole answer if streaming is not there)
+async function chatStream(body, onEvent) {
+  if (atlasOff) throw new Error("Atlas is off.");
+  let r;
+  try {
+    r = await fetch("/api/chat/stream", { method: "POST", headers: { "x-atlas-client": "1", "content-type": "application/json" },
+      body: JSON.stringify(body) });
+  } catch { return api("/api/chat", { method: "POST", body }); }
+  if (r.status === 404 || r.status === 405 || !r.body) return api("/api/chat", { method: "POST", body });
+  if (!r.ok) {
+    let d = null; try { d = await r.json(); } catch { /* empty */ }
+    throw new Error((d && d.detail) || `Error ${r.status}`);
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", result = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (!chunk.startsWith("data:")) continue;
+      const ev = JSON.parse(chunk.slice(5));
+      if (ev.type === "error") throw new Error(ev.detail || "Something went wrong.");
+      if (ev.type === "done") result = ev.result;
+      else onEvent(ev);
+    }
+  }
+  if (!result) throw new Error("The answer was cut off; try again.");
+  return result;
 }
 $("speak").addEventListener("change", () => {
   api("/api/settings", { method: "POST", body: { voice_replies: $("speak").checked } }).catch(() => {});

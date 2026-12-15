@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 145 |
+| 🆕 New this session | 146 |
 | ◐ Partly | 27 |
-| ⏳ Not yet (free to build) | 5 |
+| ⏳ Not yet (free to build) | 4 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -181,7 +181,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A59 | Understands video clips. | 🆕 New this session | video_understand: six frames across the clip on one sheet for the vision AI, plus offline speech on Windows |
 | A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
 | A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
-| A62 | Answers that start in under a second. | ⏳ Not yet (free to build) |  |
+| A62 | Answers that start in under a second. | 🆕 New this session | Answers stream: the brain and tools shown at once, text as it arrives, speech from the first sentence; checked answer replaces it |
 | A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
 | A64 | Small acknowledgements (optional). | 🆕 New this session | optional spoken On it |
 | A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |

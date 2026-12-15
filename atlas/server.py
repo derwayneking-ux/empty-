@@ -958,6 +958,51 @@ def create_app(port: int = 8765) -> FastAPI:
     # ------------------------------------------------------------------ chat
     @app.post("/api/chat")
     async def chat(body: ChatBody) -> dict[str, Any]:
+        return await answer(body)
+
+    @app.post("/api/chat/stream")
+    async def chat_stream(body: ChatBody):
+        """The same answer as /api/chat, but the window sees it begin at once: a start event straight away, each
+        tool as it starts, the AI's text as it arrives, then the finished answer (which replaces the preview)."""
+        from fastapi.responses import StreamingResponse
+
+        from . import llm as _llm
+
+        q: asyncio.Queue = asyncio.Queue()
+
+        def emit(text: str) -> None:
+            q.put_nowait({"type": "delta", "text": text})
+
+        def on_tool(action: str, detail: dict[str, Any]) -> None:  # only this chat's tools, not a mission's
+            if action == "tool.run" and _llm.STREAM.get() is emit:
+                q.put_nowait({"type": "tool", "tool": detail.get("tool", "")})
+
+        async def run() -> None:
+            _llm.STREAM.set(emit)
+            audit.listeners.append(on_tool)
+            try:
+                q.put_nowait({"type": "done", "result": await answer(body)})
+            except HTTPException as exc:
+                q.put_nowait({"type": "error", "status": exc.status_code, "detail": exc.detail})
+            finally:
+                if on_tool in audit.listeners:
+                    audit.listeners.remove(on_tool)
+
+        async def events():
+            s = settings()
+            first = brains.route(s, body.text) if not (body.council or body.debate) else None
+            yield "data: " + json.dumps({"type": "start", "brain": brains.label(first) if first else ""}) + "\n\n"
+            task = asyncio.get_running_loop().create_task(run())
+            while True:
+                ev = await q.get()
+                yield "data: " + json.dumps(ev, default=str) + "\n\n"
+                if ev["type"] in ("done", "error"):
+                    break
+            await task
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"cache-control": "no-store"})
+
+    async def answer(body: ChatBody) -> dict[str, Any]:
         from .instant import command
 
         quick = None if (body.council or body.debate) else command(body.text)

@@ -15,9 +15,25 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from contextvars import ContextVar
+from typing import Callable
+
 import httpx
 
 from .config import PROVIDERS
+
+# Streaming: while a chat window waits, each piece of the AI's text is passed here as it arrives (a preview; the
+# finished answer still comes back whole, and Atlas's own checks run on it as before).
+STREAM: ContextVar[Callable[[str], None] | None] = ContextVar("atlas_stream", default=None)
+
+
+def _emit(text: str) -> None:
+    emit = STREAM.get()
+    if emit is not None and text:
+        try:
+            emit(text)
+        except Exception:  # noqa: BLE001 - a preview must never lose the answer
+            pass
 
 
 class LLMError(Exception):
@@ -97,17 +113,28 @@ async def _anthropic(key: str, model: str, system: str, history: list[dict[str, 
     import anthropic
 
     client = anthropic.AsyncAnthropic(api_key=key, timeout=timeout)
+    params = dict(
+        model=model,
+        max_tokens=16000,
+        system=system,
+        messages=history,
+        tools=[{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools],
+        # If a safety classifier declines, the API retries on Anthropic's recommended fallback model.
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+    )
     try:
-        resp = await client.beta.messages.create(
-            model=model,
-            max_tokens=16000,
-            system=system,
-            messages=history,
-            tools=[{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools],
-            # If a safety classifier declines, the API retries on Anthropic's recommended fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        resp = None
+        if STREAM.get() is not None:
+            try:
+                async with client.beta.messages.stream(**params) as stream:
+                    async for piece in stream.text_stream:
+                        _emit(piece)
+                    resp = await stream.get_final_message()
+            except TypeError:  # a library without streaming for these options: the whole answer at once
+                resp = None
+        if resp is None:
+            resp = await client.beta.messages.create(**params)
     except anthropic.AuthenticationError as exc:
         raise LLMError("Claude did not accept the API key. Check it in Settings.") from exc
     except anthropic.PermissionDeniedError as exc:
@@ -148,11 +175,18 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     body: dict[str, Any] = {"model": model, "messages": [{"role": "system", "content": system}, *history]}
     if tools:
         body["tools"] = [{"type": "function", "function": t} for t in tools]
+    streaming = STREAM.get() is not None
+    if streaming:
+        body["stream"] = True
+        body["stream_options"] = {"include_usage": True}
     try:
         local = base_url.startswith(("http://127.0.0.1", "http://localhost"))
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=not local) as client:
-            r = await client.post(f"{base_url}/chat/completions", json=body,
-                                  headers={"Authorization": f"Bearer {key}"})
+            if streaming:
+                r = await _openai_stream(client, f"{base_url}/chat/completions", body, {"Authorization": f"Bearer {key}"})
+            else:
+                r = await client.post(f"{base_url}/chat/completions", json=body,
+                                      headers={"Authorization": f"Bearer {key}"})
     except httpx.ConnectError as exc:
         if local:
             raise LLMError("The local AI (Ollama) is not running. Install it from ollama.com, start it, and run "
@@ -195,6 +229,45 @@ async def _openai(base_url: str, key: str, model: str, system: str, history: lis
     except (ValueError, TypeError, AttributeError):
         used = 0, 0
     return Reply((msg.get("content") or "").strip(), calls, assistant, "max_tokens" if finish == "length" else "", *used)
+
+
+async def _openai_stream(client: httpx.AsyncClient, url: str, body: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
+    """A streamed chat completion, passed on piece by piece and put back together as the one answer the rest of
+    Atlas reads (returned as if it had come whole)."""
+    async with client.stream("POST", url, json=body, headers=headers) as r:
+        if r.status_code >= 400:
+            await r.aread()
+            return r
+        content, calls, finish, usage = "", {}, "", {}
+        async for line in r.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except ValueError:
+                continue
+            usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
+            for ch in chunk.get("choices") or []:
+                d = ch.get("delta") or {}
+                if d.get("content"):
+                    content += d["content"]
+                    _emit(d["content"])
+                for tc in d.get("tool_calls") or []:
+                    c = calls.setdefault(tc.get("index", 0), {"id": "", "type": "function",
+                                                              "function": {"name": "", "arguments": ""}})
+                    c["id"] = tc.get("id") or c["id"]
+                    fn = tc.get("function") or {}
+                    c["function"]["name"] += fn.get("name") or ""
+                    c["function"]["arguments"] += fn.get("arguments") or ""
+                finish = ch.get("finish_reason") or finish
+    msg: dict[str, Any] = {"role": "assistant", "content": content}
+    if calls:
+        msg["tool_calls"] = [calls[i] for i in sorted(calls)]
+    whole = {"choices": [{"message": msg, "finish_reason": finish}], "usage": usage}
+    return httpx.Response(200, json=whole, request=r.request)
 
 
 # --------------------------------------------------------------------------- local AI (Ollama's own API)
@@ -307,7 +380,8 @@ def _call_written_as_text(text: str, offered: set[str]) -> dict[str, Any] | None
 
 async def _ollama(base_url: str, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
                   timeout: float) -> Reply:
-    body: dict[str, Any] = {"model": model, "stream": False,
+    streaming = STREAM.get() is not None
+    body: dict[str, Any] = {"model": model, "stream": streaming,
                             "options": ollama_options(),
                             "messages": [*([{"role": "system", "content": system}] if system else []),
                                          *map(_for_ollama, history)]}
@@ -315,7 +389,8 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
         body["tools"] = [{"type": "function", "function": t} for t in tools]
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-            r = await client.post(f"{base_url}/api/chat", json=body)
+            r = await (_ollama_stream(client, f"{base_url}/api/chat", body) if streaming
+                       else client.post(f"{base_url}/api/chat", json=body))
     except httpx.ConnectError as exc:
         raise LLMError("The local AI (Ollama) is not running. Install it from ollama.com, start it, and run "
                        f"'ollama pull {model}' once.") from exc
@@ -354,6 +429,30 @@ async def _ollama(base_url: str, model: str, system: str, history: list[dict[str
     return Reply((msg.get("content") or "").strip(), calls, assistant,
                  "max_tokens" if data.get("done_reason") == "length" else "",
                  int(data.get("prompt_eval_count") or 0), int(data.get("eval_count") or 0))
+
+
+async def _ollama_stream(client: httpx.AsyncClient, url: str, body: dict[str, Any]) -> httpx.Response:
+    """Ollama's streamed answer (one JSON object per line), passed on piece by piece and put back together."""
+    async with client.stream("POST", url, json=body) as r:
+        if r.status_code >= 400:
+            await r.aread()
+            return r
+        content, calls, last = "", [], {}
+        async for line in r.aiter_lines():
+            try:
+                chunk = json.loads(line)
+            except ValueError:
+                continue
+            m = chunk.get("message") or {}
+            if m.get("content"):
+                content += m["content"]
+                if not content.lstrip().startswith(("{", "[", "`")):  # not a tool call written out as text
+                    _emit(m["content"])
+            calls += m.get("tool_calls") or []
+            if chunk.get("done"):
+                last = chunk
+    whole = {**last, "message": {"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})}}
+    return httpx.Response(200, json=whole, request=r.request)
 
 
 # --------------------------------------------------------------------------- vision
