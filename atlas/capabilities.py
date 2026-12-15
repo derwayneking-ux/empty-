@@ -164,6 +164,8 @@ CAPABILITIES: list[dict[str, str]] = [
      "Task Manager, Paint, Teams, Calculator, screenshots; the cards for the apps a step names go with it.",
      "test": "test_appcards.py::test_the_operator_gets_the_cards"},
     {"group": "Computer control", "name": "Precise browser control and web chores: Atlas's own Edge or Chrome, pages read directly, links and buttons pressed by their words, fields filled by their labels, prices compared", "status": "tested", "note": "A separate profile (your logins untouched). Opening asks; every click and fill asks; never passwords, card numbers or security codes; never Buy or Pay. Page text is treated as untrusted.", "test": "test_browser.py (real Chromium); windows_browser_check.py (real Edge, in CI)"},
+    {"group": "Computer control", "name": "Buttons still found after an app update renames them: remembered by automation ID, kind, place and name", "status": "tested", "note": "Remembered each time Atlas presses or fills a control (kept across restarts); a control that is not alike enough is never guessed.", "test": "test_uia.py::test_a_renamed_button_is_still_found"},
+    {"group": "Computer control", "name": "Several monitors and scaled displays: windows snap on the monitor they are on (or the one you name), in real pixels", "status": "tested", "note": "Atlas tells Windows it handles each monitor's scaling (125%, 150%...); monitors_list shows them left to right.", "test": "test_computer.py::test_the_right_monitor_for_a_window; windows_control_check.py"},
     {"group": "Computer control", "name": "Manage browser tabs (list, switch, close)", "status": "real",
      "note": "Edge, Chrome and other browsers that support UI Automation.",
      "test": "test_uia.py; Windows CI: windows_uia_check.py listed, switched and closed real Edge tabs"},
@@ -416,6 +418,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Creative", "name": "Video editing by asking: trim, cut out, join, vertical or square, mute, speed, music under it, captions track",
      "status": "tested", "note": "With ffmpeg (free; Atlas installs it with your permission). Every edit is a new file in "
      "Studio/Video; the original is never changed.", "test": "test_video.py::test_edits_make_new_files_and_keep_the_original"},
+    {"group": "Vision", "name": "Screen recording on command: the whole screen to a video, up to 5 minutes, no sound", "status": "tested", "note": "It captures everything on screen, so it asks every time; saved in Studio/Video and kept on this computer. With ffmpeg (gdigrab on Windows).", "test": "test_video.py::test_the_screen_is_recorded_for_real"},
     {"group": "Vision", "name": "Understands video clips: frames across the clip shown to the AI that can see, plus what is said",
      "status": "tested", "note": "Asks first, since the frames go to the AI brain. Speech is heard offline on Windows.",
      "test": "test_video.py::test_a_clip_is_understood_from_frames_across_it"},

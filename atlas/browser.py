@@ -61,7 +61,9 @@ class Browser:
         port_file.unlink(missing_ok=True)
         args = [browser_exe(), f"--user-data-dir={self.profile}", "--remote-debugging-port=0",
                 "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check",
-                "--disable-background-networking", "--disable-component-update", "--window-size=1200,900", "about:blank"]
+                "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-pings",
+                "--disable-domain-reliability", "--disable-default-apps", "--metrics-recording-only",
+                "--window-size=1200,900", "about:blank"]
         if self.headless:
             args.insert(1, "--headless=new")
         if sys.platform.startswith("linux") and os.geteuid() == 0:

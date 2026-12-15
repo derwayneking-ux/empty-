@@ -543,6 +543,9 @@ def create_app(port: int = 8765) -> FastAPI:
 
     tools.update(build_software_tools(lambda what: before_big_change(what, data_dir(), state["settings"].restore_points)))
     tools.update(build_restore_tools(data_dir()))
+    from . import uia as _uia
+
+    _uia.MEMORY_FILE = data_dir() / "ui_memory.json"  # controls remembered by several clues, across restarts
     tools.update(build_uia_tools())
     tools.update(build_local_model_tools())
     tools.update(build_source_tools())

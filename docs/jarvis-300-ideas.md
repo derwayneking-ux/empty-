@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 154 |
-| ◐ Partly | 20 |
+| 🆕 New this session | 157 |
+| ◐ Partly | 17 |
 | ⏳ Not yet (free to build) | 3 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -40,7 +40,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 22 | Find any file by describing it. | ✅ In Atlas, tested | files_find |
 | 23 | Clipboard history. | 🆕 New this session | opt-in, memory only, never passwords; real Windows check in CI |
 | 24 | Window layouts by voice. | 🆕 New this session | window_arrange and window_layout; checked with Notepad on Windows in CI |
-| 25 | Screenshots and screen recording on command. | ◐ Partly |  |
+| 25 | Screenshots and screen recording on command. | 🆕 New this session | Screenshots (mss) and screen recordings on command (ffmpeg; asks each time, everything stays on the computer) |
 | 26 | Named macros. | ✅ In Atlas, tested | workflows |
 | 27 | Read my notifications. | 💻 Needs your laptop or hardware | reading Windows notifications needs a permission you give on your own PC (UserNotificationListener) |
 | 28 | Install apps by voice. | ✅ In Atlas, tested | winget, asks first |
@@ -242,10 +242,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A120 | Weekly skill check-up. | 🆕 New this session | self-checks weekly when idle; regressions alert |
 | A121 | Check every action landed. | ✅ In Atlas, tested |  |
 | A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
-| A123 | Find buttons even after they're renamed. | ◐ Partly |  |
+| A123 | Find buttons even after they're renamed. | 🆕 New this session | Controls remembered by automation ID, kind, place and name, so a renamed button is still found; nothing alike is never guessed |
 | A124 | Never type into the wrong window. | ✅ In Atlas, tested |  |
 | A125 | Pauses the moment you touch the mouse. | 💻 Needs your laptop or hardware | watching your mouse during control needs your desktop to test safely |
-| A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
+| A126 | Works on multiple monitors and scaled displays. | 🆕 New this session | Per-monitor scaling awareness at start; layouts use the window's own monitor or the one named; monitors listed |
 | A127 | Precise browser control. | 🆕 New this session | Atlas's own Edge/Chrome profile driven over DevTools: read pages, click by words, fill by label; tested with real Chromium and Edge |
 | A128 | Handles common pop-ups by asking you. | 🆕 New this session | popups_list reads message and buttons; pressing asks; real message box in CI |
 | A129 | Recovery playbook for frozen apps. | 🆕 New this session | apps_not_responding, app_end (asks, close first); checked on Windows in CI |

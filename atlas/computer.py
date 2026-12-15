@@ -290,15 +290,77 @@ POSITIONS = ("left", "right", "top", "bottom", "top-left", "top-right", "bottom-
              "maximize", "minimize", "restore")
 
 
-def work_area() -> tuple[int, int, int, int]:
-    """The screen without the taskbar: left, top, right, bottom."""
+def set_dpi_aware() -> str:
+    """Tell Windows Atlas works in real pixels on every monitor, whatever each one's scaling (125%, 150%...), so
+    window positions, clicks and screenshots line up on all of them. Done once, at start."""
+    if sys.platform != "win32":
+        return "not Windows"
+    import ctypes
+
+    try:
+        if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):  # per monitor, version 2
+            return "per-monitor v2"
+    except (AttributeError, OSError):
+        pass
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per monitor (Windows 8.1)
+        return "per-monitor"
+    except (AttributeError, OSError):
+        pass
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+        return "system"
+    except (AttributeError, OSError):
+        return "unaware"
+
+
+def monitors() -> list[dict[str, Any]]:
+    """Every monitor, left to right: its whole area, its work area (without the taskbar) and whether it is the main one."""
     _need_windows("Arranging windows")
     import ctypes
     from ctypes import wintypes
 
-    r = wintypes.RECT()
-    _user32().SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0)  # SPI_GETWORKAREA
-    return r.left, r.top, r.right, r.bottom
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                    ("dwFlags", wintypes.DWORD)]
+
+    found = []
+    proc = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def each(hmon, hdc, rect, data):
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if _user32().GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            m, w = mi.rcMonitor, mi.rcWork
+            found.append({"area": (m.left, m.top, m.right, m.bottom), "work": (w.left, w.top, w.right, w.bottom),
+                          "primary": bool(mi.dwFlags & 1)})
+        return 1
+
+    _user32().EnumDisplayMonitors(None, None, proc(each), 0)
+    return sorted(found, key=lambda m: (m["area"][0], m["area"][1]))
+
+
+def monitor_for(rect: tuple[int, int, int, int], screens: list[dict[str, Any]], number: int | None = None) -> dict[str, Any]:
+    """The monitor asked for (1 = leftmost), else the one holding most of the window, else the main one."""
+    if not screens:
+        raise ToolError("Windows reports no monitor.")
+    if number is not None:
+        if not 1 <= number <= len(screens):
+            raise ToolError(f"There is no monitor {number}; this computer has {len(screens)}.")
+        return screens[number - 1]
+
+    def overlap(a):
+        l, t, r, b = a["area"]
+        return max(0, min(r, rect[2]) - max(l, rect[0])) * max(0, min(b, rect[3]) - max(t, rect[1]))
+    best = max(screens, key=overlap)
+    return best if overlap(best) > 0 else next((m for m in screens if m["primary"]), screens[0])
+
+
+def work_area(handle: int | None = None, monitor: int | None = None) -> tuple[int, int, int, int]:
+    """The work area (without the taskbar) of the monitor asked for, or the one the window is on."""
+    _need_windows("Arranging windows")
+    rect = window_rect(handle) if handle else (0, 0, 1, 1)
+    return monitor_for(rect, monitors(), monitor)["work"]
 
 
 def window_rect(handle: int) -> tuple[int, int, int, int]:
@@ -325,7 +387,7 @@ def place(position: str, area: tuple[int, int, int, int]) -> tuple[int, int, int
     }[position]
 
 
-def arrange_window(title: str, position: str) -> dict[str, Any]:
+def arrange_window(title: str, position: str, monitor: int | None = None) -> dict[str, Any]:
     position = position.lower().replace(" ", "-").replace("_", "-")
     position = {"left-half": "left", "right-half": "right", "full": "maximize", "full-screen": "maximize",
                 "middle": "center", "centre": "center", "hide": "minimize"}.get(position, position)
@@ -337,7 +399,7 @@ def arrange_window(title: str, position: str) -> dict[str, Any]:
         user32.ShowWindow(w["handle"], {"maximize": 3, "minimize": 6, "restore": 9}[position])
     else:
         user32.ShowWindow(w["handle"], 9)  # restore first: a maximized window does not move
-        x, y, cx, cy = place(position, work_area())
+        x, y, cx, cy = place(position, work_area(w["handle"], monitor))  # on its own monitor, or the one asked for
         user32.SetWindowPos(w["handle"], 0, x, y, cx, cy, 0x0004 | 0x0040)  # SWP_NOZORDER | SWP_SHOWWINDOW
     time.sleep(0.2)
     return {**w, "position": position, "rect": window_rect(w["handle"])}
@@ -556,8 +618,16 @@ def build_computer_tools(look: Any, remember: Any = None) -> dict[str, Tool]:
         return ToolResult(True, f"{a.get('name')}: {how}. You can open it again with app_open.")
 
     async def arrange(a):
-        w = await asyncio.to_thread(arrange_window, str(a.get("title", "")), str(a.get("position", "")))
-        return ToolResult(True, f"Moved \"{w['title']}\" to {w['position']}.")
+        mon = a.get("monitor")
+        mon = int(mon) if str(mon or "").strip().isdigit() else None
+        w = await asyncio.to_thread(arrange_window, str(a.get("title", "")), str(a.get("position", "")), mon)
+        return ToolResult(True, f"Moved \"{w['title']}\" to {w['position']}" + (f" on monitor {mon}." if mon else "."))
+
+    async def screens(a):
+        ms = await asyncio.to_thread(monitors)
+        return ToolResult(True, "\n".join(f"Monitor {i}: {m['area'][2] - m['area'][0]}x{m['area'][3] - m['area'][1]} "
+                                          f"at ({m['area'][0]}, {m['area'][1]})" + (" (main)" if m["primary"] else "")
+                                          for i, m in enumerate(ms, 1)) or "No monitor found.")
 
     async def layout(a):
         titles = a.get("titles") or []
@@ -623,8 +693,12 @@ def build_computer_tools(look: Any, remember: Any = None) -> dict[str, Tool]:
                         lambda a: Risk.EXECUTE, ending),
         "window_arrange": Tool("window_arrange", "Move a window: left, right, top, bottom, top-left, top-right, "
                                "bottom-left, bottom-right, center, maximize, minimize or restore.",
-                               _obj({"title": s, "position": {"type": "string", "enum": list(POSITIONS)}},
+                               _obj({"title": s, "position": {"type": "string", "enum": list(POSITIONS)},
+                                     "monitor": {"type": "integer", "description": "1 = leftmost; leave out for the "
+                                                 "monitor the window is on"}},
                                     ["title", "position"]), lambda a: Risk.CONTROL, arrange),
+        "monitors_list": Tool("monitors_list", "The monitors on this computer, left to right, with their sizes.",
+                              _obj({}, []), lambda a: Risk.READ, screens),
         "window_layout": Tool("window_layout", "Arrange several windows at once: side-by-side (2), stacked (2), four "
                               "(up to 4) or focus (1, maximized). Give the window titles in order.",
                               _obj({"titles": {"type": "array", "items": s},

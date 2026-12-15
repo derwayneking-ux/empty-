@@ -86,6 +86,7 @@ INTENTS = [
      ["audiobook_make", "script_read", "voices_list"]),
     ({"site", "websi", "page", "form", "price", "compa", "order", "book", "brows", "login", "signu", "regis", "fill"},
      ["browser_open", "browser_read", "browser_click", "browser_fill", "browser_compare"]),
+    ({"recor", "scree", "captu", "demo", "tutor"}, ["screen_record", "screen_capture"]),
     ({"video", "clip", "clips", "movie", "film", "mp4", "tikto", "reels", "short", "verti", "trim", "cut", "edit",
       "ffmpe", "youtu", "foota"}, ["video_edit", "video_info", "video_understand", "software_install"]),
     ({"trans", "dub", "dubbi", "langu", "spani", "frenc", "portu", "creol", "germa", "itali", "chine", "japan",

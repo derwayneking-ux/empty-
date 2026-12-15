@@ -11,9 +11,11 @@ this way.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Any, Protocol
 
 from .security import Risk
@@ -221,7 +223,42 @@ def _items(b: Backend, wins: list[Any], kind: str) -> list[Element]:
     return out
 
 
-def _find(items: list[Element], q: str) -> Element:
+# Controls remembered by several clues at once (automation ID, type, name, place among its kind), so a skill
+# still finds a button after an app update renames it.
+MEMORY: dict[str, dict[str, Any]] = {}
+MEMORY_FILE: Path | None = None
+
+
+def _key(window: str, q: str) -> str:
+    return f"{window.strip().casefold()}|{q.strip().casefold()}"
+
+
+def _load_memory() -> None:
+    if MEMORY_FILE is not None and not MEMORY and MEMORY_FILE.is_file():
+        try:
+            MEMORY.update(json.loads(MEMORY_FILE.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+
+def remember(window: str, q: str, e: Element, items: list[Element]) -> None:
+    same = [x for x in items if x.type == e.type]
+    MEMORY[_key(window, q)] = {"name": e.name, "id": e.id, "type": e.type,
+                               "place": next((i for i, x in enumerate(same) if x is e), -1), "of": len(same)}
+    if MEMORY_FILE is not None:
+        try:
+            MEMORY_FILE.write_text(json.dumps(dict(list(MEMORY.items())[-500:])), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def _ratio(a: str, b: str) -> float:
+    import difflib
+
+    return difflib.SequenceMatcher(None, a.casefold(), b.casefold()).ratio() if a and b else 0.0
+
+
+def _find(items: list[Element], q: str, window: str = "") -> Element:
     q = q.strip()
     if not q:
         raise ToolError("Which control? Give its name.")
@@ -229,6 +266,21 @@ def _find(items: list[Element], q: str) -> Element:
         hit = next((e for e in items if test(e)), None)
         if hit is not None:
             return hit
+    _load_memory()
+    fp = MEMORY.get(_key(window, q))
+    if fp:  # renamed since Atlas last used it: the same automation ID, or the same kind, place and a similar name
+        if fp["id"]:
+            hit = next((e for e in items if e.id == fp["id"] and e.type == fp["type"]), None)
+            if hit is not None:
+                return hit
+        same = [e for e in items if e.type == fp["type"]]
+        if 0 <= fp["place"] < len(same) and len(same) == fp["of"]:
+            cand = same[fp["place"]]
+            if max(_ratio(cand.name, fp["name"]), _ratio(cand.name, q)) >= 0.5:  # alike enough, never just the place
+                return cand
+    close = max(items, key=lambda e: _ratio(e.name, q), default=None)  # a near spelling ("Sav" for "Save")
+    if close is not None and _ratio(close.name, q) >= 0.8:
+        return close
     raise ToolError(f"Nothing called '{q}' in that window.")
 
 
@@ -280,7 +332,9 @@ def run(mode: str, window: str, target: str = "", text: str = "", kind: str = ""
                 raise ToolError(f"There is no control number {n.group(1)} in that window ({len(items)} listed).")
             e = items[int(n.group(1)) - 1]
         else:
-            e = _find(items, target)
+            e = _find(items, target, window)
+        if mode in ("press", "fill") and target.strip():
+            remember(window, target, e, items)
         if mode == "press":
             if not e.enabled:
                 raise ToolError(f"'{e.name}' is greyed out.")

@@ -163,3 +163,29 @@ def test_popups_are_read_with_their_message_and_buttons():
 
     g = Grumpy({"Broken": [], **b.wins})
     assert [p["title"] for p in uia.run("popups", "", backend=g)] == ["Save changes?"]
+
+
+def test_a_renamed_button_is_still_found(tmp_path, monkeypatch):
+    monkeypatch.setattr(uia, "MEMORY", {})
+    monkeypatch.setattr(uia, "MEMORY_FILE", tmp_path / "ui_memory.json")
+    save = El("Save", "Button", id="btnSave", invokable=True)
+    app = Fake({"Invoices - Ledger": [El("Open", "Button", invokable=True), save, El("Total", "Edit", value="0")]})
+    uia.run("press", "Ledger", "Save", backend=app)
+    # an update renames the button (same automation ID): the skill that says "Save" still works
+    renamed = El("Store", "Button", id="btnSave", invokable=True)
+    app.wins["Invoices - Ledger"] = [El("Open", "Button", invokable=True), renamed, El("Total", "Edit", value="0")]
+    uia.MEMORY.clear()  # also after a restart: read back from the file
+    assert uia.run("press", "Ledger", "Save", backend=app)["element"]["name"] == "Store" and renamed.log == ["invoke"]
+    # no automation ID, renamed: found by its kind, its place and a similar name ("Sumbit" after an update)
+    a, b = El("Draft", "Button", invokable=True), El("Submit", "Button", invokable=True)
+    app.wins["Form"] = [a, b]
+    uia.run("press", "Form", "Submit", backend=app)
+    app.wins["Form"] = [El("Draft", "Button", invokable=True), El("Sumbit", "Button", invokable=True)]
+    assert uia.run("press", "Form", "Submit", backend=app)["element"]["name"] == "Sumbit"
+    app.wins["Form"] = [El("Draft", "Button", invokable=True), El("Post", "Button", invokable=True)]
+    with pytest.raises(ToolError):  # nothing alike: Atlas does not guess
+        uia.run("press", "Form", "Submit", backend=app)
+    # a near spelling, never remembered before
+    assert uia.run("press", "Form", "Draf", backend=app)["element"]["name"] == "Draft"
+    with pytest.raises(ToolError, match="Nothing called 'Delete everything'"):
+        uia.run("press", "Form", "Delete everything", backend=app)

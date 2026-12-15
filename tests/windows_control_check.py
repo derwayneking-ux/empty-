@@ -62,6 +62,14 @@ if change["changed_percent"] <= 0:
     print("FAIL typing did not change the screen")
     sys.exit(1)
 # window layouts: snap Notepad to the left half, then to the bottom-right quarter, and check where it really is
+dpi = step("aware of each monitor's scaling", computer.set_dpi_aware)
+if dpi == "unaware":
+    print("FAIL Atlas could not tell Windows it handles scaling")
+    sys.exit(1)
+screens = step("the monitors", computer.monitors)
+if not screens or not any(m["primary"] for m in screens):
+    print("FAIL no main monitor found")
+    sys.exit(1)
 area = step("the screen's work area", computer.work_area)
 
 

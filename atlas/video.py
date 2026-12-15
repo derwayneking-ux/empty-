@@ -186,6 +186,27 @@ def contact_sheet(src: Path, frames: int = 6) -> tuple[bytes, float]:
     return buf.getvalue(), total
 
 
+def record_args(out: Path, seconds: float, fps: int = 15) -> list[str]:
+    """ffmpeg's arguments to record the whole screen (all monitors) for `seconds`, with no sound."""
+    if sys.platform == "win32":
+        grab = ["-f", "gdigrab", "-framerate", str(fps), "-i", "desktop"]
+    elif sys.platform == "darwin":
+        grab = ["-f", "avfoundation", "-framerate", str(fps), "-i", "1:none"]
+    else:
+        display = os.environ.get("DISPLAY", "")
+        if not display:
+            raise ToolError("There is no screen to record here.")
+        grab = ["-f", "x11grab", "-framerate", str(fps), "-i", display]
+    return [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", *grab, "-t", f"{seconds:.1f}",
+            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+
+
+def record_screen(out: Path, seconds: float) -> Path:
+    _run(record_args(out, seconds), timeout=seconds + 60)
+    return out
+
+
 def build_video_tools(look: Callable[[bytes, str], Awaitable[str]]) -> dict[str, Tool]:
     def clip(rel: str) -> Path:
         from . import builtin
@@ -255,8 +276,26 @@ def build_video_tools(look: Callable[[bytes, str], Awaitable[str]]) -> dict[str,
         seen = await look(png, prompt)
         return ToolResult(True, seen + (f"\n\nWhat is said in it (heard offline): {said}" if said else ""))
 
+    async def do_record(a):
+        import asyncio
+        import time
+
+        from . import builtin
+
+        seconds = min(300.0, max(1.0, float(a.get("seconds") or 10)))
+        out = builtin.inside(f"Studio/Video/Screen {time.strftime('%Y-%m-%d %H%M%S')}.mp4")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        builtin.before_write(out)
+        await asyncio.to_thread(record_screen, out, seconds)
+        m = await asyncio.to_thread(info, out)
+        return ToolResult(True, f"Recorded the screen for {m['seconds']:.0f} s ({m['width']}x{m['height']}) as "
+                          f"{out.relative_to(builtin.workspace()).as_posix()}. It stays on this computer.")
+
     s = {"type": "string"}
     return {
+        "screen_record": Tool("screen_record", "Record the whole screen to a video (up to 5 minutes, no sound), saved in "
+                              "Studio/Video. It captures everything on screen, so the user approves it. Needs ffmpeg.",
+                              _obj({"seconds": {"type": "number"}}, []), lambda a: Risk.CONTROL, do_record),
         "video_edit": Tool("video_edit", "Edit a video in Atlas's folder into a new file in Studio/Video (the original "
                            "is kept): trim (start, end), cut_out (start, end), join (others: more clips), vertical "
                            "(9:16 for TikTok, Reels, Shorts), square, mute, louder, quieter, speed (factor), add_music "

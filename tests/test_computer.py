@@ -134,3 +134,19 @@ def test_window_positions_fill_the_work_area():
         computer.layout_windows(["a"], "diagonal")
     with _pytest.raises(ToolError, match="takes 1 to 2 windows"):
         computer.layout_windows(["a", "b", "c"], "side-by-side")
+
+
+def test_the_right_monitor_for_a_window():
+    from atlas import computer
+
+    screens = [{"area": (0, 0, 1920, 1080), "work": (0, 0, 1920, 1040), "primary": True},
+               {"area": (1920, 0, 4480, 1440), "work": (1920, 0, 4480, 1400), "primary": False}]
+    assert computer.monitor_for((2000, 100, 2600, 700), screens)["work"] == (1920, 0, 4480, 1400)  # on the second one
+    assert computer.monitor_for((1800, 0, 2100, 500), screens)["work"] == (1920, 0, 4480, 1400)   # mostly the second
+    assert computer.monitor_for((-5000, 0, -4000, 10), screens)["primary"] is True                 # off screen: main
+    assert computer.monitor_for((0, 0, 10, 10), screens, 2)["work"][0] == 1920                     # asked for
+    with pytest.raises(computer.ToolError, match="no monitor 3"):
+        computer.monitor_for((0, 0, 10, 10), screens, 3)
+    # the left half of the second (larger, scaled) monitor, in its own pixels
+    assert computer.place("left", (1920, 0, 4480, 1400)) == (1920, 0, 1280, 1400)
+    assert computer.set_dpi_aware() in ("not Windows", "per-monitor v2", "per-monitor", "system", "unaware")

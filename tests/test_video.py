@@ -130,3 +130,29 @@ def test_a_mission_step_for_the_editor_gets_the_video_tools_only(tmp_path, monke
     assert {"video_edit", "video_info", "music_under", "captions_make"} <= seen["tools"]
     assert "keyboard_type" not in seen["tools"] and "email_send" not in seen["tools"]
     assert seen["first"].startswith("You are the video and audio editor")
+
+
+def test_the_screen_is_recorded_for_real(ws, monkeypatch):
+    import os
+    import shutil
+    import subprocess
+    import time
+
+    if not shutil.which("Xvfb"):
+        pytest.skip("needs a virtual screen (Xvfb)")
+    xvfb = subprocess.Popen(["Xvfb", ":97", "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        monkeypatch.setenv("DISPLAY", ":97")
+        t = video.build_video_tools(_look)
+        assert t["screen_record"].risk({}).value == "control"  # it captures everything: the user approves it
+        out = asyncio.run(t["screen_record"].run({"seconds": 2})).output
+        assert "Recorded the screen for 2 s (800x600)" in out and "stays on this computer" in out
+        saved = list((ws / "Studio" / "Video").glob("Screen *.mp4"))
+        assert len(saved) == 1 and abs(video.info(saved[0])["seconds"] - 2) < 0.5
+    finally:
+        xvfb.kill()
+    monkeypatch.setattr(video, "ffmpeg", lambda tool="ffmpeg": tool)
+    monkeypatch.setattr(video.sys, "platform", "win32")  # on Windows: the whole desktop, every monitor
+    args = video.record_args(ws / "x.mp4", 5)
+    assert args[args.index("-f") + 1] == "gdigrab" and "desktop" in args and args[args.index("-t") + 1] == "5.0"

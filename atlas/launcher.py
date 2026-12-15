@@ -356,6 +356,10 @@ def main(argv: list[str] | None = None) -> None:
         print(__version__)
         return
     log = _log_to_file()
+    if sys.platform == "win32":  # real pixels on every monitor, whatever its scaling
+        from .computer import set_dpi_aware
+
+        set_dpi_aware()
     try:
         if "--repair" in args:
             from .repair import repair
