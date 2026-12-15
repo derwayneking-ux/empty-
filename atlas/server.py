@@ -180,6 +180,7 @@ class SettingsBody(BaseModel):
     mission_budget: int | None = Field(default=None, ge=0, le=100_000_000)
     reply_language: str | None = Field(default=None, max_length=30)
     notes_folder: str | None = Field(default=None, max_length=400)
+    restore_points: bool | None = None
 
     @field_validator("reply_language")
     @classmethod
@@ -246,6 +247,11 @@ class FeedbackBody(BaseModel):
     answer: str = Field(default="", max_length=2000)
     question: str = Field(default="", max_length=2000)
     note: str = Field(default="", max_length=500)
+
+
+class SyncBody(BaseModel):
+    direction: str = Field(pattern="^(push|pull)$")
+    folder: str | None = Field(default=None, max_length=400)
 
 
 class ImportBody(BaseModel):
@@ -530,7 +536,10 @@ def create_app(port: int = 8765) -> FastAPI:
 
     tools.update(build_productivity_tools(reminders, assistant.ask_ai, briefing_extra))
     tools.update(build_extra_tools(lambda: assistant.transcript))
-    tools.update(build_software_tools())
+    from .restore import before_big_change, build_restore_tools
+
+    tools.update(build_software_tools(lambda what: before_big_change(what, data_dir(), state["settings"].restore_points)))
+    tools.update(build_restore_tools(data_dir()))
     tools.update(build_uia_tools())
     tools.update(build_local_model_tools())
     tools.update(build_source_tools())
@@ -1185,6 +1194,29 @@ def create_app(port: int = 8765) -> FastAPI:
         audit("data.exported", {"bytes": len(data)})
         return Response(data, media_type="application/zip",
                         headers={"content-disposition": f'attachment; filename="atlas-export-{time.strftime("%Y-%m-%d")}.zip"'})
+
+    @app.post("/api/sync")
+    async def sync(body: SyncBody) -> dict[str, Any]:
+        """Settings, memory and the rest (never keys or passwords) through a folder both computers see."""
+        s = settings()
+        folder = (body.folder or s.sync_folder or "").strip()
+        p = Path(folder).expanduser()
+        if not folder or not p.is_absolute() or not (p.is_dir() or (body.direction == "push" and p.parent.is_dir())):
+            raise HTTPException(400, "Choose a folder both computers can see, for example your OneDrive folder.")
+        if body.folder and body.folder.strip() != s.sync_folder:
+            s.sync_folder = str(p)
+            save(s)
+        try:
+            if body.direction == "push":
+                r = await asyncio.to_thread(backup.sync_push, p)
+                audit("sync.sent", {"folder": str(p), "bytes": r["bytes"]})
+                return {"sent": True, "note": "Sent. On the other computer, choose the same folder and press Take from "
+                        "sync folder. Your AI keys and passwords are not included; enter them there once."}
+            r = await asyncio.to_thread(backup.sync_pull, p)
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+        audit("sync.taken", {"folder": str(p), "files": len(r["imported"]), "from": r["from"]})
+        return r | {"note": f"Taken from {r['from']}; what was here is backed up. Restart Atlas to use everything."}
 
     @app.post("/api/import")
     async def import_all(body: ImportBody) -> dict[str, Any]:

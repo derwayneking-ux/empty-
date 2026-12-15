@@ -546,6 +546,10 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Check for updates (a button in Settings): is a newer Atlas published, what changed, where to get it",
      "status": "tested", "note": "Only when you press it, and never in offline mode; nothing is downloaded or installed "
      "by itself, and only links to GitHub itself are shown.", "test": "test_updates.py"},
+    {"group": "System", "name": "Only one Atlas at a time, even when it is started twice at the same moment", "status": "tested", "note": "An operating-system lock on a file in Atlas's folder; a second start opens the running one's window.", "test": "test_single_instance.py"},
+    {"group": "System", "name": "Repair Atlas (Start menu): damaged data put back from the backup, crash leftovers cleared", "status": "tested", "note": "The damaged copy is kept in repair/; documents, memory, keys and settings are never removed; it does not run while Atlas is running.", "test": "test_repair.py"},
+    {"group": "System", "name": "Sync between computers through a shared folder (OneDrive, Dropbox, a USB stick)", "status": "tested", "note": "Settings, memory, calendar, contacts and the rest; never AI keys or passwords. What is on the receiving computer is backed up first.", "test": "test_sync.py::test_one_computer_sends_the_other_takes"},
+    {"group": "System", "name": "A Windows restore point before Atlas installs a program (one a day at most)", "status": "tested", "note": "Windows asks for admin rights; if System Restore is off or you say no, Atlas says so. The logic is tested; the real restore point is on your device checklist (CI's Windows Server has no System Restore).", "test": "test_restore.py"},
     {"group": "System", "name": "Self-improvement proposals", "status": "tested",
      "note": "Proposes fixes from its own record (failing tools, self-test, missions, health), each with evidence. "
              "Atlas never changes its own code or settings.",

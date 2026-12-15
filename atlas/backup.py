@@ -62,6 +62,36 @@ def make_zip(without_secrets: bool = False) -> bytes:
     return buf.getvalue()
 
 
+SYNC_FILE = "Atlas-sync.zip"
+
+
+def sync_push(folder: Path) -> dict[str, Any]:
+    """Put a copy of what Atlas knows (no keys or passwords) in a folder another computer also sees (OneDrive,
+    Dropbox, a USB stick)."""
+    import platform
+
+    folder.mkdir(parents=True, exist_ok=True)
+    data = make_zip(without_secrets=True)
+    tmp = folder / (SYNC_FILE + ".part")
+    tmp.write_bytes(data)
+    tmp.replace(folder / SYNC_FILE)  # all at once: the other computer never reads half a file
+    note = {"from": platform.node(), "at": time.time(), "bytes": len(data)}
+    (folder / "Atlas-sync.json").write_text(json.dumps(note), encoding="utf-8")
+    return note
+
+
+def sync_pull(folder: Path) -> dict[str, Any]:
+    """Take what another computer put in the sync folder; what is here now is backed up first."""
+    f = folder / SYNC_FILE
+    if not f.is_file():
+        raise ToolError("There is no Atlas copy in that folder yet. On the other computer, press Send to sync folder.")
+    try:
+        note = json.loads((folder / "Atlas-sync.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        note = {}
+    return import_zip(f.read_bytes()) | {"from": note.get("from", "another computer"), "made": note.get("at")}
+
+
 def backups_dir() -> Path:
     d = data_dir() / "backups"
     d.mkdir(parents=True, exist_ok=True)

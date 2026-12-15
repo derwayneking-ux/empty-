@@ -550,6 +550,13 @@
           <a class="small" href="/api/feedback/examples" download title="Your thumbs up and down, with your notes, as training examples (JSON Lines)">Download training examples</a>
           <label class="button">Import a file <input type="file" id="import-file" accept=".zip" hidden></label>
         </div>
+        <label class="field">Sync folder (one both computers see, such as OneDrive):
+          <input id="sync-folder" maxlength="400" placeholder="e.g. C:\Users\you\OneDrive\Atlas"></label>
+        <div class="row">
+          <button id="sync-push">Send to sync folder</button>
+          <button id="sync-pull">Take from sync folder</button>
+          <span class="muted small">Keys and passwords never go in the folder.</span>
+        </div>
         <p class="muted small" id="backup-msg"></p>
       </div>
       <p class="muted small" id="s-folder"></p>

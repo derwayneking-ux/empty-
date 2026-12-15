@@ -985,6 +985,7 @@ function loadSettings() {
   $("s-name").value = settings.assistant_name;
   $("s-callme").value = settings.call_me;
   $("s-notes").value = settings.notes_folder || "";
+  $("sync-folder").value = settings.sync_folder || "";
   $("s-styles").replaceChildren(...settings.talk_styles.map((st) => el("button", {
     class: settings.talk_style === st.id ? "on" : "", role: "radio", "aria-checked": String(settings.talk_style === st.id),
     text: st.label, onclick: () => saveSettings({ talk_style: st.id }, `${st.label}.`) })));
@@ -1116,6 +1117,16 @@ $("s-update").addEventListener("click", async () => {
     }
   } catch (e) { msg.className = "small error"; msg.textContent = e.message; }
 });
+for (const dir of ["push", "pull"]) {
+  $(`sync-${dir}`).addEventListener("click", async () => {
+    const msg = $("backup-msg");
+    if (dir === "pull" && !confirm("Take the copy from the sync folder? What is here now is backed up first.")) return;
+    try {
+      const r = await api("/api/sync", { method: "POST", body: { direction: dir, folder: $("sync-folder").value.trim() } });
+      msg.className = "small ok"; msg.textContent = r.note;
+    } catch (e) { msg.className = "small error"; msg.textContent = e.message; }
+  });
+}
 $("s-notes-save").addEventListener("click", () => saveSettings({ notes_folder: $("s-notes").value.trim() },
   $("s-notes").value.trim() ? "Atlas will use your notes there." : "No notes folder now."));
 $("s-jarvis").addEventListener("click", () => saveSettings({ assistant_name: "JARVIS", call_me: "sir" }, "JARVIS it is, sir."));

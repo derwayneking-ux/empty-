@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 138 |
-| ◐ Partly | 34 |
+| 🆕 New this session | 142 |
+| ◐ Partly | 30 |
 | ⏳ Not yet (free to build) | 5 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -19,11 +19,11 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 1 | "Copy my log" | 🆕 New this session | Settings: Copy my log, keys removed |
 | 2 | Safe-mode start. | 🆕 New this session | after two failed starts in a row, only the core; --safe |
 | 3 | Automatic port choice. | ✅ In Atlas, tested | picks a free port by itself |
-| 4 | Only one JARVIS at a time. | ◐ Partly |  |
+| 4 | Only one JARVIS at a time. | 🆕 New this session | An operating-system lock: only one Atlas, even when started twice at once; a second start opens the window |
 | 5 | Watchdog restart. | 🆕 New this session | restarts a stuck Atlas, at most 3 times an hour |
 | 6 | Health check with status lights. | ✅ In Atlas, tested | status light, /api/health, the Guardian |
 | 7 | Daily database backup. | 🆕 New this session | a backup a day, kept a week |
-| 8 | Repair option. | ◐ Partly |  |
+| 8 | Repair option. | 🆕 New this session | Atlas.exe --repair (Start menu: Repair Atlas): damaged data from the backup, leftovers cleared, nothing lost |
 | 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
 | 10 | Manual update check. | 🆕 New this session | Check for updates button in Settings: asks GitHub for the latest release when pressed, never installs by itself (atlas/updates.py) |
 | 11 | Finish and test call mode. | ◐ Partly |  |
@@ -95,7 +95,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 77 | Phone login protection. | ✗ Not for Atlas |  |
 | 78 | Offline switch. | 🆕 New this session | Settings: offline switch, only the local brain, nothing online |
 | 79 | Keys never appear in logs. | ✅ In Atlas, tested | keys are redacted from logs |
-| 80 | Restore point before big changes. | ◐ Partly |  |
+| 80 | Restore point before big changes. | 🆕 New this session | Restore point (Checkpoint-Computer, admin prompt) before installs, once a day; file changes already versioned |
 | 81 | Orb that reacts to your voice. | 🆕 New this session | an orb for listening, thinking, speaking |
 | 82 | Mini mode. | 🆕 New this session | from Ctrl+K; stays until Full window |
 | 83 | Command palette. | 🆕 New this session |  |
@@ -113,7 +113,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
 | 96 | Speed profile. | 🆕 New this session | Settings: fast, balanced, best |
 | 97 | Smaller installer. | ⏳ Not yet (free to build) |  |
-| 98 | Sync settings between PCs. | ◐ Partly |  |
+| 98 | Sync settings between PCs. | 🆕 New this session | Settings sync folder (OneDrive works): send from one PC, take on the other; never keys or passwords; backed up first |
 | 99 | Developer console. | 🆕 New this session | Activity: tool calls with results, filters, search |
 | 100 | One-command release. | ✅ In Atlas, tested | CI builds the installer |
 ## Part 2

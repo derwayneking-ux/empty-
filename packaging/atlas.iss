@@ -33,6 +33,7 @@ Source: "..\dist\Atlas\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{group}\Atlas"; Filename: "{app}\Atlas.exe"
 Name: "{group}\Stop Atlas"; Filename: "{app}\Atlas.exe"; Parameters: "--stop"
+Name: "{group}\Repair Atlas"; Filename: "{app}\Atlas.exe"; Parameters: "--repair"
 Name: "{group}\Uninstall Atlas"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Atlas"; Filename: "{app}\Atlas.exe"; Tasks: desktopicon
 

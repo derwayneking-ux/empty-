@@ -237,6 +237,7 @@ def explain(tool: str, args: dict[str, Any]) -> str:
                               + (f" to {args.get('end')}" if args.get('end') not in (None, '') else "")
                               + ", saved as a new file in Studio/Video (the original is kept).",
         "video_understand": lambda: f"Show frames of {args.get('source', '?')} to the AI brain to answer: {args.get('question') or 'what happens in it'}",
+        "restore_point_make": lambda: f"Make a Windows restore point \"{args.get('name') or 'Atlas restore point'}\" (Windows will ask for admin rights).",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",

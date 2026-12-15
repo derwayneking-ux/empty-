@@ -64,6 +64,52 @@ def choose_port() -> int:
         return s.getsockname()[1]
 
 
+class InstanceLock:
+    """One Atlas per user: an operating-system lock on a file in Atlas's folder. Two starts at the same moment cannot
+    both get it (unlike only checking the port), and Windows or the system frees it when Atlas ends, even if it
+    crashed."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = path or (data_dir() / "atlas.lock")
+        self.f = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        f = open(self.path, "a+b")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            return False
+        self.f = f
+        return True
+
+    def release(self) -> None:
+        if self.f is not None:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    self.f.seek(0)
+                    msvcrt.locking(self.f.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(self.f.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            self.f.close()
+            self.f = None
+
+
 def running_port() -> int | None:
     """The port of an Atlas that is already running, if any."""
     candidates = [DEFAULT_PORT]
@@ -301,6 +347,14 @@ def main(argv: list[str] | None = None) -> None:
         return
     log = _log_to_file()
     try:
+        if "--repair" in args:
+            from .repair import repair
+
+            lines = repair(data_dir(), running=running_port() is not None)
+            print("\n".join(lines), flush=True)
+            if getattr(sys, "frozen", False):  # the installed app has no console: show what was done
+                show_error("Repair Atlas", "\n".join(lines))
+            return
         if "--stop" in args:
             print("Atlas stopped." if stop() else "Atlas was not running.", flush=True)
             return
@@ -308,11 +362,24 @@ def main(argv: list[str] | None = None) -> None:
         if "--safe" in args:
             os.environ["ATLAS_SAFE"] = "1"
         already = running_port()
+        lock = InstanceLock()
+        if not already and not lock.acquire():  # another Atlas is starting this very moment: wait for it
+            for _ in range(40):
+                time.sleep(0.5)
+                already = running_port()
+                if already:
+                    break
+            if not already:
+                print("Another Atlas is starting; this one stops.", flush=True)
+                return
         if already:
             if show:
                 open_window(f"http://127.0.0.1:{already}")
             return
-        serve(choose_port(), show)
+        try:
+            serve(choose_port(), show)
+        finally:
+            lock.release()
     except SystemExit:
         raise
     except BaseException as exc:  # noqa: BLE001 - see show_error: never fail silently

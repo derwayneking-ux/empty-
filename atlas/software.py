@@ -86,7 +86,7 @@ def install(package_id: str) -> str:
     raise ToolError(f"Installing {package_id} failed (winget code {r.returncode:#x}): {r.stdout.strip()[-400:]}")
 
 
-def build_software_tools() -> dict[str, Tool]:
+def build_software_tools(before_install=lambda what: "") -> dict[str, Tool]:
     s = {"type": "string"}
 
     async def find(a: dict[str, Any]) -> ToolResult:
@@ -95,7 +95,10 @@ def build_software_tools() -> dict[str, Tool]:
                                           for r in rows) or "No package found.")
 
     async def inst(a: dict[str, Any]) -> ToolResult:
-        return ToolResult(True, await asyncio.to_thread(install, str(a.get("id", ""))))
+        pid = str(a.get("id", ""))
+        note = await asyncio.to_thread(before_install, f"installing {pid}")  # a restore point, at most one a day
+        done = await asyncio.to_thread(install, pid)
+        return ToolResult(True, done + (f" ({note})" if note else ""))
 
     return {
         "software_search": Tool("software_search", "Search Windows Package Manager for a program to install. Gives "
