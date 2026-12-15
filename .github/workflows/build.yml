@@ -165,6 +165,10 @@ jobs:
           $ver = (python -c "import atlas; print(atlas.__version__)").Trim()
           & $iscc /DAppVersion=$ver packaging\atlas.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          $setupSize = (Get-Item dist\Atlas-Setup-*.exe).Length / 1MB
+          $appSize = (Get-ChildItem dist\Atlas -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+          "Installer: {0:N1} MB; installed program: {1:N1} MB" -f $setupSize, $appSize
+          if ($setupSize -gt 60) { throw ("The installer grew to {0:N1} MB (it was 49 MB before slimming)" -f $setupSize) }
 
       - name: Install, start, upgrade while running, uninstall
         shell: pwsh
@@ -180,9 +184,21 @@ jobs:
           if (-not $p.WaitForExit(240000) -or $p.ExitCode -ne 0) { throw "Install failed" }
           if (-not (Test-Path "$app\Atlas.exe")) { throw "Atlas.exe was not installed" }
           if (-not (Select-String -Path "$app\THIRD-PARTY-LICENSES.txt" -Pattern "anthropic" -Quiet)) { throw "licence texts were not installed" }
+          $sw = [Diagnostics.Stopwatch]::StartNew()
           Start-Process "$app\Atlas.exe"
           if (-not (Wait-Atlas)) { throw "Installed Atlas did not start" }
-          "Installed and running."
+          "Installed and running (first start, with Windows scanning the new files: $($sw.ElapsedMilliseconds) ms)."
+          # Starts in under 3 seconds: stop it, start it again, and time it until it answers
+          Start-Process "$app\Atlas.exe" -ArgumentList "--stop" -Wait
+          for ($i = 0; $i -lt 50; $i++) { try { Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 1 | Out-Null; Start-Sleep -Milliseconds 200 } catch { break } }
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          Start-Process "$app\Atlas.exe"
+          $up = $false
+          for ($i = 0; $i -lt 300; $i++) { try { if ((Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 1).app -eq "atlas") { $up = $true; break } } catch { Start-Sleep -Milliseconds 50 } }
+          $ms = $sw.ElapsedMilliseconds
+          if (-not $up) { throw "Atlas did not start again" }
+          "Start to first answer: $ms ms"
+          if ($ms -ge 3000) { throw "Atlas took $ms ms to start; the goal is under 3000 ms" }
           $log = "$env:RUNNER_TEMP\upgrade.log"
           $p2 = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$log" -PassThru
           if (-not $p2.WaitForExit(240000)) { Get-Content $log -Tail 60; throw "Upgrade hung while Atlas was running" }

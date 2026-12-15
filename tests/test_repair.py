@@ -45,3 +45,18 @@ def test_the_command_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(launcher, "_log_to_file", lambda: tmp_path / "log")
     launcher.main(["--repair"])
     assert "Atlas's folder can be written to." in capsys.readouterr().out
+
+
+def test_atlas_cli_gets_what_atlas_printed(tmp_path, monkeypatch):
+    import sys
+
+    from atlas import launcher
+
+    out = tmp_path / "out.txt"
+    monkeypatch.setenv("ATLAS_CLI_OUT", str(out))
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    launcher.main(["--version"])
+    sys.stdout.flush()
+    from atlas import __version__
+    assert out.read_text(encoding="utf-8").strip() == __version__

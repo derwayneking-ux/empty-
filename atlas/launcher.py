@@ -335,6 +335,9 @@ def serve(port: int, show: bool) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
+    cli_out = os.environ.pop("ATLAS_CLI_OUT", None)
+    if cli_out:  # started by atlas-cli.exe: what is printed goes back to that console
+        sys.stdout = sys.stderr = open(cli_out, "w", encoding="utf-8", buffering=1)  # noqa: SIM115
     if args[:1] == ["mcp"]:
         # A terminal command: output stays on screen.
         from .mcp_cli import run
@@ -352,7 +355,7 @@ def main(argv: list[str] | None = None) -> None:
 
             lines = repair(data_dir(), running=running_port() is not None)
             print("\n".join(lines), flush=True)
-            if getattr(sys, "frozen", False):  # the installed app has no console: show what was done
+            if getattr(sys, "frozen", False) and not cli_out:  # the installed app has no console: show what was done
                 show_error("Repair Atlas", "\n".join(lines))
             return
         if "--stop" in args:
