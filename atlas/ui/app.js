@@ -41,7 +41,7 @@ const store = {
 };
 
 function toast(text) {
-  const t = el("div", { class: "toast", text });
+  const t = el("div", { class: "toast", role: "status", text });
   $("toasts").append(t);
   setTimeout(() => t.remove(), 12000);
 }
@@ -942,7 +942,7 @@ async function loadMemory() {
       el("td", { text: (i.important ? "★ " : "") + i.fact }),
       el("td", { class: "small" },
         (() => {
-          const sel = el("select", { title: "Which AI may see this", onchange: (e) => change(i, { privacy: e.target.value }) },
+          const sel = el("select", { title: "Which AI may see this", "aria-label": "Which AI may see this", onchange: (e) => change(i, { privacy: e.target.value }) },
             el("option", { value: "any", text: "Any AI" }), el("option", { value: "local", text: "Local AI only" }),
             el("option", { value: "me", text: "Only me" }));
           sel.value = i.privacy || "any";

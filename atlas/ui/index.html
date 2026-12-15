@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <nav class="side">
     <div class="brand">
       <img src="/icon.png" alt="" class="logo">
@@ -38,7 +39,7 @@
     <button class="off" id="turn-off" title="Stop Atlas on this computer">⏻ Turn off Atlas</button>
   </nav>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <div class="toasts" id="toasts" aria-live="assertive"></div>
     <button class="mini-exit" id="mini-exit" title="Back to the full window">⤢ Full window</button>
     <div class="palette hidden" id="palette" role="dialog" aria-label="Command palette">
@@ -273,12 +274,12 @@
       <h2>Writing room</h2>
       <div class="row">
         <select id="w-pieces" aria-label="Your pieces"></select>
-        <input id="w-new" placeholder="New piece's name" maxlength="80">
+        <input id="w-new" placeholder="New piece's name" maxlength="80" aria-label="New piece's name">
         <button id="w-create">New</button>
         <span class="muted small" id="w-count"></span>
         <span class="muted small" id="w-saved"></span>
       </div>
-      <textarea id="w-text" class="writing" spellcheck="true" placeholder="Write here. It is saved as you go, in Studio/Writing."></textarea>
+      <textarea id="w-text" class="writing" spellcheck="true" aria-label="Your writing" placeholder="Write here. It is saved as you go, in Studio/Writing."></textarea>
       <div class="row">
         <button id="w-continue" title="The AI suggests what comes next, in your style; you choose whether to keep it">Continue for me</button>
         <button id="w-critique">Honest critique</button>
