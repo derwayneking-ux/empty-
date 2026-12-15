@@ -61,9 +61,8 @@ change = step("the screen changed", lambda: computer.compare(before["id"], after
 if change["changed_percent"] <= 0:
     print("FAIL typing did not change the screen")
     sys.exit(1)
-# ready-made app skills: open Documents in File Explorer and see its window, then close it
-import asyncio  # noqa: E402
 
+# ready-made app skills: open Documents in File Explorer and see its window, then close it
 from atlas import appskills  # noqa: E402
 
 skills = appskills.build_appskill_tools()
