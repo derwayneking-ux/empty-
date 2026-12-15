@@ -391,6 +391,7 @@ class Assistant:
         if tool is None:
             return f"There is no tool called {name}.", True
         args = repair_args(tool.parameters, args, frozenset(self.tools))  # before the permission check: what is approved is what runs
+        args = builtin.fix_paths(args)  # a file name the brain garbled, put back as the user typed it
         try:
             risk = tool.risk(args)
         except Exception as exc:  # noqa: BLE001 - a broken risk check must never let the call through

@@ -285,7 +285,6 @@ def test_web_search_says_where_results_came_from(monkeypatch, tmp_path):
 
 def test_memory_with_dates_sources_categories_and_end_dates(tmp_path, monkeypatch):
     import asyncio
-    import json
     import time as _t
 
     from atlas import builtin
@@ -394,3 +393,23 @@ def test_atlas_folder_in_a_cloud_folder(tmp_path, monkeypatch):
         assert (builtin.Path(r["from"]) / "notes.txt").exists()  # the old copy is kept
         back = c.post("/api/cloud", headers=H, json={"path": ""}).json()
         assert back["current"] == r["from"]
+
+
+def test_a_garbled_file_name_is_put_back_as_the_user_typed_it(tmp_path, monkeypatch):
+    from atlas import builtin as b
+
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws"))
+    (tmp_path / "ws" / "Project").mkdir(parents=True)
+    (tmp_path / "ws" / "Project" / "notes copy.txt").write_text("x")
+    token = b.USER_TEXT.set("Move the file Project/notes copy.txt into the folder Project/Duplicates.")
+    try:
+        fixed = b.fix_paths({"from": "Project/notes/copy.txt", "to": "Project/Duplicates"})
+        assert fixed == {"from": "Project/notes copy.txt", "to": "Project/Duplicates"}  # the destination is left alone
+        assert b.fix_paths({"from": "Project/notes copy.txt"}) == {"from": "Project/notes copy.txt"}
+    finally:
+        b.USER_TEXT.reset(token)
+    token = b.USER_TEXT.set("Move my notes somewhere")  # the user never typed that name: no guess
+    try:
+        assert b.fix_paths({"from": "Project/notes/copy.txt"}) == {"from": "Project/notes/copy.txt"}
+    finally:
+        b.USER_TEXT.reset(token)

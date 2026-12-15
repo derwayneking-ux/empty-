@@ -15,7 +15,10 @@ import os
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 # Languages Atlas can be told to answer in, with the code speech input listens for
 LANGUAGES = {"English": "en-US", "Spanish": "es-ES", "French": "fr-FR", "Portuguese": "pt-BR", "Dutch": "nl-NL",

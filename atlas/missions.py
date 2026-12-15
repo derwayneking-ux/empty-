@@ -529,6 +529,12 @@ class Missions:
         if facts and m["verdict"]["complete"]:  # Atlas's own check of the facts overrides what the AI concluded
             m["verdict"] = {"complete": False, "missing": facts[:10],
                             "verdict": "Atlas's own check found the work is not finished: " + "; ".join(facts[:3]) + "."}
+        if not m["verdict"]["complete"] and not facts and NAMED_FILE.search(m["objective"]) and evidence:
+            # the AI said no but every fact Atlas checked says yes: a second, focused look at the files alone, without
+            # the steps' claims that can mislead a small model (a real one failed a correct fruits.txt this way)
+            second = await self._recheck(m)
+            if second is not None:
+                m["verdict"] = second
         if stuck and m["verdict"]["complete"]:
             if NAMED_FILE.search(m["objective"]):
                 self._log(m, f"Step {stuck['n']} failed, but the objective is met: Atlas confirmed the files it names.")
@@ -537,6 +543,30 @@ class Missions:
                                 "verdict": f"Step {stuck['n']} ({stuck['title']}) could not be done, and Atlas has no "
                                            "facts of its own to confirm the objective was met anyway."}
         self._log(m, ("Verified complete: " if m["verdict"]["complete"] else "Not complete: ") + m["verdict"]["verdict"])
+
+    async def _recheck(self, m: dict[str, Any]) -> dict[str, Any] | None:
+        root = builtin.workspace()
+        shown = []
+        for name in dict.fromkeys(NAMED_FILE.findall(m["objective"])):
+            hits = [p for p in root.rglob(name) if p.is_file()]
+            body = self._text_of(max(hits, key=lambda p: p.stat().st_mtime)) if hits else None
+            if body is None:
+                return None  # a file Atlas cannot read: no second look
+            shown.append(f"=== {name} ===\n{body[:4000]}")
+        try:
+            v = _json(await self.ask_ai(VERIFY_PROMPT, f"Objective: {m['objective']}\n\nThe files the objective names, "
+                                        "exactly as Atlas read them from disk just now (nothing else matters):\n\n"
+                                        + "\n\n".join(shown) + "\n\nJudge only whether these files meet the objective."))
+        except (ValueError, AttributeError, Exception):  # noqa: BLE001 - no second opinion: the first one stands
+            return None
+        reqs = [r for r in v.get("requirements") or [] if isinstance(r, dict)]
+        verdict = str(v.get("verdict", ""))[:1000]
+        if not v.get("complete") or any(r.get("met") is not True for r in reqs) or SAYS_NOT_DONE.search(verdict):
+            return None
+        self._log(m, "The first check said not complete, but Atlas's own facts disagreed; a second check of the files "
+                  "themselves found the objective met.")
+        return {"complete": True, "verdict": verdict or "The files meet the objective.", "missing": [],
+                "requirements": [{"requirement": str(r.get("requirement", ""))[:300], "met": True} for r in reqs][:20]}
 
     def _facts(self, m: dict[str, Any]) -> list[str]:
         """What Atlas can check itself, without trusting any AI: files the objective names must exist in Atlas's

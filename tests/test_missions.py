@@ -791,3 +791,47 @@ def test_an_unreadable_judgement_keeps_the_shorter_plan_and_small_plans_are_not_
 
     asked = asyncio.run(small())
     assert sum("plan missions" in s for s in asked) == 1 and not any("compare two plans" in s for s in asked)
+
+
+def test_a_wrong_no_against_atlas_own_facts_gets_a_second_look_at_the_files(dirs):
+    asked = []
+
+    async def ask_ai(system, prompt):
+        asked.append(prompt)
+        if "plan missions" in system:
+            return json.dumps({"steps": [{"title": "Write fruits.txt with three fruits, one per line", "role": "writer"}]})
+        if "as Atlas read them from disk" in prompt:  # the second, focused look sees the file is right
+            return json.dumps({"complete": True, "verdict": "fruits.txt lists three fruits, one per line.",
+                               "requirements": [{"requirement": "three fruits, one per line", "met": True}]})
+        return json.dumps({"complete": False, "verdict": "The contents do not match the objective.", "missing": ["?"]})
+
+    async def work(prompt, role="generalist"):
+        (builtin.workspace() / "fruits.txt").write_text("apple\nbanana\norange\n", encoding="utf-8")
+        return ("RESULT: saved fruits.txt", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}])
+
+    async def go():
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create a text file named fruits.txt that lists three fruits, one per line."))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and m["verdict"]["complete"]
+    assert any("a second check of the files themselves found the objective met" in x["text"] for x in m["log"])
+    assert "apple\nbanana\norange" in asked[-1]
+
+
+def test_the_second_look_cannot_overrule_atlas_own_facts(dirs):
+    async def ask_ai(system, prompt):
+        if "plan missions" in system:
+            return json.dumps({"steps": [{"title": "Write fruits.txt", "role": "writer"}]})
+        return json.dumps({"complete": "as Atlas read them from disk" in prompt, "verdict": "x"})
+
+    async def work(prompt, role="generalist"):
+        (builtin.workspace() / "fruits.txt").write_text("apple\n", encoding="utf-8")  # one line, not three
+        return ("RESULT: saved", [{"tool": "files_write", "ok": True, "path": "fruits.txt"}])
+
+    async def go():
+        d = Missions(dirs / "missions", ask_ai, work)
+        return await finish(d, d.start("Create a text file named fruits.txt that lists three fruits, one per line."))
+
+    m = asyncio.run(go())
+    assert not m["verdict"]["complete"] and not any("second check" in x["text"] for x in m["log"])

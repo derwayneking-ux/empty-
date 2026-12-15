@@ -320,6 +320,33 @@ def did_you_mean(rel: str) -> str:
     return next((n for n in names if close and norm(n) == close[0]), "")
 
 
+SOURCE_KEYS = ("path", "from", "source", "file", "src", "narration", "music", "captions")
+
+
+def fix_paths(args: dict) -> dict:
+    """A small brain sometimes garbles a file name the user typed ("Project/notes/copy.txt" for "Project/notes
+    copy.txt"). When the name it gave does not exist, and the one it most likely meant does and is written exactly
+    so in the user's own words this turn, use that. Done before the permission check, so what is approved is what
+    runs; nothing is guessed beyond what the user typed."""
+    said = USER_TEXT.get().lower()
+    if not said:
+        return args
+    out = dict(args)
+    for k in SOURCE_KEYS:
+        v = out.get(k)
+        if not isinstance(v, str) or not v.strip():
+            continue
+        try:
+            if inside(v).exists():
+                continue
+        except ToolError:
+            continue
+        guess = did_you_mean(v)
+        if guess and guess.lower() in said:
+            out[k] = guess
+    return out
+
+
 def missing(rel: str, what: str = "file") -> ToolError:
     """The error for a file that is not there, naming the likely one, so the AI can try again with it."""
     guess = did_you_mean(rel)
