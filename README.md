@@ -34,12 +34,14 @@ anything not built yet says so.
   Every build runs Atlas against a **real AI brain** (llama3.2 through Ollama): a real answer, real calculator use,
   memory, a write after permission, a refused write that leaves nothing, undo, a mission, and real-world requests
   judged by what really happened: a computer diagnosis, "prepare my day", a reminder, a calendar event, saving a
-  contact and calling them, finding and moving duplicates, watching a file, a PowerPoint deck and web research.
+  contact and calling them, finding and moving duplicates, watching a file, a PowerPoint deck, a translation and web
+  research.
 - **Missions.** Give Atlas one objective. It plans the steps, does the work with all its tools (asking before
   anything sensitive), retries a failed step with a different approach, makes a new plan when a step keeps failing,
   verifies the result and writes a report with evidence (saved in `Documents\Atlas\Missions`). The verdict rests on
   facts Atlas checks itself (the files the objective names exist, are not empty and are not garbled), not on the AI's
-  word; when the check finds something missing, Atlas plans that work and checks again. Missions survive restarts and
+  word; when the check finds something missing, Atlas plans that work and checks again. A mission of three or
+  more steps compares two plans before starting and keeps the better one, saying why. Missions survive restarts and
   can be resumed; several can run at once. Small local models fail missions often: use Claude or OpenAI for missions
   that matter.
 - **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
@@ -47,13 +49,22 @@ anything not built yet says so.
   shown to a vision-capable AI to read text and find buttons. **Buttons, menus, fields and checkboxes** are read and
   operated by name through Windows UI Automation (fill in a form, tick a box, press a button), and **browser tabs**
   can be listed, switched and closed. **Install programs** with winget (always asks). System status and diagnosis with
-  safe fixes.
+  safe fixes. **App knowledge cards** (shortcuts, where things are, traps to avoid) for 14 common apps go with
+  every step that operates one.
 - **Camera** (📷 in Chat): one picture, only when you press the button and say yes; the camera goes off at once and
   location data is removed before the picture goes to your AI brain.
 - **Documents and files.** Create Word, Excel, PowerPoint and PDF files and read them back; find files by name or
   content; find duplicates; move files (never overwriting). **Undo** (Activity page) reverses the newest change Atlas
   made to files, one at a time, and never overwrites. Files live in `Documents\Atlas`.
 - **Research.** Web search and page reading, and deep research reports with numbered citations saved as files.
+- **Your notes app.** Point Settings at your Obsidian vault (or any folder of Markdown notes): Atlas searches, reads
+  and adds to your notes. It only ever appends or starts a note, never replaces or deletes one.
+- **Studio: audio, video and translation.** Audiobooks and scripts read by the Windows voices with natural pauses and
+  livelier dialogue; music under a narration that dips while someone speaks; offline captions (.srt) and
+  transcription; translation of a document into another language, read aloud by a Windows voice for that language
+  if you have one. **Video** (with the free ffmpeg, which Atlas installs if you allow it): trim, cut out, join, make
+  vertical for TikTok/Reels/Shorts, add music or captions, and "what happens in this clip?". Edits are always new
+  files; the original is never changed.
 - **Memory and reminders.** Atlas remembers what you ask it to (see and delete it on the Memory page); reminders pop
   up and can be spoken when due; the daily briefing covers the day, calendar, reminders, missions and computer health.
 - **Calendar, email and calls.** Atlas's own calendar, with .ics import and export for Outlook, Google and Apple
@@ -67,7 +78,11 @@ anything not built yet says so.
 - **MCP servers, OpenClaw-style.** Speaks the current MCP revision (2026-07-28) and falls back to older servers the
   way the official SDKs do. Paste a config from Claude Desktop, OpenClaw (`mcp.servers`) or VS Code, or `openclaw
   mcp add …` lines; on/off, time limits, tool filters (`search`, `read_*`), **Doctor** and **Probe**, and a one-click
-  **OpenClaw** preset (runs `npx -y openclaw-mcp@2.0.0`; needs Node.js).
+  **OpenClaw** presets: OpenClaw's own server (`openclaw mcp serve`; needs OpenClaw installed and set up) or the
+  community bridge (`npx -y openclaw-mcp@2.0.0`; needs Node.js). Remote servers by URL (`"url": "https://…/mcp"`)
+  work too, with a header for the token if the server needs one.
+- **Updates.** Settings → **Check for updates** asks GitHub whether a newer Atlas is published; nothing is downloaded
+  or installed by itself.
 - **Permissions.** Reading never asks. Saving files, operating apps and windows, typing and clicking, reading the web,
   research runs, starting programs and every MCP tool call wait for **Allow once** or **Don't allow** (no answer in
   5 minutes counts as no). The **Activity** page lists what Atlas did.
