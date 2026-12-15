@@ -1301,7 +1301,44 @@ def create_app(port: int = 8765) -> FastAPI:
         except ToolError as exc:
             raise HTTPException(502, str(exc))
         audit("updates.checked", {"latest": r.get("latest"), "newer": r["newer"]})
-        return r
+        from .updater import last_result
+
+        return r | {"last_update": last_result(data_dir())}
+
+    @app.post("/api/updates/install")
+    async def updates_install() -> dict[str, Any]:
+        """Update now: download and check the new installer, keep this version's, and hand over to the helper that
+        installs, runs the self-test and puts this version back if anything fails."""
+        from . import __version__, updater, updates
+
+        if settings().offline:
+            raise HTTPException(409, "Offline mode is on, so Atlas does not go online to update.")
+        if not getattr(sys, "frozen", False) or sys.platform != "win32":
+            raise HTTPException(400, "Only the installed Atlas on Windows updates itself.")
+        try:
+            new = await updates.release("latest")
+            if not new or updates.version_tuple(str(new.get("tag_name", ""))) <= updates.version_tuple(__version__):
+                raise ToolError(f"You have the latest Atlas ({__version__}).")
+            folder = data_dir() / "updates"
+            url, sha = await asyncio.to_thread(updater.installer_of, new)
+            new_setup = await asyncio.to_thread(updater.download, url, sha, folder / url.rsplit("/", 1)[-1])
+            old_setup = None
+            mine = await updates.release(f"v{__version__}")
+            if mine:  # this version's installer, for the way back
+                try:
+                    ourl, osha = await asyncio.to_thread(updater.installer_of, mine)
+                    old_setup = await asyncio.to_thread(updater.download, ourl, osha, folder / ourl.rsplit("/", 1)[-1])
+                except ToolError:
+                    old_setup = None
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+        version = str(new["tag_name"]).lstrip("v")
+        audit("updates.started", {"to": version, "rollback": bool(old_setup)})
+        updater.launch(new_setup, old_setup, Path(sys.executable), data_dir(), version)
+        return {"started": True, "version": version, "rollback": bool(old_setup),
+                "note": f"Updating to Atlas {version}: Atlas closes, installs, checks itself and opens again"
+                        + (" (if anything fails, this version is put back)." if old_setup else
+                           ". This version's installer is not on GitHub, so there is no automatic way back.")}
 
     @app.get("/api/capabilities")
     async def capabilities() -> dict[str, Any]:

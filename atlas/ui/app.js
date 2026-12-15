@@ -1115,6 +1115,16 @@ $("s-update").addEventListener("click", async () => {
     for (const [label, url] of [["Download the installer", r.installer], ["What changed", r.page]]) {
       if (r.newer && url) msg.append(" ", el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: label }));
     }
+    if (r.newer) {
+      msg.append(" ", el("button", { id: "s-update-now", text: "Update now", onclick: async () => {
+        if (!confirm(`Update to Atlas ${r.latest}? Atlas closes, installs, checks itself and opens again; if anything fails, this version is put back.`)) return;
+        try { const u = await api("/api/updates/install", { method: "POST" }); msg.className = "small ok"; msg.textContent = u.note; }
+        catch (e) { msg.className = "small error"; msg.textContent = e.message; }
+      } }));
+    }
+    if (r.last_update && r.last_update.note) {
+      msg.append(el("div", { class: r.last_update.ok ? "small ok" : "small error", text: `Last update: ${r.last_update.note}` }));
+    }
   } catch (e) { msg.className = "small error"; msg.textContent = e.message; }
 });
 for (const dir of ["push", "pull"]) {

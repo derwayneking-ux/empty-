@@ -206,6 +206,19 @@ jobs:
           Start-Process "$app\Atlas.exe"
           if (-not (Wait-Atlas)) { throw "Atlas did not start after the upgrade" }
           "Upgraded while running, and it starts again."
+          # Update now, for real: the helper installs, runs the self-test, and puts the old version back on failure
+          $last = "$env:ATLAS_DATA_DIR\updates\last.json"
+          function Wait-Update { for ($i = 0; $i -lt 240; $i++) { if (Test-Path $last) { Start-Sleep 1; return (Get-Content $last -Raw | ConvertFrom-Json) }; Start-Sleep 2 }; throw "The update helper gave no result" }
+          Copy-Item $setup "$env:RUNNER_TEMP\old-setup.exe"; Copy-Item $setup "$env:RUNNER_TEMP\new-setup.exe"
+          Start-Process "$app\Atlas.exe" -ArgumentList "--apply-update","$env:RUNNER_TEMP\new-setup.exe","$env:RUNNER_TEMP\old-setup.exe","1.0.1" -PassThru | ForEach-Object { $_.WaitForExit(60000) | Out-Null }
+          $r = Wait-Update
+          "Update: $($r.note)"
+          if (-not $r.ok -or -not (Wait-Atlas)) { throw "The update did not finish with Atlas running and its self-test passing" }
+          Set-Content "$env:RUNNER_TEMP\broken-setup.cmd" "exit /b 1"
+          Start-Process "$app\Atlas.exe" -ArgumentList "--apply-update","$env:RUNNER_TEMP\broken-setup.cmd","$env:RUNNER_TEMP\old-setup.exe","9.9.9" -PassThru | ForEach-Object { $_.WaitForExit(60000) | Out-Null }
+          $r = Wait-Update
+          "Broken update: $($r.note)"
+          if ($r.ok -or -not $r.rolled_back -or -not (Wait-Atlas)) { throw "A failed update was not rolled back to a working Atlas" }
           $un = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
           if (-not $un.WaitForExit(120000)) { throw "Uninstall hung" }
           Start-Sleep 3

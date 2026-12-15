@@ -358,6 +358,13 @@ def main(argv: list[str] | None = None) -> None:
             if getattr(sys, "frozen", False) and not cli_out:  # the installed app has no console: show what was done
                 show_error("Repair Atlas", "\n".join(lines))
             return
+        if args[:1] == ["--apply-update"] and len(args) >= 3:  # the update helper, also used by the Windows build test
+            from .updater import launch
+
+            app = Path(sys.executable) if getattr(sys, "frozen", False) else Path(args[4]) if len(args) > 4 else Path(sys.executable)
+            old = Path(args[2]) if args[2] else None
+            print(launch(Path(args[1]), old, app, data_dir(), args[3] if len(args) > 3 else "?"), flush=True)
+            return
         if "--stop" in args:
             print("Atlas stopped." if stop() else "Atlas was not running.", flush=True)
             return

@@ -27,6 +27,23 @@ def version_tuple(v: str) -> tuple[int, ...]:
     return tuple(nums)
 
 
+async def release(tag: str = "latest", client: httpx.AsyncClient | None = None) -> dict | None:
+    """A published release as GitHub lists it ("latest", or a tag such as v1.0.0); None when there is none."""
+    repo = os.environ.get("ATLAS_UPDATE_REPO", REPO)
+    path = "latest" if tag == "latest" else f"tags/{tag}"
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=15.0, follow_redirects=True,
+                                         headers={"User-Agent": f"Atlas/{__version__}", "Accept": "application/vnd.github+json"})
+    try:
+        r = await client.get(f"https://api.github.com/repos/{repo}/releases/{path}")
+    except httpx.HTTPError as exc:
+        raise ToolError("Could not reach GitHub. Check the internet connection and try again.") from exc
+    finally:
+        if own:
+            await client.aclose()
+    return r.json() if r.status_code == 200 else None
+
+
 async def check(current: str = __version__, client: httpx.AsyncClient | None = None) -> dict:
     repo = os.environ.get("ATLAS_UPDATE_REPO", REPO)
     url = os.environ.get("ATLAS_UPDATE_URL", f"https://api.github.com/repos/{repo}/releases/latest")
