@@ -15,7 +15,7 @@ from atlas import browser
 from atlas.tools import ToolError
 
 EXE = os.environ.get("ATLAS_BROWSER") or next(iter(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome")), "") \
-    or shutil.which("chromium") or shutil.which("google-chrome") or ""
+    or shutil.which("google-chrome") or shutil.which("chromium") or ""  # not a snap chromium: it cannot use /tmp
 pytestmark = pytest.mark.skipif(not EXE, reason="needs Chrome, Edge or Chromium")
 
 PAGES = {

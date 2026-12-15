@@ -70,18 +70,26 @@ class Browser:
             # Chrome refuses to start as root (containers), and some Linux test machines block its sandbox;
             # never on Windows, where Edge keeps its sandbox
             args.insert(1, "--no-sandbox")
-        self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        log = open(self.profile / "browser.log", "wb")  # noqa: SIM115 - the browser's own messages, for when it fails
+        self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=log,
                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        for _ in range(200):
+        log.close()
+        for _ in range(600):
             if port_file.is_file() and port_file.read_text().strip():
                 break
             if self.proc.poll() is not None:
-                raise ToolError("The browser closed as soon as it started.")
+                raise ToolError("The browser closed as soon as it started: " + self._log_tail())
             await asyncio.sleep(0.05)
         else:
-            raise ToolError("The browser did not start.")
+            raise ToolError("The browser did not start: " + self._log_tail())
         self.port = int(port_file.read_text().splitlines()[0])
         await self._attach()
+
+    def _log_tail(self) -> str:
+        try:
+            return (self.profile / "browser.log").read_text(errors="replace").strip()[-300:] or "(no message)"
+        except OSError:
+            return "(no message)"
 
     async def _attach(self) -> None:
         import websockets
