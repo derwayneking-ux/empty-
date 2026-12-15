@@ -66,8 +66,10 @@ class Browser:
                 "--window-size=1200,900", "about:blank"]
         if self.headless:
             args.insert(1, "--headless=new")
-        if sys.platform.startswith("linux") and os.geteuid() == 0:
-            args.insert(1, "--no-sandbox")  # Chrome refuses to start as root otherwise (containers)
+        if sys.platform.startswith("linux") and (os.geteuid() == 0 or os.environ.get("ATLAS_BROWSER_NO_SANDBOX") == "1"):
+            # Chrome refuses to start as root (containers), and some Linux test machines block its sandbox;
+            # never on Windows, where Edge keeps its sandbox
+            args.insert(1, "--no-sandbox")
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         for _ in range(200):

@@ -45,6 +45,7 @@ def site(tmp_path):
 def test_open_read_click_fill_and_the_rules(tmp_path, site, monkeypatch):
     monkeypatch.setenv("ATLAS_BROWSER", EXE)
     monkeypatch.setenv("ATLAS_BROWSER_HEADLESS", "1")
+    monkeypatch.setenv("ATLAS_BROWSER_NO_SANDBOX", "1")  # Linux test machines that block Chrome's sandbox (only Linux)
     tools = browser.build_browser_tools(tmp_path / "data")
 
     async def go():

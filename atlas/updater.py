@@ -153,10 +153,17 @@ def launch(new: Path, old: Path | None, app: Path, data: Path, new_version: str)
     result.unlink(missing_ok=True)
     script = Path(tempfile.mkdtemp(prefix="atlas-update-")) / "update.ps1"
     script.write_text(helper_script(new, old, app, data, result, new_version), encoding="utf-8-sig")
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) \
-        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File",
-                      str(script)], creationflags=flags, close_fds=True)
+    # its own (hidden) console, independent of Atlas: Windows PowerShell does not start reliably without one
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    info = None
+    if hasattr(subprocess, "STARTUPINFO"):
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = 0  # hidden
+    subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                     creationflags=flags, startupinfo=info, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(f"Update helper started: {script}", flush=True)
     return result
 
 
