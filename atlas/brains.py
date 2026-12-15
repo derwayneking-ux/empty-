@@ -142,6 +142,43 @@ def pick_tools(specs: list[dict[str, Any]], text: str, limit: int = 16, keep: li
     return chosen
 
 
+FIND = "tools_find"
+
+
+def lean_tools(specs: list[dict[str, Any]], text: str, keep: list[str] = (), limit: int = 40) -> list[dict[str, Any]]:
+    """For the big brains: the tools that fit this message, and one more, tools_find, which lists the name of every
+    other tool so the brain can ask for any of them (they are added within the same answer). Far fewer words go with
+    each message, and no tool is out of reach."""
+    chosen = pick_tools(specs, text, limit=limit, keep=keep)
+    others = sorted(t["name"] for t in specs if not any(t is c for c in chosen))
+    if not others:
+        return chosen
+    find = {"name": FIND, "description": "Get more tools for this request. Other tools exist: " + ", ".join(others)
+            + ". Give the names you need (or words describing them) and they are added at once.",
+            "parameters": {"type": "object", "properties": {"names": {"type": "array", "items": {"type": "string"}},
+                                                            "need": {"type": "string"}}}}
+    return [*chosen, find]
+
+
+def found_tools(specs: list[dict[str, Any]], offered: list[dict[str, Any]], args: dict[str, Any]) -> list[dict[str, Any]]:
+    """The tools a tools_find call asked for, by name or by words, that were not offered yet (at most 12)."""
+    have = {t["name"] for t in offered}
+    names = [str(n).strip() for n in (args.get("names") or []) if isinstance(n, str)]
+    picked = [t for t in specs if t["name"] in names and t["name"] not in have]
+    need = str(args.get("need") or " ".join(n for n in names if n not in {t["name"] for t in specs}))
+    if need.strip():  # by words: the best matches among the tools not offered yet
+        want = _stems(need)
+        scored = []
+        for t in specs:
+            if t["name"] in have or t in picked:
+                continue
+            hit = len(want & _stems(t["name"].replace("_", " "))) * 3 + len(want & _stems(t["description"]))
+            if hit:
+                scored.append((-hit, t["name"], t))
+        picked += [t for _, _, t in sorted(scored, key=lambda x: (x[0], x[1]))[:8]]
+    return picked[:12]
+
+
 def kind_of(text: str) -> str:
     return "deep" if len(text) > 400 or _DEEP.search(text) else "fast"
 

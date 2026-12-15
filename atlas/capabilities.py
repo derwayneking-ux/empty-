@@ -323,6 +323,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Light and dark themes", "status": "tested", "note": "Settings, or the command palette.",
      "test": "robot: command palette and theme"},
     {"group": "Intelligence", "name": "Answers start at once: the brain's name straight away, each tool as it starts, the text as it arrives", "status": "tested", "note": "Streaming from Claude, Groq, OpenAI, OpenRouter and the local AI; the finished, checked answer replaces the preview; spoken replies start with the first sentence.", "test": "test_streaming.py"},
+    {"group": "Intelligence", "name": "Shorter prompts: about 85% fewer words per message, with every tool still reachable", "status": "tested", "note": "Big brains get the tools that fit the message and the names of all others (tools_find adds any within the same answer); the local AI gets its own short list; the older part of a long conversation is kept as a summary.", "test": "test_lean_prompts.py"},
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
@@ -492,6 +493,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "SSML for the Windows voices: a pause between paragraphs and at an ellipsis or dash, "
      "quoted dialogue and questions a little higher, exclamations louder, *stressed* words; plain: true reads it flat.",
      "test": "test_audiobook.py::test_expressive_reading_is_valid_ssml_and_plain_stays_plain; windows_audio_check.py (real voices, in CI)"},
+    {"group": "Voice", "name": "Barge-in and call mode: talk over Atlas to stop it, it listens; it answers sentence by sentence and listens again", "status": "tested", "note": "Hands-free. Only the room's loudness is measured (echo cancellation on, nothing recorded); the microphone is let go when hands-free is turned off. Tested in a real browser with a fake microphone.", "test": "e2e robot: barge-in and call mode (fake microphone)"},
     {"group": "Voice", "name": "Talk styles: Normal, Terse, Ultra terse", "status": "tested", "note": "", "test": "test_app.py, e2e robot"},
     # 8. Daily assistance
     {"group": "Daily", "name": "Reminders that pop up (and are spoken) when due", "status": "tested", "note": "",

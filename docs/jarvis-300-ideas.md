@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 146 |
-| ◐ Partly | 27 |
+| 🆕 New this session | 150 |
+| ◐ Partly | 23 |
 | ⏳ Not yet (free to build) | 4 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -26,9 +26,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 8 | Repair option. | 🆕 New this session | Atlas.exe --repair (Start menu: Repair Atlas): damaged data from the backup, leftovers cleared, nothing lost |
 | 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
 | 10 | Manual update check. | 🆕 New this session | Check for updates button in Settings: asks GitHub for the latest release when pressed, never installs by itself (atlas/updates.py) |
-| 11 | Finish and test call mode. | ◐ Partly |  |
+| 11 | Finish and test call mode. | 🆕 New this session | Call mode (hands-free) tested in the browser robot with a fake microphone: barge-in, a full turn, listening again |
 | 12 | "Hey JARVIS" | 💻 Needs your laptop or hardware | an always-on wake word needs a microphone listening all day on your PC (and your OK); push to talk is built |
-| 13 | Barge-in. | ◐ Partly |  |
+| 13 | Barge-in. | 🆕 New this session | Talking over Atlas for 300 ms (echo cancellation on) stops its speech and it listens; tested with a fake microphone |
 | 14 | Streaming speech. | 🆕 New this session | spoken sentence by sentence |
 | 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
 | 16 | Free backup voice. | ✅ In Atlas, tested | Windows voices work offline |
@@ -180,7 +180,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A58 | Reads receipts, forms and handwriting. | ◐ Partly |  |
 | A59 | Understands video clips. | 🆕 New this session | video_understand: six frames across the clip on one sheet for the vision AI, plus offline speech on Windows |
 | A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
-| A61 | Full two-way voice, like a phone call. | ◐ Partly |  |
+| A61 | Full two-way voice, like a phone call. | 🆕 New this session | Two-way voice: streamed answers spoken sentence by sentence, barge-in, hands-free turns (the browser's speech recognition; offline Whisper with the speech pillar) |
 | A62 | Answers that start in under a second. | 🆕 New this session | Answers stream: the brain and tools shown at once, text as it arrives, speech from the first sentence; checked answer replaces it |
 | A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
 | A64 | Small acknowledgements (optional). | 🆕 New this session | optional spoken On it |
@@ -292,7 +292,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A170 | Launch kit for each release. | 🆕 New this session | launch_kit: blurb, email, press note, posts, checklist |
 | A171 | Use the cheapest brain that works. | ✅ In Atlas, tested |  |
 | A172 | Answer cache. | 🆕 New this session | lookups reused for 10 minutes; a copy for offline |
-| A173 | Shorter prompts. | ◐ Partly |  |
+| A173 | Shorter prompts. | 🆕 New this session | Tool lists cut from 48,000 to about 6,000 characters a message (tools_find adds any other); long chats keep a summary |
 | A174 | Background work at idle times. | 🆕 New this session | the tidy-up waits for 30 idle minutes |
 | A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |
 | A176 | Start likely lookups early. | 🆕 New this session | Weather and exchange-rate lookups start while the AI reads the message (trusted lookups only, never offline) |

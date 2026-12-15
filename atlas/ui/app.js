@@ -396,7 +396,50 @@ async function loadTranscript() {
 let busy = false;
 // The orb: listening, thinking, speaking or ready
 const ORB = { idle: "Ready", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking…" };
+// Barge-in: while Atlas speaks in hands-free mode, talking over it (300 ms of your voice) stops the speech and
+// listens. Echo cancellation keeps Atlas from hearing itself; nothing is recorded, only how loud the room is.
+const barge = { stream: null, ctx: null, timer: null };
+function bargeDetector(ms = 300, ratio = 3, floor = 0.02) {
+  let base = null, loudSince = null;
+  return (level, now) => {
+    if (base === null) { base = Math.max(level, 0.001); return false; }
+    if (level > Math.max(floor, base * ratio)) { if (loudSince === null) loudSince = now; return now - loudSince >= ms; }
+    loudSince = null;
+    base = base * 0.9 + level * 0.1;  // the room's own level, slowly
+    return false;
+  };
+}
+async function startBargeIn() {
+  if (!$("handsfree").checked || store.get(VOICE_OK, "") !== "1" || !navigator.mediaDevices || barge.timer) return;
+  try {
+    if (!barge.stream) barge.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch { return; }
+  if (!barge.ctx) barge.ctx = new AudioContext();
+  if (barge.ctx.state === "suspended") { try { await barge.ctx.resume(); } catch { /* still try */ } }
+  const an = barge.ctx.createAnalyser();
+  an.fftSize = 1024;
+  barge.ctx.createMediaStreamSource(barge.stream).connect(an);
+  const buf = new Float32Array(an.fftSize), hit = bargeDetector();
+  barge.timer = setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const x of buf) sum += x * x;
+    if (hit(Math.sqrt(sum / buf.length), performance.now())) {
+      stopBargeIn();
+      window.__bargedIn = (window.__bargedIn || 0) + 1;
+      stopSpeaking();
+      setOrb("idle");
+      listen();
+    }
+  }, 30);
+}
+function stopBargeIn() { clearInterval(barge.timer); barge.timer = null; }
+function releaseMic() {
+  stopBargeIn();
+  if (barge.stream) { barge.stream.getTracks().forEach((t) => t.stop()); barge.stream = null; }
+}
 function setOrb(state) {
+  if (state === "speaking") startBargeIn(); else stopBargeIn();
   $("orb").className = "orb " + state;
   $("orb").title = "Atlas: " + ORB[state];
   $("orb-label").textContent = ORB[state];
@@ -450,6 +493,7 @@ async function send(text) {
     if ($("orb").classList.contains("thinking")) setOrb("idle");
   }
 }
+$("handsfree").addEventListener("change", () => { if (!$("handsfree").checked) releaseMic(); });  // the microphone is let go
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); const t = $("input").value; $("input").value = ""; send(t); });
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
 $("new-chat").addEventListener("click", async () => { await api("/api/chat/reset", { method: "POST" }); $("messages").replaceChildren(); });

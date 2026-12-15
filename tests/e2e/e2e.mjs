@@ -19,7 +19,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "first-time tour", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "writing room", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "barge-in and call mode", "writing room", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,8 +37,29 @@ function startAtlas() {
 }
 
 // A fake camera (a moving test pattern) so the camera button can be tested on machines without one.
+// and a fake microphone: a pause, then something voice-like (a varying, pulsing tone), over and over
+function fakeVoiceWav(path) {
+  const rate = 16000, quiet = 0.8, loud = 2.5, n = Math.round(rate * (quiet + loud));
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    let x = 0;
+    if (t > quiet) {
+      const f = 140 + 40 * Math.sin(2 * Math.PI * 1.3 * t), env = 0.55 + 0.45 * Math.sin(2 * Math.PI * 4 * t);
+      for (let h = 1; h <= 5; h++) x += Math.sin(2 * Math.PI * f * h * t) / h;
+      x *= 0.35 * env;
+    }
+    buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x * 32767))), 44 + i * 2);
+  }
+  writeFileSync(path, buf);
+  return path;
+}
+const voiceWav = fakeVoiceWav(join(tmpdir(), `atlas-fake-voice-${process.pid}.wav`));
 const browser = await chromium.launch({ ...(CHANNEL ? { channel: CHANNEL } : {}), headless: !process.env.ATLAS_E2E_HEADED,
-  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${voiceWav}`] });
 const config = JSON.stringify({ mcp: { servers: {
   local: { command: process.env.ATLAS_PYTHON_ABS || PY, args: ["-I", join(data, "mcp_fake_server.py")], toolFilter: { exclude: ["env"] } },
   docs: { url: "https://mcp.example.com/mcp", transport: "streamable-http", enabled: true, connectionTimeoutMs: 5000,
@@ -461,6 +482,25 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.goto(URL);
       await page.locator("#brand-status", { hasText: "Online" }).waitFor();
     });
+    await step("barge-in and call mode", async () => {
+      // hands-free with a fake microphone: talking over Atlas stops it and it listens; what you say goes to Atlas,
+      // it answers, and it listens again (one full turn of call mode)
+      await page.goto(URL + "/?fakemic=1");
+      await tab("Chat");
+      await page.evaluate(() => { localStorage.setItem("atlas.voice.consent", "1"); });
+      await page.check("#handsfree");
+      await page.uncheck("#speak");
+      await page.evaluate(() => { window.__bargedIn = 0; window.__mic.started = 0; setOrb("speaking"); });
+      await page.waitForFunction(() => window.__bargedIn >= 1 && window.__mic.started >= 1, null, { timeout: 20000 });
+      await page.evaluate(() => { window.__say = `call mode works`; rec.stop(); });
+      await tab("Chat");  // the page may have opened on Home after loading
+      await lastAnswer().filter({ hasText: "You said: call mode works" }).waitFor();
+      await page.waitForFunction(() => window.__mic.started >= 2, null, { timeout: 15000 });  // listening again
+      await page.evaluate(() => { if (rec) { rec.onresult = null; rec.stop(); } window.__say = ""; });
+      await page.uncheck("#handsfree");
+      if (await page.evaluate(() => barge.stream !== null)) throw new Error("the microphone was not let go");
+    });
+
     await step("writing room", async () => {
       await page.locator('.tab[data-page="write"]').click();
       await page.fill("#w-new", `Story ${round}`);

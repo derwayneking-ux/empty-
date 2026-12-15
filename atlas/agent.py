@@ -245,6 +245,24 @@ def explain(tool: str, args: dict[str, Any]) -> str:
     return plain() if plain else f"Run {tool}."
 
 
+def summarise_turns(messages: list[dict[str, Any]], limit: int = 1500) -> str:
+    """What the older part of a conversation was about, from the person's own words (no AI needed): the topics
+    they raised, newest last, kept short. Any earlier summary is kept at the front."""
+    parts = []
+    for m in messages:
+        c = m.get("content")
+        text = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c or [] if isinstance(b, dict)
+                                                     and b.get("type") == "text")
+        if m.get("role") == "user" and text.strip():
+            t = " ".join(text.split())
+            if t.startswith("(Summary of the earlier part"):
+                parts.append(t[len("(Summary of the earlier part of this conversation: "):].rstrip(")"))
+            elif not t.startswith("(Atlas"):
+                parts.append("the user said: " + t[:160])
+    out = "; ".join(parts)
+    return out if len(out) <= limit else "…" + out[-limit:]
+
+
 def system_prompt(s: Settings, memory_note: str = "") -> str:
     from datetime import datetime
 
@@ -497,8 +515,11 @@ class Assistant:
                 related = []
         note = self.memory_note(text, related) if related else self.memory_note(text)
         system = system_prompt(s, "" if s.guest else note)  # a guest is not told the owner's notes
+        all_specs = specs
+        last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
+        if provider not in brains.SMALL_CONTEXT:  # shorter prompts: the tools that fit, and the rest by name
+            specs = brains.lean_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
         if provider in brains.SMALL_CONTEXT:
-            last = next((m for m in reversed(self.transcript) if m.get("role") == "assistant"), {})
             specs = brains.pick_tools(specs, text, keep=[u["tool"] for u in last.get("tools") or []])
             fit = [n for n in brains.intended_tools(text) if any(t["name"] == n for t in specs)]
             if fit:  # small brains pick better with a pointer
@@ -517,7 +538,14 @@ class Assistant:
                 if not reply.tool_calls:
                     break
                 results = []
-                for call, (out, err) in zip(reply.tool_calls, await self.run_tools(reply.tool_calls)):
+                finds = [c for c in reply.tool_calls if c.name == brains.FIND]
+                for call in finds:  # more tools asked for: added to this answer at once
+                    more = brains.found_tools(all_specs, specs, call.arguments)
+                    specs = [*specs, *more]
+                    results.append((call, ("Added: " + ", ".join(t["name"] for t in more) + ". Call them now.") if more
+                                    else "No other tool matches; use the tools you have.", False))
+                calls = [c for c in reply.tool_calls if c.name != brains.FIND]
+                for call, (out, err) in zip(calls, await self.run_tools(calls) if calls else []):
                     used.append({"tool": call.name, "ok": not err})
                     if not err and call.name in SOURCE_TOOLS:
                         links += [u for u in re.findall(r"https://[^\s<>()\"'\]]+", out) if u not in links]
@@ -549,11 +577,16 @@ class Assistant:
         brain = {"provider": provider, "label": brains.label(provider), "model": model, "checked": checked,
                  **({"backup_for": [p for p, _ in missed]} if missed else {})}
         self.transcript.append({"role": "assistant", "text": answer, "tools": used, "brain": brain, "at": time.time()})
-        self.history = self.history[-60:] if len(self.history) > 80 else self.history
-        while self.history and self.history[0].get("role") != "user" or (
-                self.history and isinstance(self.history[0].get("content"), list)
-                and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
-            self.history.pop(0)  # history must start with a plain user message
+        if len(self.history) > 80:  # a long conversation: the older part becomes a short summary, not lost
+            older, self.history = self.history[:-60], self.history[-60:]
+            while self.history and self.history[0].get("role") != "user" or (
+                    self.history and isinstance(self.history[0].get("content"), list)
+                    and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in self.history[0]["content"])):
+                older.append(self.history.pop(0))  # history must start with a plain user message
+            summary = summarise_turns(older)
+            if summary:
+                self.history = [llm.user_message("(Summary of the earlier part of this conversation: " + summary + ")"),
+                                {"role": "assistant", "content": "Understood."}, *self.history]
         self._save()
         return {"answer": answer, "tools": used, "provider": provider, "model": model, "brain": brain,
                 "next": next_steps(used)}
