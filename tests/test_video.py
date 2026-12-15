@@ -103,3 +103,30 @@ def test_without_ffmpeg_atlas_says_how_to_get_it(monkeypatch):
     monkeypatch.setattr(video.sys, "platform", "linux")
     with pytest.raises(ToolError, match="install ffmpeg"):
         video.ffmpeg()
+
+
+def test_a_mission_step_for_the_editor_gets_the_video_tools_only(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from atlas import llm
+    from atlas.missions import ROLES, PLAN_PROMPT
+    from atlas.server import create_app
+
+    assert "editor" in ROLES and "editor (video, audio, captions)" in PLAN_PROMPT
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATLAS_WORKSPACE", str(tmp_path / "ws2"))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_" + "x" * 20)
+    seen = {}
+
+    async def complete(provider, key, model, system, history, tools, timeout=300.0):
+        seen["tools"] = {t.get("name") or t.get("function", {}).get("name") for t in tools}
+        seen["first"] = history[0]["content"]
+        return llm.Reply("RESULT: ok", [], {"role": "assistant", "content": "RESULT: ok"})
+
+    monkeypatch.setattr(llm, "complete", complete)
+    app = create_app()
+    with TestClient(app, base_url="http://127.0.0.1:8765"):
+        asyncio.run(app.state.assistant.work("Trim clip.mp4 to 10 seconds, make it vertical, add music.mp3", "editor"))
+    assert {"video_edit", "video_info", "music_under", "captions_make"} <= seen["tools"]
+    assert "keyboard_type" not in seen["tools"] and "email_send" not in seen["tools"]
+    assert seen["first"].startswith("You are the video and audio editor")

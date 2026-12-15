@@ -30,12 +30,17 @@ ROLE_TOOLS = {
                  "screen_capture", "screen_compare", "screen_look", "settings_open", "system_status", "system_diagnose",
                  "time_now", "ui_elements", "ui_press", "ui_fill", "browser_tabs", "browser_tab_switch",
                  "browser_tab_close", "software_search", "software_install", "app_tips"},
+    "editor": {"video_edit", "video_info", "video_understand", "music_under", "captions_make", "transcribe_offline",
+               "audiobook_make", "script_read", "voices_list", "translate_doc", "files_list", "files_find", "files_read",
+               "software_search", "software_install", "time_now"},
     "analyst": {"calculate", "files_read", "files_list", "doc_read", "files_find", "files_duplicates", "files_compare",
                 "doc_sheet", "files_write", "system_status", "system_diagnose", "memory_list", "time_now"},
 }
 ROLE_BRIEF = {"researcher": "You are the research specialist: find, read and compare sources, and cite them.",
               "writer": "You are the writing specialist: produce clear, well-structured documents and files.",
               "operator": "You are the computer operator: work the apps carefully, check the screen after each action.",
+              "editor": "You are the video and audio editor: work on copies (every edit is a new file), check each "
+                        "result with video_info before the next edit, and keep the user's original untouched.",
               "analyst": "You are the analyst: work with data and numbers exactly, using the calculator."}         # tool rounds per message, so a confused model cannot loop forever
 DENIED = "The user did not allow this."
 GUEST = "Guest mode is on: Atlas does not read or change the owner's personal things (memory, contacts, journal...)."

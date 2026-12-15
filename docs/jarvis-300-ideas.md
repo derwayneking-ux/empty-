@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 137 |
+| 🆕 New this session | 138 |
 | ◐ Partly | 34 |
-| ⏳ Not yet (free to build) | 6 |
+| ⏳ Not yet (free to build) | 5 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -285,7 +285,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A163 | A cast of character voices. | 🆕 New this session | script_read: a voice per character |
 | A164 | Audiobook production. | 🆕 New this session | audiobook_make: Windows voices, a file per chapter |
 | A165 | Music under narration. | 🆕 New this session | A music bed under a narration, lowered under the voice and faded in and out, offline (atlas/mixing.py) |
-| A166 | Video editor agent. | ⏳ Not yet (free to build) |  |
+| A166 | Video editor agent. | 🆕 New this session | Missions have an editor specialist with only the video, audio and caption tools; it edits copies and checks each step |
 | A167 | Consistent illustration style for kids' books. | 💲 Paid: not without your OK | needs an image model: a paid service or a strong graphics card |
 | A168 | Translation and dubbing. | 🆕 New this session | translate_doc: translated by the AI brain, saved; audio:true reads it with a Windows voice for that language |
 | A169 | An honest creative critic. | 🆕 New this session | critique: told not to flatter, quotes, line notes |

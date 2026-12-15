@@ -38,14 +38,14 @@ PLAN_PROMPT = (
     "documents or spreadsheets use the file and document tools, not an app with typing; operate apps only when the "
     "objective is about the app itself. Give each "
     "step the specialist best suited to it: researcher (web and reading), writer (documents and files), operator "
-    "(apps, windows, keyboard, the computer) or analyst (files, numbers, comparisons). Reply with JSON only, no prose: "
+    "(apps, windows, keyboard, the computer), analyst (files, numbers, comparisons) or editor (video, audio, captions). Reply with JSON only, no prose: "
     "{\"steps\": [{\"title\": \"what to do\", \"check\": \"how to tell it is done\", \"role\": \"researcher\"}]}. "
     "Example: the objective 'Save a packing list for a beach day to packing.md' is one step: {\"steps\": [{\"title\": "
     "\"Write packing.md with a short packing list for a beach day, one item per line, using the file tool\", "
     "\"check\": \"packing.md exists and lists the items\", \"role\": \"writer\"}]}. Do not add steps that only open, "
     "show or re-check what a step already did.")
 
-ROLES = {"researcher", "writer", "operator", "analyst"}
+ROLES = {"researcher", "writer", "operator", "analyst", "editor"}
 
 JUDGE_PROMPT = (
     "You compare two plans for the same objective and choose the one more likely to get it fully done: every part of "

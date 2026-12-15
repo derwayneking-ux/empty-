@@ -114,6 +114,9 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "Bigger missions compare two plans before starting and keep the better one, with the reason",
      "status": "tested", "note": "From three steps up; small tasks start at once. The plan not chosen is in the report.",
      "test": "test_missions.py::test_a_bigger_mission_compares_two_plans_and_keeps_the_better"},
+    {"group": "Missions", "name": "A video and audio editor specialist: missions like \"trim it, make it vertical, add music and captions\" run step by step",
+     "status": "tested", "note": "The editor gets only the video, audio, caption and translation tools, works on copies "
+     "and checks each result before the next edit.", "test": "test_video.py::test_a_mission_step_for_the_editor_gets_the_video_tools_only"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control
