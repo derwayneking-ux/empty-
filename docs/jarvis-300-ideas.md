@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 157 |
-| ◐ Partly | 17 |
-| ⏳ Not yet (free to build) | 3 |
+| 🆕 New this session | 166 |
+| ◐ Partly | 9 |
+| ⏳ Not yet (free to build) | 2 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -36,7 +36,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 18 | Spoken approvals for low-risk steps. | 🆕 New this session | spoken yes for lookups, no for anything |
 | 19 | Call history. | 🆕 New this session | call_history from the activity log |
 | 20 | Real phone-number calls. | 💲 Paid: not without your OK | a phone number service costs money |
-| 21 | Ready-made skills for your main apps. | ◐ Partly |  |
+| 21 | Ready-made skills for your main apps. | 🆕 New this session | App skills: File Explorer folders, Office documents, your own Edge/Chrome address bar, Spotify search; each asks |
 | 22 | Find any file by describing it. | ✅ In Atlas, tested | files_find |
 | 23 | Clipboard history. | 🆕 New this session | opt-in, memory only, never passwords; real Windows check in CI |
 | 24 | Window layouts by voice. | 🆕 New this session | window_arrange and window_layout; checked with Notepad on Windows in CI |
@@ -50,7 +50,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 32 | "Remember this" | ✅ In Atlas, tested |  |
 | 33 | Search memory by meaning, not just words. | 🆕 New this session | local embedding model (nomic-embed-text); words as fallback; real check in CI |
 | 34 | People cards. | ✅ In Atlas, tested | contacts |
-| 35 | Project memory. | ◐ Partly |  |
+| 35 | Project memory. | 🆕 New this session | Projects: switch, and its notes come first; new notes and to-dos filed under it; files in Projects/<name> |
 | 36 | Quiet daily journal. | 🆕 New this session |  |
 | 37 | Read a document and remember it. | 🆕 New this session | doc_remember: up to 10 facts, tagged with the document |
 | 38 | Facts that expire. | 🆕 New this session |  |
@@ -102,13 +102,13 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 84 | Themes. | 🆕 New this session |  |
 | 85 | Properly formatted answers. | 🆕 New this session |  |
 | 86 | Mission timeline. | ✅ In Atlas, tested |  |
-| 87 | Accessibility. | ◐ Partly |  |
+| 87 | Accessibility. | 🆕 New this session | Every control named and labelled, visible focus, Skip to content, reduced motion everywhere, announcements; audited by the robot |
 | 88 | First-time tour. | 🆕 New this session | a seven-stop tour after the welcome; again from Ctrl+K |
 | 89 | Tray icon with status. | 🆕 New this session | tray icon with state and menu; real check in CI |
 | 90 | Other languages. | 🆕 New this session | Settings: reply in 15 languages; speech input follows |
 | 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |
 | 92 | Code signing. | 💲 Paid: not without your OK | needs a certificate |
-| 93 | Auto-update with rollback. | ⏳ Not yet (free to build) |  |
+| 93 | Auto-update with rollback. | 🆕 New this session | Update now: SHA-256-checked installer from GitHub; a helper installs, runs the self-test, rolls back on failure (proven on Windows CI) |
 | 94 | Plugin folder. | ◐ Partly | MCP servers instead: safer |
 | 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
 | 96 | Speed profile. | 🆕 New this session | Settings: fast, balanced, best |
@@ -141,7 +141,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A19 | Version everything, roll back anything. | 🆕 New this session | Setup changes become numbered versions; self-test marks good ones; one press goes back (files: undo; program: update rollback) |
 | A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
 | A21 | Knowledge graph. | ✅ In Atlas, tested |  |
-| A22 | Memory of events, not just facts. | ◐ Partly |  |
+| A22 | Memory of events, not just facts. | 🆕 New this session | episode_day: a day's conversations, tools, file changes and missions pulled together (yesterday, last Tuesday, 8 Dec) |
 | A23 | Overnight tidy-up. | 🆕 New this session | once a day, only Atlas's own data folder |
 | A24 | Look things up in several hops. | ◐ Partly |  |
 | A25 | Facts with dates. | 🆕 New this session |  |
@@ -157,9 +157,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A35 | Shared scratchpad. | 🆕 New this session | later steps read what earlier steps found |
 | A36 | A manager for long missions. | ✅ In Atlas, tested |  |
 | A37 | Speak the standard agent language (MCP). | ✅ In Atlas, tested | MCP |
-| A38 | A different brain for each agent. | ◐ Partly |  |
+| A38 | A different brain for each agent. | 🆕 New this session | Settings: a brain for each mission specialist (Automatic = strongest); private notes stay with the local AI |
 | A39 | Each agent in its own sandbox. | ✗ Not for Atlas | Atlas's agents run no code of their own, only Atlas's tools, each asking first |
-| A40 | See who's doing what. | ◐ Partly |  |
+| A40 | See who's doing what. | 🆕 New this session | Home lists each mission at work: step, specialist, brain, budget left, and a Stop for each |
 | A41 | A live snapshot of your computer. | ✅ In Atlas, tested | system status |
 | A42 | App knowledge cards. | 🆕 New this session | Cards for 14 common apps (shortcuts, where things are, traps) given to the operator; app_tips looks one up |
 | A43 | Predict, then confirm. | 🆕 New this session | each step's check is given to it; the end check confirms with evidence |
@@ -231,14 +231,14 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A109 | Citations in any style. | 🆕 New this session |  |
 | A110 | Long-report writer. | ✅ In Atlas, tested |  |
 | A111 | "Watch me do this." | 💻 Needs your laptop or hardware | recording what you do needs your desktop; workflows can be saved from missions |
-| A112 | Turn a demonstration into a reusable skill. | ◐ Partly |  |
+| A112 | Turn a demonstration into a reusable skill. | 🆕 New this session | skill_from_demo: Atlas's real steps (activity log) generalised into a skill with {blanks}; saving asks |
 | A113 | Learn when you take over. | 💻 Needs your laptop or hardware | learning from you taking over needs your desktop sessions |
 | A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
 | A115 | Write in your style. | 🆕 New this session | style measured by Atlas, then written to |
 | A116 | Learns your best hours. | 🆕 New this session | best hours in the weekly review |
 | A117 | Uses keyboard shortcuts. | ✅ In Atlas, tested |  |
 | A118 | Teach mode. | 🆕 New this session | Teach me talk style |
-| A119 | Share and back up skills. | ◐ Partly |  |
+| A119 | Share and back up skills. | 🆕 New this session | skill_export / skill_import: workflows as .atlas-skill.json files; imports checked and shown as untrusted |
 | A120 | Weekly skill check-up. | 🆕 New this session | self-checks weekly when idle; regressions alert |
 | A121 | Check every action landed. | ✅ In Atlas, tested |  |
 | A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
