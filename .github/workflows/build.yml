@@ -208,7 +208,7 @@ jobs:
           "Upgraded while running, and it starts again."
           # Update now, for real: the helper installs, runs the self-test, and puts the old version back on failure
           $last = "$env:ATLAS_DATA_DIR\updates\last.json"
-          function Wait-Update { for ($i = 0; $i -lt 240; $i++) { if (Test-Path $last) { Start-Sleep 1; return (Get-Content $last -Raw | ConvertFrom-Json) }; Start-Sleep 2 }; throw "The update helper gave no result" }
+          function Wait-Update { for ($i = 0; $i -lt 240; $i++) { if (Test-Path $last) { Start-Sleep 1; return (Get-Content $last -Raw | ConvertFrom-Json) }; Start-Sleep 2 }; Get-Content "$env:ATLAS_DATA_DIR\updates\helper.log" -ErrorAction SilentlyContinue; Get-Content "$env:ATLAS_DATA_DIR\atlas.log" -Tail 30 -ErrorAction SilentlyContinue; throw "The update helper gave no result" }
           Copy-Item $setup "$env:RUNNER_TEMP\old-setup.exe"; Copy-Item $setup "$env:RUNNER_TEMP\new-setup.exe"
           Start-Process "$app\Atlas.exe" -ArgumentList "--apply-update","$env:RUNNER_TEMP\new-setup.exe","$env:RUNNER_TEMP\old-setup.exe","1.0.1" -PassThru | ForEach-Object { $_.WaitForExit(60000) | Out-Null }
           $r = Wait-Update

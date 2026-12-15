@@ -104,6 +104,7 @@ def helper_script(new: Path, old: Path | None, app: Path, data: Path, result: Pa
 $ErrorActionPreference = 'Continue'
 $new = {_q(new)}; $old = {_q(old or '')}; $app = {_q(app)}; $data = {_q(data)}; $result = {_q(result)}
 $version = {_q(new_version)}
+try {{ Start-Transcript -Path (Join-Path (Split-Path $result) 'helper.log') -Force | Out-Null }} catch {{ }}
 function Port {{ try {{ [int](Get-Content (Join-Path $data 'port.txt') -ErrorAction Stop) }} catch {{ 8765 }} }}
 function Up {{ try {{ (Invoke-RestMethod "http://127.0.0.1:$(Port)/api/health" -TimeoutSec 2).app -eq 'atlas' }} catch {{ $false }} }}
 function StopAtlas {{
@@ -148,6 +149,7 @@ def launch(new: Path, old: Path | None, app: Path, data: Path, new_version: str)
     if sys.platform != "win32":
         raise ToolError("Updating installs the Windows installer, so it works on Windows only.")
     result = data / "updates" / "last.json"
+    result.parent.mkdir(parents=True, exist_ok=True)  # the helper writes its result (and its log) here
     result.unlink(missing_ok=True)
     script = Path(tempfile.mkdtemp(prefix="atlas-update-")) / "update.ps1"
     script.write_text(helper_script(new, old, app, data, result, new_version), encoding="utf-8-sig")

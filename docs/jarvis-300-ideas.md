@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 150 |
-| ◐ Partly | 23 |
-| ⏳ Not yet (free to build) | 4 |
+| 🆕 New this session | 152 |
+| ◐ Partly | 22 |
+| ⏳ Not yet (free to build) | 3 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -112,7 +112,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 94 | Plugin folder. | ◐ Partly | MCP servers instead: safer |
 | 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
 | 96 | Speed profile. | 🆕 New this session | Settings: fast, balanced, best |
-| 97 | Smaller installer. | ⏳ Not yet (free to build) |  |
+| 97 | Smaller installer. | 🆕 New this session | Installer 49 MB -> 30.2 MB: atlas-cli a 1 MB helper instead of a second copy; unused parts left out; size checked in CI |
 | 98 | Sync settings between PCs. | 🆕 New this session | Settings sync folder (OneDrive works): send from one PC, take on the other; never keys or passwords; backed up first |
 | 99 | Developer console. | 🆕 New this session | Activity: tool calls with results, filters, search |
 | 100 | One-command release. | ✅ In Atlas, tested | CI builds the installer |
@@ -297,7 +297,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A175 | Free-tier guard. | 🆕 New this session | a brain over its limit rests; a daily answer limit for Groq |
 | A176 | Start likely lookups early. | 🆕 New this session | Weather and exchange-rate lookups start while the AI reads the message (trusted lookups only, never offline) |
 | A177 | Run independent tools at once. | 🆕 New this session |  |
-| A178 | Starts in under 3 seconds. | ◐ Partly |  |
+| A178 | Starts in under 3 seconds. | 🆕 New this session | Timed on every Windows build: 2.6 s from launch to first answer (fails at 3 s); slow work waits until Atlas answers |
 | A179 | Low memory use. | ✅ In Atlas, tested |  |
 | A180 | Spending cap. | 🆕 New this session | a daily token cap for the paid brains |
 | A181 | Event bus. | 🆕 New this session | the activity log is the event bus |

@@ -75,3 +75,14 @@ def test_only_the_installed_app_updates_itself(tmp_path, monkeypatch):
     with TestClient(create_app(), base_url="http://127.0.0.1:8765") as c:
         r = c.post("/api/updates/install", headers={"x-atlas-client": "1"})
         assert r.status_code == 400 and "Only the installed Atlas" in r.json()["detail"]
+
+
+def test_the_result_folder_exists_before_the_helper_starts(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(updater.sys, "platform", "win32")
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda *a, **k: started.append(a))
+    result = updater.launch(tmp_path / "new.exe", None, tmp_path / "Atlas.exe", tmp_path / "data", "1.2.0")
+    assert result.parent.is_dir() and started  # the helper can write its result and its log there
+    script = started[0][0][-1]
+    from pathlib import Path
+    assert "Start-Transcript" in Path(script).read_text(encoding="utf-8-sig")
