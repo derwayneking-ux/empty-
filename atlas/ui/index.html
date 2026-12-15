@@ -557,6 +557,11 @@
           <button id="sync-pull">Take from sync folder</button>
           <span class="muted small">Keys and passwords never go in the folder.</span>
         </div>
+        <h3>Setup versions</h3>
+        <p class="muted small">Every change to Atlas's settings, workflows, triggers and MCP servers is kept as a
+          version; ✓ marks a version the self-test passed with.</p>
+        <div class="row"><button id="versions-good">Go back to the last good setup</button>
+          <select id="versions-list" aria-label="Setup versions"></select><button id="versions-go">Go back to this one</button></div>
         <p class="muted small" id="backup-msg"></p>
       </div>
       <p class="muted small" id="s-folder"></p>

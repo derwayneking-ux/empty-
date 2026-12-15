@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 144 |
-| ◐ Partly | 28 |
+| 🆕 New this session | 145 |
+| ◐ Partly | 27 |
 | ⏳ Not yet (free to build) | 5 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -138,7 +138,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A16 | Learn your preferences in the open. | ✅ In Atlas, tested |  |
 | A17 | Train a small model on your own data. | 💻 Needs your laptop or hardware |  |
 | A18 | Turn mistakes into training examples. | 🆕 New this session | thumbs become downloadable training examples |
-| A19 | Version everything, roll back anything. | ◐ Partly |  |
+| A19 | Version everything, roll back anything. | 🆕 New this session | Setup changes become numbered versions; self-test marks good ones; one press goes back (files: undo; program: update rollback) |
 | A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
 | A21 | Knowledge graph. | ✅ In Atlas, tested |  |
 | A22 | Memory of events, not just facts. | ◐ Partly |  |

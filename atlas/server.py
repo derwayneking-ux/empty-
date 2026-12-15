@@ -365,6 +365,8 @@ async def idle_jobs(app: FastAPI, now: float | None = None) -> dict[str, Any] | 
     hist = bench.history() if bench is not None else []
     if bench is not None and (not hist or now - hist[-1].get("at", 0) >= 7 * 86400):
         run = await asyncio.to_thread(bench.run)
+        if run["total"] and run["passed"] == run["total"] and getattr(app.state, "versions", None):
+            app.state.versions.mark_good()
         done["weekly_check"] = f"{run['passed']} of {run['total']} self-checks passed"
         if run["regressions"] and getattr(app.state, "alert", None):
             app.state.alert("Weekly check-up: something that worked before does not now: " + ", ".join(run["regressions"]))
@@ -678,6 +680,29 @@ def create_app(port: int = 8765) -> FastAPI:
         s.save()
         state["settings"] = s
         return s.public()
+
+    from .versions import WATCHED, Versions
+
+    versions = Versions(data_dir())
+    app.state.versions = versions
+    versions.snapshot("Atlas started")
+    audit.listeners.append(lambda action, detail: versions.snapshot(action) if action.startswith(WATCHED) else None)
+
+    @app.get("/api/versions")
+    async def versions_list() -> list[dict[str, Any]]:
+        return [{k: v[k] for k in ("n", "at", "reason", "good")} for v in versions.all()]
+
+    @app.post("/api/versions/restore")
+    async def versions_restore(body: dict[str, Any]) -> dict[str, Any]:
+        n = body.get("n")
+        try:
+            v = await asyncio.to_thread(versions.restore, int(n) if n is not None else None)
+        except (ToolError, ValueError) as exc:
+            raise HTTPException(400, str(exc))
+        state["settings"] = Settings.load()
+        audit("versions.restored", {"to": v["n"]})
+        return {"restored": v["n"], "note": f"Went back to version {v['n']} ({v['reason']}). What was there is kept "
+                "as a version too. Restart Atlas to use everything."}
 
     def mcp_view() -> dict[str, Any]:
         try:
@@ -1543,6 +1568,8 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.post("/api/selftest")
     async def selftest() -> dict[str, Any]:
         run = await asyncio.to_thread(bench.run)
+        if run["total"] and run["passed"] == run["total"]:  # this setup works: a version to go back to
+            await asyncio.to_thread(versions.mark_good)
         if run["regressions"]:
             alert("Self-test regression: " + ", ".join(run["regressions"]))
         return run
