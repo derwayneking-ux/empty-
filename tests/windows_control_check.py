@@ -61,6 +61,24 @@ change = step("the screen changed", lambda: computer.compare(before["id"], after
 if change["changed_percent"] <= 0:
     print("FAIL typing did not change the screen")
     sys.exit(1)
+# ready-made app skills: open Documents in File Explorer and see its window, then close it
+import asyncio  # noqa: E402
+
+from atlas import appskills  # noqa: E402
+
+skills = appskills.build_appskill_tools()
+step("open Documents in File Explorer", lambda: asyncio.run(skills["explorer_open"].run({"folder": "Documents"})).output)
+for _ in range(20):
+    found = [x for x in computer.list_windows() if "Documents" in x["title"]]
+    if found:
+        break
+    time.sleep(0.5)
+if not found:
+    print("FAIL File Explorer did not show Documents")
+    sys.exit(1)
+print(f"ok   File Explorer shows: {found[0]['title']}")
+computer.close_window(found[0]["title"])
+
 # window layouts: snap Notepad to the left half, then to the bottom-right quarter, and check where it really is
 dpi = step("aware of each monitor's scaling", computer.set_dpi_aware)
 if dpi == "unaware":
