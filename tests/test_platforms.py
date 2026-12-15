@@ -25,6 +25,11 @@ def test_no_tool_crashes_on_another_system(tmp_path, monkeypatch):
     def offline(*a, **k):  # no network in this sweep: lookups must fail with a plain message too
         raise httpx.ConnectError("offline")
     monkeypatch.setattr(httpx.AsyncClient, "send", offline)
+    from atlas import browser
+
+    def no_browser():  # the sweep does not start real browsers
+        raise ToolError("no browser in this sweep")
+    monkeypatch.setattr(browser, "browser_exe", no_browser)
     tools = create_app().state.assistant.tools
     crashed = []
     for name, t in sorted(tools.items()):

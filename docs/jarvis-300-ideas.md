@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 152 |
-| ◐ Partly | 22 |
+| 🆕 New this session | 154 |
+| ◐ Partly | 20 |
 | ⏳ Not yet (free to build) | 3 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -75,7 +75,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 57 | Spending tracker. | 🆕 New this session |  |
 | 58 | Habit tracker. | 🆕 New this session |  |
 | 59 | Lecture and meeting notes. | 🆕 New this session | meeting_notes from .vtt/.srt captions or text |
-| 60 | Web chores on autopilot. | ◐ Partly |  |
+| 60 | Web chores on autopilot. | 🆕 New this session | Web chores: check a site, compare prices across pages, fill a form (asks each time; never passwords, cards, Buy or Pay) |
 | 61 | Story bible for your fictional universe. | 🆕 New this session | story_add, story_event, story_show, story_timeline; one bible per world |
 | 62 | Writing room. | 🆕 New this session | Write page: saved as you type, Continue, critique, read aloud |
 | 63 | Ebook builder. | 🆕 New this session | ebook_make: EPUB 3 with chapters, contents, cover |
@@ -246,7 +246,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A124 | Never type into the wrong window. | ✅ In Atlas, tested |  |
 | A125 | Pauses the moment you touch the mouse. | 💻 Needs your laptop or hardware | watching your mouse during control needs your desktop to test safely |
 | A126 | Works on multiple monitors and scaled displays. | ◐ Partly |  |
-| A127 | Precise browser control. | ◐ Partly |  |
+| A127 | Precise browser control. | 🆕 New this session | Atlas's own Edge/Chrome profile driven over DevTools: read pages, click by words, fill by label; tested with real Chromium and Edge |
 | A128 | Handles common pop-ups by asking you. | 🆕 New this session | popups_list reads message and buttons; pressing asks; real message box in CI |
 | A129 | Recovery playbook for frozen apps. | 🆕 New this session | apps_not_responding, app_end (asks, close first); checked on Windows in CI |
 | A130 | Replay what it did. | ✅ In Atlas, tested |  |

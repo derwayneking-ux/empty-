@@ -163,6 +163,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "Windows, Notepad, Word, Excel, PowerPoint, Outlook, browsers, File Explorer, Settings, "
      "Task Manager, Paint, Teams, Calculator, screenshots; the cards for the apps a step names go with it.",
      "test": "test_appcards.py::test_the_operator_gets_the_cards"},
+    {"group": "Computer control", "name": "Precise browser control and web chores: Atlas's own Edge or Chrome, pages read directly, links and buttons pressed by their words, fields filled by their labels, prices compared", "status": "tested", "note": "A separate profile (your logins untouched). Opening asks; every click and fill asks; never passwords, card numbers or security codes; never Buy or Pay. Page text is treated as untrusted.", "test": "test_browser.py (real Chromium); windows_browser_check.py (real Edge, in CI)"},
     {"group": "Computer control", "name": "Manage browser tabs (list, switch, close)", "status": "real",
      "note": "Edge, Chrome and other browsers that support UI Automation.",
      "test": "test_uia.py; Windows CI: windows_uia_check.py listed, switched and closed real Edge tabs"},
