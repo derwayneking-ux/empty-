@@ -260,10 +260,15 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "github_releases": lambda: f"Read the releases of {args.get('repo', '?')} on GitHub.",
         "github_issue_create": lambda: f"Open a public issue in {args.get('repo', '?')}: \"{str(args.get('title', ''))[:100]}\"",
         "github_comment": lambda: f"Post a public comment on #{args.get('number', '?')} in {args.get('repo', '?')}: \"{str(args.get('body', ''))[:120]}\"",
+        "api_add": lambda: f"Add the {args.get('name', '?')} web API as tools, from {args.get('source', '?')}.",
+        "api_remove": lambda: f"Remove the {args.get('name', '?')} web API, its tools and its key.",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
+    if plain is None and tool.startswith("api_"):  # an endpoint of a web API the user added
+        shown = ", ".join(f"{k}={str(v)[:40]}" for k, v in list(args.items())[:6])
+        return f"Call the web API endpoint {tool}" + (f" with {shown}" if shown else "") + "."
     return plain() if plain else f"Run {tool}."
 
 

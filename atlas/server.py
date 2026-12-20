@@ -586,6 +586,15 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_browser_tools(data_dir()))
     tools.update(build_appskill_tools())
     from .github import GitHub, build_github_tools
+    from .openapi import Apis, build_openapi_tools
+
+    def set_api_key(name: str, key: str) -> None:
+        s = settings()
+        s.api_keys = {**(s.api_keys or {}), name: key} if key else {k: v for k, v in (s.api_keys or {}).items() if k != name}
+        save(s)
+
+    tools.update(build_openapi_tools(Apis(data_dir() / "apis.json"), tools, lambda: state["settings"].api_keys or {},
+                                     set_api_key))
 
     tools.update(build_github_tools(GitHub(lambda: state["settings"].github_token)))
     tools.update(build_project_tools(lambda: state["settings"], lambda s: save(s), memory))

@@ -468,6 +468,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Research", "name": "Deep research report with numbered citations, saved as a file", "status": "tested", "note": "",
      "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
     {"group": "Research", "name": "GitHub: your repositories' issues, pull requests and releases; open an issue or comment when you say so", "status": "tested", "note": "A fine-grained token for the repositories you choose, kept protected (never in exports or sync); writing is public, so it asks every time; Atlas never merges or deletes.", "test": "test_github.py"},
+    {"group": "Research", "name": "Turn any web API into tools: from its OpenAPI description, each endpoint becomes a tool; its key kept protected", "status": "tested", "note": "JSON descriptions; HTTPS only (plain HTTP only on this computer); at most 40 endpoints; every call asks, and a call that changes something says so; answers treated as untrusted.", "test": "test_openapi.py::test_an_api_becomes_tools_that_call_it"},
     {"group": "Research", "name": "Watch web pages and files for changes, with alerts", "status": "tested",
      "note": "Web watches are approved once.", "test": "test_more.py::test_watch_*, e2e robot"},
     # 6. Memory

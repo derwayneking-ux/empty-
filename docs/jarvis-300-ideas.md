@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 166 |
-| ◐ Partly | 9 |
+| 🆕 New this session | 168 |
+| ◐ Partly | 7 |
 | ⏳ Not yet (free to build) | 2 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -211,7 +211,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
 | A90 | Private mode switch. | 🆕 New this session | private conversation: nothing kept or remembered |
 | A91 | Tool forge. | ✗ Not for Atlas | Atlas never runs code an AI wrote; MCP servers add tools instead |
-| A92 | Turn any web API into tools. | ◐ Partly |  |
+| A92 | Turn any web API into tools. | 🆕 New this session | api_add: an OpenAPI (JSON) description becomes one tool per endpoint; key protected; every call asks; tested on a real local API |
 | A93 | Script library. | ✗ Not for Atlas | Atlas never runs scripts an AI wrote; saved workflows replay missions instead |
 | A94 | Plug in existing MCP tools. | ✅ In Atlas, tested |  |
 | A95 | Tools that document themselves. | ✅ In Atlas, tested |  |
@@ -272,7 +272,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A150 | Test a new brain before switching. | 🆕 New this session | Settings, Test this brain: 3 checks, switches nothing |
 | A151 | Smart home. | 🆕 New this session | Home Assistant: devices and switching; locks and scripts left out |
 | A152 | Music control. | 🆕 New this session | media keys: play, next, volume, mute |
-| A153 | GitHub. | ◐ Partly |  |
+| A153 | GitHub. | 🆕 New this session | GitHub with a fine-grained token (protected): repos, issues, PRs, releases; open issues and comment (asks every time) |
 | A154 | Cloud files. | 🆕 New this session | Atlas's folder can live in OneDrive, Dropbox or Google Drive |
 | A155 | Chat with JARVIS on Telegram. | 🆕 New this session | your own bot, paired by code; no refuses, yes only for lookups |
 | A156 | Contacts. | ✅ In Atlas, tested |  |
