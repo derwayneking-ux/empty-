@@ -20,7 +20,7 @@ const data = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
 const FEATURES = ["start", "welcome/key", "first-time tour", "home dashboard", "second brain key", "council", "double-check",
   "reminder", "debate", "watch", "simulation mode", "mission", "workflow", "knowledge vault", "knowledge links", "capabilities page", "self-test", "proposals", "chat", "permission allow", "permission deny", "calculator", "memory", "file write (asks)", "file read", "new conversation",
   "mcp import", "mcp doctor", "mcp probe", "mcp on/off", "openclaw preset form", "talk style", "jarvis preset",
-  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "barge-in and call mode", "writing room", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "accessibility", "stop everything", "undo", "erase my data", "turn off"];
+  "names", "email settings", "calendar", "camera", "voice consent", "push to talk and mini mode", "barge-in and call mode", "writing room", "spoken reply", "read aloud saved", "activity log", "formatted answers", "command palette and theme", "caribbean voices with consent", "accessibility", "stop everything", "undo", "erase my data", "turn off"];
 const passed = Object.fromEntries(FEATURES.map((f) => [f, 0]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -112,7 +112,7 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
     }
   };
   const PAGES = { Home: "home", Chat: "chat", Missions: "missions", "MCP servers": "mcp", Memory: "memory",
-                  Capabilities: "capabilities", Activity: "activity", Settings: "settings" };
+                  Capabilities: "capabilities", Activity: "activity", Settings: "settings", Voices: "voices" };
   const tab = (t) => page.locator(`.tab[data-page=${PAGES[t]}]`).click();
   const say = async (text) => { await page.fill("#input", text); await page.press("#input", "Enter"); };
   const lastAnswer = () => page.locator(".msg.assistant:not(.thinking)").last();
@@ -663,6 +663,28 @@ for (let round = 1; round <= ROUNDS && !failure; round++) {
       await page.keyboard.press("Enter");
       await page.locator("#page-activity").waitFor({ state: "visible" });
     });
+    await step("caribbean voices with consent", async () => {
+      await tab("Voices");
+      await page.click("#v-add");
+      await page.click("#v-consent-go");  // not agreed yet: refused
+      await page.locator("#v-consent-msg", { hasText: "without consent" }).waitFor();
+      await page.fill("#v-label", `Robot speaker ${round}`);
+      await page.selectOption("#v-variety", "Bajan");
+      await page.fill("#v-signature", "Robot Tester");
+      await page.check("#v-agree");
+      await page.click("#v-consent-go");
+      await page.locator("#v-record").waitFor({ state: "visible" });
+      await page.click("#v-rec");
+      await page.waitForTimeout(1200);
+      await page.click("#v-rec");
+      await page.locator("#v-save-row").waitFor({ state: "visible" });
+      await page.fill("#v-said", "Good morning Atlas");
+      await page.click("#v-save");
+      await page.locator("#v-speakers li", { hasText: `Robot speaker ${round}` }).filter({ hasText: "1 of 15" }).waitFor();
+      await page.locator("#v-speakers li", { hasText: `Robot speaker ${round}` }).locator("button.danger").click();
+      await page.locator("#v-speakers li", { hasText: `Robot speaker ${round}` }).waitFor({ state: "detached" });
+    });
+
     await step("accessibility", async () => {
       // every page as a screen reader and a keyboard user meet it: names, labels, focus, reduced motion, landmarks
       const problems = await auditPage(page);

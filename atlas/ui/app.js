@@ -52,9 +52,14 @@ function show(p) {
   page = p;
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.page === p));
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("hidden", s.id !== `page-${p}`));
+  const shown = $(`page-${p}`), had = document.activeElement;
+  if (shown && had && had !== document.body && had.closest(".page.hidden")) {  // focus was on a page now hidden
+    shown.setAttribute("tabindex", "-1");
+    shown.focus({ preventScroll: true });
+  }
   ({ home: loadHome, mcp: loadMcp, settings: loadSettings, activity: loadActivity, approvals: pollApprovals,
      memory: () => { loadMemory(); loadKnowledge(); }, missions: loadMissions,
-     capabilities: () => { loadCapabilities(); loadSelftest(false); }, write: loadWriting })[p]?.();
+     capabilities: () => { loadCapabilities(); loadSelftest(false); }, write: loadWriting, voices: loadVoices })[p]?.();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.page)));
 document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
@@ -516,18 +521,73 @@ const PAUSE_MS = 1600;  // how long a silence ends what you are saying
 const YES = /^(yes|yeah|yep|allow( it)?|go ahead|ok(ay)?|sure|do it)[.!]?$/i, NO = /^(no|nope|don'?t|do not|stop|cancel|deny)( it)?[.!]?$/i;
 // Spoken approvals: "yes" allows a waiting lookup that only reads public information; "no" refuses any waiting request
 // (saying no is always safe). Anything that changes, sends or controls something is still allowed only by a click.
+// Approve by voice with a code (idea A56, off by default): a change is allowed by voice only when you say "allow"
+// and the code shown with the request, so only someone who can see this screen can say it (not a TV or a person
+// across the room). It is not voice biometrics: it does not know whose voice it is.
+const CODE_WORDS = ["amber", "river", "cedar", "orbit", "maple", "coral", "delta", "ember", "lotus", "pearl", "harbor", "willow"];
+const NUMBER_WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+const voiceCodes = {};
+function voiceCodeFor(a) {
+  if (!voiceCodes[a.id]) {
+    const r = new Uint32Array(2); crypto.getRandomValues(r);
+    voiceCodes[a.id] = `${CODE_WORDS[r[0] % CODE_WORDS.length]} ${2 + (r[1] % 8)}`;
+  }
+  return voiceCodes[a.id];
+}
+function saidCode(said, code) {
+  const words = said.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).map((w) => String(NUMBER_WORDS[w] || w));
+  const [word, num] = code.split(" ");
+  return words.includes("allow") && words.includes(word) && words.includes(num);
+}
 function answerByVoice(said) {
   if (pendingList.length !== 1) return false;
   const a = pendingList[0], t = said.trim();
   const decide = (allow) => api("/api/approvals/" + a.id, { method: "POST", body: { allow } }).then(pollApprovals).catch(() => {});
   if (NO.test(t)) { decide(false); toast("Not allowed: " + a.explain); return true; }
+  if ($("voice-code").checked && /\ballow\b/i.test(t)) {
+    if (saidCode(t, voiceCodeFor(a))) { decide(true); toast("Allowed by voice with the code: " + a.explain); return true; }
+    toast(`That was not the code. To allow, say: allow ${voiceCodeFor(a)}`);
+    return true;
+  }
   if (YES.test(t)) {
     if (a.trustable) { decide(true); toast("Allowed: " + a.explain); return true; }
-    toast("Saying yes works only for lookups. Please click Allow for: " + a.explain);
+    toast($("voice-code").checked ? `To allow this by voice, say: allow ${voiceCodeFor(a)}` : "Saying yes works only for lookups. Please click Allow for: " + a.explain);
     return true;
   }
   return false;
 }
+
+// "Hey Atlas" (idea 12, off by default): while the window is open, listen for the wake words, then take the request.
+let wakeRec = null;
+function wakeWords() {
+  const name = ((settings && settings.assistant_name) || "Atlas").toLowerCase();
+  return [`hey ${name}`, "hey atlas", `ok ${name}`];
+}
+function wakeStart() {
+  if (!Recognition || !$("wake").checked || wakeRec || rec) return;
+  if (store.get(VOICE_OK, "") !== "1") { $("wake").checked = false; toast("Turn on speech input first: press 🎤 once."); return; }
+  const w = new Recognition();
+  w.continuous = true; w.interimResults = true;
+  w.lang = navigator.language || "en-US";
+  w.onresult = (e) => {
+    const heard = Array.from(e.results).map((r) => r[0].transcript).join(" ").toLowerCase();
+    if (wakeWords().some((ww) => heard.includes(ww))) { wakeStop(); if (page !== "chat") show("chat"); listen(); }
+  };
+  w.onend = () => { if (wakeRec === w) { wakeRec = null; setTimeout(wakeStart, 500); } };  // keep listening while on
+  w.onerror = () => {};
+  wakeRec = w;
+  try { w.start(); $("wake-on").classList.remove("hidden"); } catch { wakeRec = null; }
+}
+function wakeStop() {
+  const w = wakeRec; wakeRec = null;
+  if (w) try { w.stop(); } catch { /* already stopped */ }
+  $("wake-on").classList.add("hidden");
+}
+$("wake").addEventListener("change", () => { store.set("atlas.wake", $("wake").checked ? "1" : ""); if ($("wake").checked) wakeStart(); else wakeStop(); });
+$("voice-code").addEventListener("change", () => store.set("atlas.voicecode", $("voice-code").checked ? "1" : ""));
+$("wake").checked = store.get("atlas.wake", "") === "1";
+$("voice-code").checked = store.get("atlas.voicecode", "") === "1";
+setTimeout(wakeStart, 3000);
 function listen() {
   if (!Recognition) return;
   if (rec) { rec.stop(); return; }
@@ -538,6 +598,7 @@ function listen() {
     store.set(VOICE_OK, "1");
   }
   stopSpeaking();  // speaking to Atlas interrupts it
+  wakeStop();  // one microphone listener at a time
   rec = new Recognition();
   rec.lang = (settings && settings.reply_language && (settings.languages || {})[settings.reply_language]) || navigator.language || "en-US";
   // Hands-free and the mic button wait for a real pause before sending (not the first breath); push to talk sends
@@ -554,6 +615,7 @@ function listen() {
   rec.onend = () => {
     clearTimeout(pause);
     rec = null;
+    setTimeout(wakeStart, 1500);  // back to listening for "Hey Atlas", if that is on
     $("mic").classList.remove("listening");
     if ($("orb").classList.contains("listening")) setOrb("idle");
     if (heard && !answerByVoice(heard)) { spokenRequest = true; send(heard); }
@@ -703,7 +765,8 @@ function approvalCard(a) {
       a.trustable ? el("button", { text: "Always allow " + a.trustable, title: "Only reads public information; you can undo this in Settings",
         onclick: async () => { await decide(true); try { await api("/api/trust", { method: "POST", body: { tool: a.tool, trusted: true } }); } catch { /* shown in Settings */ } } }) : null,
       el("button", { class: "danger", text: "Don't allow", onclick: () => decide(false) }),
-      el("span", { class: "muted small", text: `Risk: ${a.risk}. Waits up to 5 minutes, then counts as no.` })));
+      el("span", { class: "muted small", text: `Risk: ${a.risk}. Waits up to 5 minutes, then counts as no.` })),
+    $("voice-code").checked ? el("div", { class: "small", text: `To allow by voice, say: allow ${voiceCodeFor(a)}` }) : null);
 }
 let lastPending = "";
 // ------------------------------------------------------------------ theme
@@ -800,13 +863,23 @@ async function pollApprovals() {
 }
 
 // ------------------------------------------------------------------ reminders
+let whileAway = [];
 async function pollReminders() {
   try {
+    let present = true;  // keyboard and mouse idle time on the computer (no camera); unknown counts as present
+    try { present = (await api("/api/presence")).present; } catch { /* older Atlas */ }
     for (const r of await api("/api/reminders/due")) {
       toast(`⏰ Reminder: ${r.text}`);
-      if ($("speak").checked) speak(`Reminder: ${r.text}`);
+      if (!present) whileAway.push(`Reminder: ${r.text}`);
+      else if ($("speak").checked) speak(`Reminder: ${r.text}`);
     }
-    for (const a of await api("/api/alerts")) toast(`🛡 Guardian: ${a.text}`);
+    for (const a of await api("/api/alerts")) { toast(`🛡 Guardian: ${a.text}`); if (!present) whileAway.push(a.text); }
+    if (present && whileAway.length) {
+      const said = `While you were away: ${whileAway.join(". ")}`;
+      toast(said);
+      if ($("speak").checked) speak(said);
+      whileAway = [];
+    }
   } catch { /* offline */ }
 }
 
@@ -1331,6 +1404,92 @@ $("ph-pair").addEventListener("click", async () => {
     $("ph-code").replaceChildren(box, el("div", {}, el("div", { class: "big", text: r.code }),
       el("div", { class: "muted small", text: "Type this code on your phone within 5 minutes, or scan the QR code. It works once." })));
   } catch (e) { $("ph-msg").textContent = e.message; }
+});
+// ------------------------------------------------------------------ Caribbean voices (with consent)
+const voice = { info: null, speaker: null, i: 0, rec: null, chunks: [], blob: null, started: 0 };
+async function loadVoices() {
+  try {
+    voice.info = await api("/api/speech");
+    $("v-consent-text").textContent = voice.info.consent;
+    if (!$("v-variety").options.length) {
+      $("v-variety").replaceChildren(...voice.info.varieties.map((v) => el("option", { value: v, text: v })));
+      $("v-age").replaceChildren(...voice.info.ages.map((v) => el("option", { value: v, text: v })));
+      $("v-age").value = "18-29";
+    }
+    $("v-speakers").replaceChildren(...(voice.info.speakers.length ? voice.info.speakers.map((s) => el("li", {},
+      el("strong", { text: s.label }), ` — ${s.variety}${s.place ? ", " + s.place : ""}, ${s.age}; ${s.recorded} of ${s.of} sentences` +
+        (s.share ? "; agreed to sharing" : "; not shared") + " ",
+      el("button", { class: "small-btn", text: "Record", onclick: () => startSpeaker(s) }),
+      el("button", { class: "small-btn danger", text: "Delete", onclick: async () => {
+        if (!confirm(`Delete ${s.label}'s consent and all their recordings? This cannot be undone.`)) return;
+        await api(`/api/speech/speakers/${s.id}/delete`, { method: "POST" }); $("v-record").hidden = true;
+        await loadVoices(); $("v-add").focus(); } })))  // keyboard focus is not lost with the removed row
+      : [el("li", { class: "muted", text: "No speakers yet." })]));
+  } catch (e) { toast(e.message); }
+}
+$("v-add").addEventListener("click", () => { $("v-consent").hidden = false; $("v-record").hidden = true; $("v-agree").checked = false; $("v-share").checked = false; $("v-signature").value = ""; });
+$("v-consent-cancel").addEventListener("click", () => { $("v-consent").hidden = true; });
+$("v-age").addEventListener("change", () => { $("v-guardian-row").hidden = $("v-age").value !== "under 18"; });
+$("v-consent-go").addEventListener("click", async () => {
+  if (!$("v-agree").checked) { $("v-consent-msg").textContent = "Nothing is recorded without consent: read it and tick the box."; return; }
+  if ($("v-signature").value.trim().length < 2) { $("v-consent-msg").textContent = "Type the speaker's name as their signature."; return; }
+  try {
+    const s = await api("/api/speech/speakers", { method: "POST", body: { signature: $("v-signature").value, label: $("v-label").value,
+      variety: $("v-variety").value, place: $("v-place").value, age: $("v-age").value, agree: $("v-agree").checked,
+      share: $("v-share").checked, guardian: $("v-guardian").value } });
+    $("v-consent").hidden = true; await loadVoices(); startSpeaker({ ...s, recorded: 0 });
+  } catch (e) { $("v-consent-msg").textContent = e.message; }
+});
+async function startSpeaker(s) {
+  const d = await api(`/api/speech/speakers/${s.id}`);
+  voice.speaker = d;
+  const left = voice.info.prompts.findIndex((p) => !d.recordings[p.id]);
+  voice.i = left < 0 ? 0 : left;
+  $("v-record").hidden = false; $("v-who").textContent = `Recording: ${d.label} (${d.variety})`;
+  showPrompt();
+}
+function showPrompt() {
+  const p = voice.info.prompts[voice.i];
+  $("v-prompt").textContent = p.text;
+  $("v-progress").textContent = `Sentence ${voice.i + 1} of ${voice.info.prompts.length}` + (voice.speaker.recordings[p.id] ? " (recorded already: recording again replaces it)" : "");
+  $("v-play").hidden = true; $("v-said-row").hidden = true; $("v-save-row").hidden = true; $("v-said").value = ""; $("v-rec-msg").textContent = "";
+  voice.blob = null;
+}
+$("v-rec").addEventListener("click", async () => {
+  if (voice.rec) { voice.rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    const r = new MediaRecorder(stream, type ? { mimeType: type } : {});
+    voice.chunks = []; voice.started = Date.now();
+    r.ondataavailable = (e) => { if (e.data.size) voice.chunks.push(e.data); };
+    r.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      voice.blob = new Blob(voice.chunks, { type: r.mimeType || type || "audio/webm" });
+      voice.rec = null; $("v-rec").textContent = "● Record"; $("v-rec").classList.remove("danger");
+      $("v-play").src = URL.createObjectURL(voice.blob); $("v-play").hidden = false;
+      $("v-said-row").hidden = false; $("v-save-row").hidden = false;
+      $("v-rec-msg").textContent = `${((Date.now() - voice.started) / 1000).toFixed(1)} s recorded. Listen back, then keep it or record again.`;
+    };
+    voice.rec = r; r.start();
+    $("v-rec").textContent = "■ Stop"; $("v-rec").classList.add("danger"); $("v-rec-msg").textContent = "Recording… read the sentence the way you normally talk.";
+  } catch (e) { $("v-rec-msg").textContent = "The microphone could not start: " + e.message; }
+});
+$("v-again").addEventListener("click", showPrompt);
+$("v-skip").addEventListener("click", () => { voice.i = (voice.i + 1) % voice.info.prompts.length; showPrompt(); });
+$("v-save").addEventListener("click", async () => {
+  if (!voice.blob) return;
+  const buf = new Uint8Array(await voice.blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  const p = voice.info.prompts[voice.i];
+  try {
+    await api(`/api/speech/speakers/${voice.speaker.id}/recordings`, { method: "POST", body: { prompt: p.id,
+      mime: voice.blob.type || "audio/webm", data: btoa(bin), said: $("v-said").value, seconds: (Date.now() - voice.started) / 1000 } });
+    voice.speaker.recordings[p.id] = true;
+    loadVoices();
+    voice.i = (voice.i + 1) % voice.info.prompts.length; showPrompt();
+    toast("Kept. Next sentence.");
+  } catch (e) { $("v-rec-msg").textContent = e.message; }
 });
 async function promptAct(name, action) {
   try { renderPrompts(await api(`/api/prompts/${name}/${action}`, { method: "POST" })); }

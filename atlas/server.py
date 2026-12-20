@@ -151,6 +151,25 @@ class DeviceBody(BaseModel):
     can_view_screen: bool | None = None
 
 
+class ConsentBody(BaseModel):
+    signature: str = Field(max_length=80)
+    label: str = Field("", max_length=40)
+    variety: str = Field(max_length=60)
+    place: str = Field("", max_length=60)
+    age: str = Field(max_length=20)
+    agree: bool
+    share: bool = False
+    guardian: str = Field("", max_length=80)
+
+
+class RecordingBody(BaseModel):
+    prompt: str = Field(max_length=10)
+    mime: str = Field(max_length=60)
+    data: str = Field(max_length=21_000_000)
+    said: str = Field("", max_length=500)
+    seconds: float = Field(0, ge=0, le=600)
+
+
 class MailBody(BaseModel):
     host: str = Field("", max_length=200, pattern=r"^[A-Za-z0-9.-]*$")
     port: int = Field(587, ge=1, le=65535)
@@ -693,6 +712,9 @@ def create_app(port: int = 8765) -> FastAPI:
     from .inbox import build_inbox_tools
 
     tools.update(build_inbox_tools(lambda: settings(), assistant.ask_ai))
+    from .watchme import WatchMe, build_watch_me_tools
+
+    tools.update(build_watch_me_tools(WatchMe(), lambda name, objective, steps: workflows.save(name, objective, steps)))
     tools.update(build_skill_tools(workflows, assistant.ask_ai, lambda: list(reversed(audit.tail(2000)))))
     triggers = Triggers(data_dir() / "triggers.json")
     tools.update(build_trigger_tools(triggers, lambda: [w["name"] for w in workflows.all()]))
@@ -765,8 +787,8 @@ def create_app(port: int = 8765) -> FastAPI:
         resp.headers["Permissions-Policy"] = ("camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), "
                                               "serial=(), hid=(), bluetooth=()")
         resp.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; "
-            "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         if request.url.path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -785,6 +807,83 @@ def create_app(port: int = 8765) -> FastAPI:
     app.state.versions = versions
     versions.snapshot("Atlas started")
     audit.listeners.append(lambda action, detail: versions.snapshot(action) if action.startswith(WATCHED) else None)
+
+    from .desk import TAKEOVER, Presence, build_desk_tools
+    from .local_models import running as ollama_running
+
+    presence = Presence()
+    tools.update(build_desk_tools(presence, TAKEOVER, ollama_running,
+                                  lambda text: memory.add(text, category="lesson", source="you took over")))
+
+    @app.get("/api/presence")
+    async def presence_state() -> dict[str, Any]:
+        """At the desk or away (keyboard and mouse idle time; no camera): the window holds spoken reminders while away."""
+        return presence.state()
+
+    from .local_models import create_from_gguf
+    from .machines import build_machine_tools
+
+    tools.update(build_machine_tools(data_dir(), calendar, create_from_gguf))
+
+    from . import speechrec
+
+    voices = speechrec.SpeechRecordings(data_dir() / "speech")
+
+    @app.get("/api/speech")
+    async def speech_overview() -> dict[str, Any]:
+        """Caribbean voice recordings, with consent. Window only: the AI has no tool for these recordings."""
+        return {"consent": speechrec.CONSENT_TEXT, "varieties": speechrec.VARIETIES, "ages": speechrec.AGES,
+                "prompts": speechrec.PROMPTS, "speakers": voices.speakers(), "folder": str(voices.folder)}
+
+    @app.post("/api/speech/speakers")
+    async def speech_consent(body: ConsentBody) -> dict[str, Any]:
+        try:
+            sp = voices.consent(body.signature, body.label, body.variety, body.place, body.age, body.agree, body.share,
+                                body.guardian)
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+        audit("speech.consent", {"speaker": sp["id"], "share": sp["share"]})
+        return sp
+
+    @app.get("/api/speech/speakers/{sid}")
+    async def speech_speaker(sid: str) -> dict[str, Any]:
+        try:
+            return voices.detail(sid)
+        except KeyError:
+            raise HTTPException(404, "No such speaker.")
+
+    @app.post("/api/speech/speakers/{sid}/recordings")
+    async def speech_record(sid: str, body: RecordingBody) -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(voices.record, sid, body.prompt, body.mime, body.data, body.said, body.seconds)
+        except KeyError:
+            raise HTTPException(404, "No such speaker.")
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.get("/api/speech/speakers/{sid}/recordings/{pid}")
+    async def speech_audio(sid: str, pid: str) -> Response:
+        try:
+            p = voices.audio(sid, pid)
+        except KeyError:
+            raise HTTPException(404, "No such recording.")
+        return FileResponse(p)
+
+    @app.post("/api/speech/speakers/{sid}/delete")
+    async def speech_delete(sid: str) -> dict[str, Any]:
+        try:
+            voices.delete(sid)
+        except KeyError:
+            raise HTTPException(404, "No such speaker.")
+        audit("speech.deleted", {"speaker": sid})
+        return {"speakers": voices.speakers()}
+
+    @app.get("/api/speech/export")
+    async def speech_export() -> Response:
+        data, n = await asyncio.to_thread(voices.export)
+        audit("speech.exported", {"speakers": n})
+        return Response(data, media_type="application/zip",
+                        headers={"content-disposition": 'attachment; filename="caribbean-voices.zip"'})
 
     from .phone import PhoneAccess
 

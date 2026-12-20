@@ -24,6 +24,7 @@
     <button class="tab" data-page="mcp"><span class="ico">⚡</span>MCP servers</button>
     <button class="tab" data-page="write"><span class="ico">✎</span>Write</button>
     <button class="tab" data-page="memory"><span class="ico">◈</span>Memory</button>
+    <button class="tab" data-page="voices"><span class="ico">🎙</span>Voices</button>
     <button class="tab" data-page="capabilities"><span class="ico">★</span>Capabilities</button>
     <button class="tab" data-page="activity"><span class="ico">≡</span>Activity</button>
     <button class="tab" data-page="settings"><span class="ico">⚙</span>Settings</button>
@@ -157,8 +158,53 @@
         <label class="check"><input type="checkbox" id="debate"> Debate</label>
         <label class="check"><input type="checkbox" id="speak"> Read answers aloud</label>
         <label class="check"><input type="checkbox" id="handsfree"> Hands-free</label>
+        <label class="check" title="Off by default. While Atlas's window is open, your browser's speech recognition listens for the wake words; in Edge and Chrome that audio goes to Microsoft's or Google's speech service."><input type="checkbox" id="wake"> Listen for "Hey Atlas"</label>
+        <label class="check" title="Allow a change by saying 'allow' and the code shown with the request: only someone who can see this screen can say it. It is not voice recognition of who you are."><input type="checkbox" id="voice-code"> Approve by voice with a code</label>
+        <span class="tag hidden" id="wake-on" role="status">👂 listening for "Hey Atlas"</span>
         <button type="button" class="link" id="new-chat">New conversation</button>
         <span id="model-note"></span>
+      </div>
+    </section>
+
+    <!-- Caribbean voice recordings -->
+    <section class="page hidden" id="page-voices">
+      <h2>Caribbean voices</h2>
+      <p class="muted">Record how people really speak, so Atlas's speech recognition can be tested and improved for
+        Caribbean voices. Consent first, for every speaker; recordings stay on this computer and can be deleted any time.</p>
+      <div class="card">
+        <h3>Speakers</h3>
+        <ul class="plain" id="v-speakers"></ul>
+        <div class="row"><button id="v-add">Add a speaker</button>
+          <a class="button" href="/api/speech/export" download>Export (only speakers who agreed to sharing)</a></div>
+      </div>
+      <div class="card" id="v-consent" hidden>
+        <h3>Consent</h3>
+        <p id="v-consent-text"></p>
+        <div class="grid2">
+          <label class="field">Speaker label (not their name) <input id="v-label" maxlength="40" placeholder="e.g. Speaker 3"></label>
+          <label class="field">How they speak <select id="v-variety"></select></label>
+          <label class="field">Where they grew up (optional) <input id="v-place" maxlength="60" placeholder="e.g. Mandeville, Jamaica"></label>
+          <label class="field">Age <select id="v-age"></select></label>
+          <label class="field" id="v-guardian-row" hidden>Parent or guardian's name (consents for someone under 18) <input id="v-guardian" maxlength="80"></label>
+          <label class="field">Speaker's name, typed as a signature <input id="v-signature" maxlength="80" autocomplete="off"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="v-agree"> I have read this and agree to be recorded.</label>
+        <label class="check"><input type="checkbox" id="v-share"> I also agree to my recordings being shared for speech research (optional).</label>
+        <div class="row"><button class="primary" id="v-consent-go">Agree and start</button><button id="v-consent-cancel">Cancel</button>
+          <span class="small" id="v-consent-msg" role="status"></span></div>
+      </div>
+      <div class="card" id="v-record" hidden>
+        <h3 id="v-who"></h3>
+        <p class="muted small" id="v-progress"></p>
+        <p class="big" id="v-prompt"></p>
+        <div class="row"><button class="primary" id="v-rec">● Record</button><button id="v-skip">Next sentence</button>
+          <span class="small" id="v-rec-msg" role="status"></span></div>
+        <audio id="v-play" controls hidden></audio>
+        <label class="field" id="v-said-row" hidden>What was said, written the way they said it (optional)
+          <input id="v-said" maxlength="500"></label>
+        <div class="row" id="v-save-row" hidden><button class="primary" id="v-save">Keep this recording</button>
+          <button id="v-again">Record again</button></div>
+        <p class="muted small">The microphone records as it is (no noise filtering), so the recordings are true to the voice.</p>
       </div>
     </section>
 

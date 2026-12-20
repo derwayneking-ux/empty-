@@ -1,0 +1,28 @@
+# Atlas as an always-on home base (idea A184) on a Linux mini PC, Raspberry Pi or old laptop.
+# Install (as your own user, not root):
+#   python3 -m pip install --user "git+https://github.com/derwayneking-ux/empty-.git"   (or a copy of this folder)
+#   mkdir -p ~/.config/systemd/user && cp atlas-home.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now atlas-home
+#   loginctl enable-linger "$USER"      # keeps it running when you are logged out
+# Then open Settings on that machine once (ssh -L 8765:127.0.0.1:8765 you@homebase, browse http://127.0.0.1:8765),
+# add an AI brain, and turn on Phone and devices. See docs/home-base.md.
+[Unit]
+Description=Atlas personal assistant (home base)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=ATLAS_NO_WINDOW=1
+ExecStart=/usr/bin/env python3 -m atlas --background
+Restart=on-failure
+RestartSec=10
+# Atlas needs nothing more than its own folder and the network.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share %h/Documents %h/.config
+ProtectHome=read-only
+
+[Install]
+WantedBy=default.target

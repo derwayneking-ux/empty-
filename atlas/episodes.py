@@ -8,7 +8,6 @@ from __future__ import annotations
 import gzip
 import json
 import re
-import time
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -100,7 +99,7 @@ def describe(ep: dict[str, Any]) -> str:
         return f"Nothing is recorded for {day}: Atlas was not used, or only in a private conversation."
     lines = [f"{day}:"]
     if ep["said"]:
-        lines.append(f"- You talked about: " + "; ".join(ep["said"][:12]) + (" …" if len(ep["said"]) > 12 else ""))
+        lines.append("- You talked about: " + "; ".join(ep["said"][:12]) + (" …" if len(ep["said"]) > 12 else ""))
     if ep["tools"]:
         lines.append("- Atlas did: " + ", ".join(f"{t.replace('_', ' ')}" + (f" ×{n}" if n > 1 else "")
                                                 for t, n in list(ep["tools"].items())[:12]))

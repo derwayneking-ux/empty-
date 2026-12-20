@@ -5,10 +5,10 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 177 |
+| 🆕 New this session | 201 |
 | ◐ Partly | 0 |
 | ⏳ Not yet (free to build) | 0 |
-| 💻 Needs your laptop or hardware | 24 |
+| 💻 Needs your laptop or hardware | 0 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
 
@@ -27,7 +27,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 9 | First-run checklist. | 🆕 New this session | Getting started checklist on Home |
 | 10 | Manual update check. | 🆕 New this session | Check for updates button in Settings: asks GitHub for the latest release when pressed, never installs by itself (atlas/updates.py) |
 | 11 | Finish and test call mode. | 🆕 New this session | Call mode (hands-free) tested in the browser robot with a fake microphone: barge-in, a full turn, listening again |
-| 12 | "Hey JARVIS" | 💻 Needs your laptop or hardware | an always-on wake word needs a microphone listening all day on your PC (and your OK); push to talk is built |
+| 12 | "Hey JARVIS" | 🆕 New this session | opt-in wake words in the window (built; check on your device: docs/device-checklist.md) |
 | 13 | Barge-in. | 🆕 New this session | Talking over Atlas for 300 ms (echo cancellation on) stops its speech and it listens; tested with a fake microphone |
 | 14 | Streaming speech. | 🆕 New this session | spoken sentence by sentence |
 | 15 | Voice picker and speed. | ✅ In Atlas, tested |  |
@@ -42,7 +42,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 24 | Window layouts by voice. | 🆕 New this session | window_arrange and window_layout; checked with Notepad on Windows in CI |
 | 25 | Screenshots and screen recording on command. | 🆕 New this session | Screenshots (mss) and screen recordings on command (ffmpeg; asks each time, everything stays on the computer) |
 | 26 | Named macros. | ✅ In Atlas, tested | workflows |
-| 27 | Read my notifications. | 💻 Needs your laptop or hardware | reading Windows notifications needs a permission you give on your own PC (UserNotificationListener) |
+| 27 | Read my notifications. | 🆕 New this session | notifications_read from Windows's own store, read-only (built; check on your device: docs/device-checklist.md) |
 | 28 | Install apps by voice. | ✅ In Atlas, tested | winget, asks first |
 | 29 | Tidy a folder with undo. | ✅ In Atlas, tested | duplicates, move, undo |
 | 30 | "Why is my laptop slow?" | ✅ In Atlas, tested | system_diagnose |
@@ -56,16 +56,16 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 38 | Facts that expire. | 🆕 New this session |  |
 | 39 | Move your memory to a new PC. | 🆕 New this session | export, import |
 | 40 | Keep some memories local only. | 🆕 New this session | privacy level 'local AI only' on each memory (see A30) |
-| 41 | JARVIS app icon on your phone. | 💻 Needs your laptop or hardware | Atlas only answers on this computer by design |
-| 42 | HTTPS without the warning. | 💻 Needs your laptop or hardware |  |
-| 43 | Use JARVIS away from home, safely. | 💻 Needs your laptop or hardware |  |
-| 44 | Share from the phone to JARVIS. | 💻 Needs your laptop or hardware |  |
-| 45 | Send files from the PC to the phone. | 💻 Needs your laptop or hardware |  |
-| 46 | Phone as a remote control. | 💻 Needs your laptop or hardware |  |
-| 47 | View your PC screen from the phone. | 💻 Needs your laptop or hardware |  |
-| 48 | A separate login for each device. | 💻 Needs your laptop or hardware |  |
-| 49 | Offline queue on the phone. | 💻 Needs your laptop or hardware |  |
-| 50 | Wake the PC from the phone. | 💻 Needs your laptop or hardware |  |
+| 41 | JARVIS app icon on your phone. | 🆕 New this session | installable phone app (built; check on your device: docs/device-checklist.md) |
+| 42 | HTTPS without the warning. | 🆕 New this session | Atlas's own name-constrained certificate authority (built; check on your device: docs/device-checklist.md) |
+| 43 | Use JARVIS away from home, safely. | 🆕 New this session | Tailscale address added automatically; no router ports (built; check on your device: docs/device-checklist.md) |
+| 44 | Share from the phone to JARVIS. | 🆕 New this session | share target + Send to Atlas (built; check on your device: docs/device-checklist.md) |
+| 45 | Send files from the PC to the phone. | 🆕 New this session | send_to_phone + Files on the phone (built; check on your device: docs/device-checklist.md) |
+| 46 | Phone as a remote control. | 🆕 New this session | media remote on the phone (built; check on your device: docs/device-checklist.md) |
+| 47 | View your PC screen from the phone. | 🆕 New this session | screen view, per-device switch (built; check on your device: docs/device-checklist.md) |
+| 48 | A separate login for each device. | 🆕 New this session | pairing code/QR, one key per device (built; check on your device: docs/device-checklist.md) |
+| 49 | Offline queue on the phone. | 🆕 New this session | offline queue in the phone app (built; check on your device: docs/device-checklist.md) |
+| 50 | Wake the PC from the phone. | 🆕 New this session | wake_computer (Wake-on-LAN) from another Atlas (built; check on your device: docs/device-checklist.md) |
 | 51 | Reminders and timers that respect your sleep. | 🆕 New this session | quiet hours |
 | 52 | "Brief me." | 🆕 New this session | with the weather for your home place |
 | 53 | To-do list by voice. | 🆕 New this session |  |
@@ -136,7 +136,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A14 | Proposes fixes to its own code; you decide. | ✅ In Atlas, tested | improvement proposals |
 | A15 | Failure log. | ✅ In Atlas, tested | tool record |
 | A16 | Learn your preferences in the open. | ✅ In Atlas, tested |  |
-| A17 | Train a small model on your own data. | 💻 Needs your laptop or hardware |  |
+| A17 | Train a small model on your own data. | 🆕 New this session | guide + local_model_import (built; check on your device: docs/device-checklist.md) |
 | A18 | Turn mistakes into training examples. | 🆕 New this session | thumbs become downloadable training examples |
 | A19 | Version everything, roll back anything. | 🆕 New this session | Setup changes become numbered versions; self-test marks good ones; one press goes back (files: undo; program: update rollback) |
 | A20 | Hard limits it can never change. | ✅ In Atlas, tested |  |
@@ -167,19 +167,19 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A45 | Knows what changed today. | 🆕 New this session | Today so far on Home, from the activity log |
 | A46 | "When this happens, do that." | 🆕 New this session | triggers: when a watch changes, a mission ends, a reminder is due or a file arrives (see A160) |
 | A47 | "Summarise this" | 🆕 New this session |  |
-| A48 | Run untrusted scripts in a sandbox. | 💻 Needs your laptop or hardware | needs Windows Sandbox (Windows Pro) on your PC |
+| A48 | Run untrusted scripts in a sandbox. | 🆕 New this session | sandbox_run in Windows Sandbox (built; check on your device: docs/device-checklist.md) |
 | A49 | Knows its hardware. | ✅ In Atlas, tested |  |
 | A50 | Practise risky flows on a test PC first. | ✗ Not for Atlas |  |
 | A51 | Combine the screen's structure with vision. | ✅ In Atlas, tested |  |
 | A52 | Numbered-box clicking. | 🆕 New this session | numbered controls from UI Automation, pressed by number |
 | A53 | Built-in text reading (OCR). | 🆕 New this session | ocr_read with the Windows text recogniser: rows rebuilt, receipt totals; a real receipt read on Windows in CI |
-| A54 | Knows when you're at the desk (off by default). | 💻 Needs your laptop or hardware | needs your camera, on your PC, off by default |
+| A54 | Knows when you're at the desk (off by default). | 🆕 New this session | presence from keyboard/mouse idle time, no camera (built; check on your device: docs/device-checklist.md) |
 | A55 | Hand gestures. | ✗ Not for Atlas |  |
-| A56 | Only your voice can approve. | 💻 Needs your laptop or hardware | voice biometrics need your own voice recorded on your PC |
+| A56 | Only your voice can approve. | 🆕 New this session | approve by voice with an on-screen code; not voice biometrics (built; check on your device: docs/device-checklist.md) |
 | A57 | Hears household sounds you care about. | ✗ Not for Atlas |  |
 | A58 | Reads receipts, forms and handwriting. | 🆕 New this session | form_read: fields from a receipt, form or handwriting via the vision AI; saved only on request, which asks |
 | A59 | Understands video clips. | 🆕 New this session | video_understand: six frames across the clip on one sheet for the vision AI, plus offline speech on Windows |
-| A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
+| A60 | Clean audio in noisy rooms. | 🆕 New this session | ffmpeg cleanup before transcription; raw mic for recordings (built; check on your device: docs/device-checklist.md) |
 | A61 | Full two-way voice, like a phone call. | 🆕 New this session | Two-way voice: streamed answers spoken sentence by sentence, barge-in, hands-free turns (the browser's speech recognition; offline Whisper with the speech pillar) |
 | A62 | Answers that start in under a second. | 🆕 New this session | Answers stream: the brain and tools shown at once, text as it arrives, speech from the first sentence; checked answer replaces it |
 | A63 | Doesn't cut you off mid-thought. | 🆕 New this session | waits for 1.6 s of silence |
@@ -187,7 +187,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A65 | Instant voice commands for control. | 🆕 New this session | instant commands, no AI asked |
 | A66 | A different voice for each agent. | 🆕 New this session | script_read gives each character its own voice |
 | A67 | Remembers earlier calls. | ✅ In Atlas, tested |  |
-| A68 | JARVIS in meetings. | 💻 Needs your laptop or hardware | joining meetings needs your meeting apps and accounts |
+| A68 | JARVIS in meetings. | 🆕 New this session | meeting_join + existing meeting_notes (built; check on your device: docs/device-checklist.md) |
 | A69 | More expressive speech. | 🆕 New this session | Audiobooks and scripts read with SSML: pauses, livelier dialogue and questions, louder exclamations, stressed words |
 | A70 | Voice shortcuts with no thinking delay. | 🆕 New this session | instant commands, no AI asked |
 | A71 | One quiet-hours rule for everything. | 🆕 New this session | quiet hours |
@@ -207,7 +207,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A85 | Offline memory search. | ✅ In Atlas, tested |  |
 | A86 | Offline screen vision. | 🆕 New this session | a local model that can see |
 | A87 | Offline knowledge library. | 🆕 New this session | library_save keeps whole articles; lookups kept too; works offline |
-| A88 | Use your graphics card. | 💻 Needs your laptop or hardware |  |
+| A88 | Use your graphics card. | 🆕 New this session | gpu_status: card, memory, model on GPU, what fits (built; check on your device: docs/device-checklist.md) |
 | A89 | Swap models without restarting. | ✅ In Atlas, tested |  |
 | A90 | Private mode switch. | 🆕 New this session | private conversation: nothing kept or remembered |
 | A91 | Tool forge. | ✗ Not for Atlas | Atlas never runs code an AI wrote; MCP servers add tools instead |
@@ -230,9 +230,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A108 | Business research templates. | 🆕 New this session | research templates: competitors, swot, market, pricing, suppliers, customers |
 | A109 | Citations in any style. | 🆕 New this session |  |
 | A110 | Long-report writer. | ✅ In Atlas, tested |  |
-| A111 | "Watch me do this." | 💻 Needs your laptop or hardware | recording what you do needs your desktop; workflows can be saved from missions |
+| A111 | "Watch me do this." | 🆕 New this session | watch_me_start/stop: names only, never typing (built; check on your device: docs/device-checklist.md) |
 | A112 | Turn a demonstration into a reusable skill. | 🆕 New this session | skill_from_demo: Atlas's real steps (activity log) generalised into a skill with {blanks}; saving asks |
-| A113 | Learn when you take over. | 💻 Needs your laptop or hardware | learning from you taking over needs your desktop sessions |
+| A113 | Learn when you take over. | 🆕 New this session | lesson saved when you take over (built; check on your device: docs/device-checklist.md) |
 | A114 | Ask once, remember forever. | ✅ In Atlas, tested |  |
 | A115 | Write in your style. | 🆕 New this session | style measured by Atlas, then written to |
 | A116 | Learns your best hours. | 🆕 New this session | best hours in the weekly review |
@@ -244,7 +244,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A122 | Wait for the app, not the clock. | ✅ In Atlas, tested |  |
 | A123 | Find buttons even after they're renamed. | 🆕 New this session | Controls remembered by automation ID, kind, place and name, so a renamed button is still found; nothing alike is never guessed |
 | A124 | Never type into the wrong window. | ✅ In Atlas, tested |  |
-| A125 | Pauses the moment you touch the mouse. | 💻 Needs your laptop or hardware | watching your mouse during control needs your desktop to test safely |
+| A125 | Pauses the moment you touch the mouse. | 🆕 New this session | stops when you move the mouse (built; check on your device: docs/device-checklist.md) |
 | A126 | Works on multiple monitors and scaled displays. | 🆕 New this session | Per-monitor scaling awareness at start; layouts use the window's own monitor or the one named; monitors listed |
 | A127 | Precise browser control. | 🆕 New this session | Atlas's own Edge/Chrome profile driven over DevTools: read pages, click by words, fill by label; tested with real Chromium and Edge |
 | A128 | Handles common pop-ups by asking you. | 🆕 New this session | popups_list reads message and buttons; pressing asks; real message box in CI |
@@ -302,8 +302,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A180 | Spending cap. | 🆕 New this session | a daily token cap for the paid brains |
 | A181 | Event bus. | 🆕 New this session | the activity log is the event bus |
 | A182 | Missions that survive restarts. | ✅ In Atlas, tested |  |
-| A183 | Several machines, one JARVIS. | 💻 Needs your laptop or hardware |  |
-| A184 | Always-on home base. | 💻 Needs your laptop or hardware |  |
+| A183 | Several machines, one JARVIS. | 🆕 New this session | peer_pair/peer_ask with pinned certificate (built; check on your device: docs/device-checklist.md) |
+| A184 | Always-on home base. | 🆕 New this session | systemd service + docs/home-base.md (built; check on your device: docs/device-checklist.md) |
 | A185 | Stable plugin interface. | ✅ In Atlas, tested |  |
 | A186 | Settings that upgrade safely. | ✅ In Atlas, tested |  |
 | A187 | Trace every mission end to end. | ✅ In Atlas, tested |  |

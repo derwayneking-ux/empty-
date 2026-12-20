@@ -462,6 +462,9 @@ def _input_types():
 
 
 def type_text(text: str) -> int:
+    from .desk import TAKEOVER
+
+    TAKEOVER.check("typing")
     _need_windows("Typing")
     INPUT, KEYBDINPUT, _, U = _input_types()
     events = []
@@ -476,10 +479,14 @@ def type_text(text: str) -> int:
     for i in range(0, len(events), 200):
         _send(events[i:i + 200])
         time.sleep(0.02)
+    TAKEOVER.placed()
     return len(text)
 
 
 def press_keys(combo: str) -> str:
+    from .desk import TAKEOVER
+
+    TAKEOVER.check("pressing keys")
     _need_windows("Pressing keys")
     INPUT, KEYBDINPUT, _, U = _input_types()
     keys = []
@@ -493,10 +500,14 @@ def press_keys(combo: str) -> str:
     down = [INPUT(1, U(ki=KEYBDINPUT(k, 0, 0, 0, 0))) for k in keys]
     up = [INPUT(1, U(ki=KEYBDINPUT(k, 0, 2, 0, 0))) for k in reversed(keys)]
     _send(down + up)
+    TAKEOVER.placed()
     return combo
 
 
 def click(x: int, y: int, button: str = "left", double: bool = False) -> str:
+    from .desk import TAKEOVER
+
+    TAKEOVER.check("clicking")
     _need_windows("Clicking")
     INPUT, _, MOUSEINPUT, U = _input_types()
     user32 = _user32()
@@ -504,6 +515,7 @@ def click(x: int, y: int, button: str = "left", double: bool = False) -> str:
     downf, upf = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}[button]
     events = [INPUT(0, U(mi=MOUSEINPUT(0, 0, 0, downf, 0, 0))), INPUT(0, U(mi=MOUSEINPUT(0, 0, 0, upf, 0, 0)))]
     _send(events * (2 if double else 1))
+    TAKEOVER.placed(int(x), int(y))
     return f"{'double-' if double else ''}{button} click at {x},{y}"
 
 

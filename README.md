@@ -45,6 +45,23 @@ anything not built yet says so.
   can be resumed; several can run at once. Steps that do not depend on each other run at the same time, and a big
   part of a big objective runs as its own child mission (stopping the parent stops it). Small local models fail missions often: use Claude or OpenAI for missions
   that matter.
+- **Phone and other devices** (off until you turn it on). Settings → Phone and devices runs a separate HTTPS server
+  for paired devices on your home network (or anywhere with Tailscale; no router ports). Atlas makes its own
+  certificate authority, limited to private addresses, so the phone trusts it with no warning once installed. Pair
+  with a code or QR; each device has its own login, and approving or seeing the screen are per-device switches. The
+  phone app installs to the home screen and has chat (with an offline queue), share-to-Atlas, files from the PC and
+  a media remote. Several computers can pair with each other; an always-on home base can wake your PC
+  (`docs/home-base.md`).
+- **At the desk.** Atlas knows when you are away (keyboard and mouse, no camera) and holds spoken reminders until
+  you are back; it stops the moment you move the mouse while it works and remembers what you did instead; it reads
+  your Windows notifications, shows your graphics card, cleans noisy recordings before transcribing, runs untrusted
+  scripts in Windows Sandbox, learns a task you show it ("watch me do this", never your typing), opens your next
+  meeting, and adds a model you trained yourself (`docs/train-your-own-model.md`). Opt-in: "Hey Atlas" and approving
+  by voice with an on-screen code.
+- **Caribbean voices.** A consented recording tool (Voices page): every speaker agrees first; 15 everyday sentences
+  plus free speech; recordings stay on this computer; exports include only speakers who agreed to sharing, with no
+  names. For testing and improving speech recognition for Caribbean voices.
+- **Device checks.** `docs/device-checklist.md` lists what to try once on your own laptop and phone.
 - **Measuring and tuning.** Settings → Tune Atlas's instructions scores Atlas's own instructions on a small test
   set, asks your strongest brain for better versions and scores them; a better one waits for your approval (trial
   runs change nothing, and the safety rules are not tunable). Small fixed samples of two public benchmarks (GSM8K

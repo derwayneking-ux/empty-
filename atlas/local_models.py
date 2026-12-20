@@ -42,6 +42,47 @@ def check_name(name: str) -> str:
     return name
 
 
+def ollama_cli() -> str | None:
+    import os
+    import shutil
+    import sys
+    from pathlib import Path
+
+    exe = shutil.which("ollama")
+    if not exe and sys.platform == "win32":
+        p = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
+        exe = str(p) if p.is_file() else None
+    return exe
+
+
+async def create_from_gguf(name: str, gguf: "Path") -> None:  # noqa: F821 - only a type name
+    """Add a GGUF model file to Ollama under a name (ollama create with a one-line Modelfile)."""
+    import asyncio
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    exe = ollama_cli()
+    if not exe:
+        raise ToolError("The local AI (Ollama) is not installed. Install it from ollama.com first.")
+    with tempfile.TemporaryDirectory() as tmp:
+        mf = Path(tmp) / "Modelfile"
+        mf.write_text(f'FROM "{Path(gguf).resolve()}"\n', encoding="utf-8")
+        r = await asyncio.to_thread(subprocess.run, [exe, "create", name, "-f", str(mf)], capture_output=True,
+                                    text=True, timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode != 0:
+        raise ToolError("Ollama could not add the model: " + (r.stderr or r.stdout or "").strip()[-300:])
+
+
+async def running() -> list[dict[str, Any]]:
+    """The models Ollama has loaded now, with how much of each sits in the graphics card's memory."""
+    async with _client(10) as c:
+        r = await c.get("/api/ps")
+    r.raise_for_status()
+    return [{"name": m.get("name", ""), "size": m.get("size") or 0, "size_vram": m.get("size_vram") or 0}
+            for m in r.json().get("models", [])]
+
+
 async def installed() -> list[dict[str, Any]]:
     try:
         async with _client(10) as c:

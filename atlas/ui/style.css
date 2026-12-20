@@ -260,3 +260,4 @@ body.phone { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 .phone-screen { max-width: 100%; margin-top: 8px; border-radius: 8px; }
 #p-remote button { font-size: 1.4rem; min-width: 48px; min-height: 48px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.page:focus { outline: none; }

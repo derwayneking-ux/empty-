@@ -202,6 +202,19 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "email_draft": lambda: (f"Save the suggested reply to message {args['id']} as a draft" if args.get("id") else
                                 f"Save a draft to {args.get('to', '?')} with the subject \"{args.get('subject', '')}\"")
                                + " in your mail account's Drafts folder. Nothing is sent.",
+        "sandbox_run": lambda: f"Open Windows Sandbox (a throwaway Windows, wiped afterwards) and run {args.get('path', '?')} in it"
+                               f"{' with network access' if args.get('network') else ', with no network'}.",
+        "local_model_import": lambda: f"Add the model file {args.get('path', '?')} to your local brain as "
+                                      f"\"{args.get('name', '?')}\".",
+        "wake_computer": lambda: f"Send a Wake-on-LAN signal to {args.get('computer') or args.get('mac') or '?'} on your "
+                                 "home network.",
+        "peer_add": lambda: f"Save your other computer \"{args.get('name', '?')}\" ({args.get('url', '?')}) so Atlas can "
+                            "talk to it.",
+        "peer_pair": lambda: f"Pair with Atlas on your computer \"{args.get('name', '?')}\" ({args.get('url', '?')}) "
+                             "using the code it shows.",
+        "peer_ask": lambda: f"Ask Atlas on your computer \"{args.get('computer', '?')}\": {str(args.get('text', ''))[:200]}",
+        "meeting_join": lambda: "Open the meeting link of " + (f"\"{args['title']}\"" if args.get("title")
+                                                               else "your next meeting") + " in your browser.",
         "call_start": lambda: f"Start a phone call to {args.get('number') or args.get('contact') or '?'} in your calling app.",
         "ui_press": lambda: f"Press \"{args.get('name', '?')}\" in the window \"{args.get('window', '?')}\".",
         "ui_fill": lambda: f"Fill in \"{args.get('field', '?')}\" in the window \"{args.get('window', '?')}\" with "

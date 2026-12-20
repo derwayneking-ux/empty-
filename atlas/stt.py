@@ -214,8 +214,14 @@ def build_stt_tools() -> dict[str, Tool]:
         p = builtin.inside(src)
         if not p.is_file():
             raise builtin.missing(src)
+        note = ""
+        if a.get("clean"):  # a noisy room: filter rumble, hiss and hum first (A60)
+            from .desk import clean_audio
+
+            p = await asyncio.to_thread(clean_audio, p)
+            note = f", cleaned first into {p.name}"
         text = await asyncio.to_thread(transcribe, p, str(a.get("language") or "en-US"))
-        return ToolResult(True, f"Transcribed offline ({check_wav(p):.0f} s of audio):\n{text or '(no words recognised)'}")
+        return ToolResult(True, f"Transcribed offline ({check_wav(p):.0f} s of audio{note}):\n{text or '(no words recognised)'}")
 
     async def caption(a):
         import asyncio
@@ -241,7 +247,9 @@ def build_stt_tools() -> dict[str, Tool]:
                               _obj({"source": {"type": "string"}, "language": {"type": "string"}}, ["source"]),
                               lambda a: Risk.WRITE, caption),
         "transcribe_offline": Tool("transcribe_offline", "Turn a WAV recording in Atlas's folder into text with the "
-                                   "speech recogniser built into Windows, offline (nothing is sent anywhere).",
-                                   _obj({"source": {"type": "string"}, "language": {"type": "string"}}, ["source"]),
+                                   "speech recogniser built into Windows, offline (nothing is sent anywhere). Set clean "
+                                   "for a noisy recording (it is cleaned with ffmpeg first).",
+                                   _obj({"source": {"type": "string"}, "language": {"type": "string"},
+                                         "clean": {"type": "boolean"}}, ["source"]),
                                    lambda a: Risk.READ, run),
     }
