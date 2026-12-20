@@ -270,6 +270,9 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "captions_make": lambda: f"Make captions (.srt) for {args.get('source', '?')}, offline.",
         "launch_kit": lambda: "Make a launch kit (blurb, email, press note, posts, checklist) as files in Studio/Launch.",
     }.get(tool)
+    if plain is None and tool.startswith("plugin_"):  # a tool from a plugin the user approved
+        shown = ", ".join(f"{k}={str(v)[:40]}" for k, v in list(args.items())[:6])
+        return f"Run the plugin tool {tool}" + (f" with {shown}" if shown else "") + "."
     if plain is None and tool.startswith("api_"):  # an endpoint of a web API the user added
         shown = ", ".join(f"{k}={str(v)[:40]}" for k, v in list(args.items())[:6])
         return f"Call the web API endpoint {tool}" + (f" with {shown}" if shown else "") + "."

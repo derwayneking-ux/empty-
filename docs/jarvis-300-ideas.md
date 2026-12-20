@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 171 |
-| ◐ Partly | 4 |
+| 🆕 New this session | 172 |
+| ◐ Partly | 3 |
 | ⏳ Not yet (free to build) | 2 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -109,7 +109,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 91 | Test on real Windows automatically. | ✅ In Atlas, tested | every build runs on real Windows |
 | 92 | Code signing. | 💲 Paid: not without your OK | needs a certificate |
 | 93 | Auto-update with rollback. | 🆕 New this session | Update now: SHA-256-checked installer from GitHub; a helper installs, runs the self-test, rolls back on failure (proven on Windows CI) |
-| 94 | Plugin folder. | ◐ Partly | MCP servers instead: safer |
+| 94 | Plugin folder. | 🆕 New this session | Plugin folder: .py files approved in Settings for their exact contents (SHA-256); the AI cannot add or approve one; MCP servers too |
 | 95 | Crash reports that stay on your PC. | ✅ In Atlas, tested |  |
 | 96 | Speed profile. | 🆕 New this session | Settings: fast, balanced, best |
 | 97 | Smaller installer. | 🆕 New this session | Installer 49 MB -> 30.2 MB: atlas-cli a 1 MB helper instead of a second copy; unused parts left out; size checked in CI |

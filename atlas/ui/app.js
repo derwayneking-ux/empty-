@@ -1118,6 +1118,7 @@ function loadSettings() {
   $("s-callme").value = settings.call_me;
   $("s-notes").value = settings.notes_folder || "";
   $("sync-folder").value = settings.sync_folder || "";
+  loadPlugins();
   $("s-gh-state").textContent = settings.github_set ? "A token is saved." : "No token yet.";
   api("/api/versions").then((vs) => $("versions-list").replaceChildren(...vs.slice(0, 30).map((v) => el("option", {
     value: String(v.n), text: `${v.good ? "✓ " : ""}${v.n}: ${new Date(v.at * 1000).toLocaleString()} (${v.reason})` })))).catch(() => {});
@@ -1292,6 +1293,24 @@ async function goBack(body) {
 }
 $("versions-good").addEventListener("click", () => goBack({}));
 $("versions-go").addEventListener("click", () => goBack({ n: Number($("versions-list").value) }));
+async function loadPlugins() {
+  try {
+    const r = await api("/api/plugins");
+    $("plugins-folder").textContent = `Folder: ${r.folder}`;
+    const label = { on: "on", new: "new: off until you approve it", changed: "changed since you approved it: off" };
+    $("plugins-list").replaceChildren(...(r.plugins.length ? r.plugins.map((p) => el("li", {},
+      el("strong", { text: p.file }), ` (${label[p.state]}) `,
+      p.state === "on"
+        ? el("button", { class: "small-btn", text: "Turn off", onclick: async () => { await api(`/api/plugins/${p.name}/off`, { method: "POST" }); loadPlugins(); } })
+        : el("button", { class: "small-btn", text: "Approve", onclick: async () => {
+            if (!confirm(`Approve ${p.file}? It runs as code on this computer. Only approve plugins you wrote or trust.`)) return;
+            const res = await api(`/api/plugins/${p.name}/approve`, { method: "POST" });
+            if (res.problems.length) toast("Plugin problem: " + res.problems.join("; "));
+            loadPlugins();
+          } })))
+      : [el("li", { class: "muted", text: "No plugins yet." })]));
+  } catch { /* offline */ }
+}
 $("s-gh-save").addEventListener("click", async () => {
   try {
     const r = await api("/api/github", { method: "POST", body: { token: $("s-gh-token").value.trim() } });

@@ -589,6 +589,31 @@ def create_app(port: int = 8765) -> FastAPI:
     from .openapi import Apis, build_openapi_tools
     from .hops import build_hop_tools
     from .scan import build_scan_tools
+    from .plugins import Plugins, register as register_plugins
+
+    plugins = Plugins(data_dir())
+    for problem in register_plugins(plugins, tools):
+        print(f"Plugin not loaded: {problem}", flush=True)
+
+    @app.get("/api/plugins")
+    async def plugins_list() -> dict[str, Any]:
+        return {"folder": str(plugins.folder), "plugins": plugins.all()}
+
+    @app.post("/api/plugins/{name}/{action}")
+    async def plugins_act(name: str, action: str) -> dict[str, Any]:
+        """Only from the window: the AI has no tool for this, and cannot write to the plugins folder."""
+        try:
+            if action == "approve":
+                plugins.approve(name)
+            elif action == "off":
+                plugins.turn_off(name)
+            else:
+                raise HTTPException(404, "Unknown action.")
+        except ToolError as exc:
+            raise HTTPException(400, str(exc))
+        problems = register_plugins(plugins, tools)
+        audit("plugin." + action, {"name": name})
+        return {"plugins": plugins.all(), "problems": problems}
 
     tools.update(build_scan_tools(assistant.look, lambda args: tools["spend_add"].run(args)))
 
