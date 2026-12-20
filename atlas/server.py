@@ -15,6 +15,7 @@ from datetime import datetime
 import os
 import sys
 import re
+import shutil
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -138,6 +139,16 @@ class EventBody(BaseModel):
     when: str = Field(min_length=1, max_length=80)
     minutes: float = Field(60, gt=0, le=60 * 24 * 14)
     location: str = Field("", max_length=200)
+
+
+class PhoneBody(BaseModel):
+    on: bool
+    port: int | None = Field(None, ge=1024, le=65535)
+
+
+class DeviceBody(BaseModel):
+    can_approve: bool | None = None
+    can_view_screen: bool | None = None
 
 
 class MailBody(BaseModel):
@@ -465,7 +476,15 @@ async def _lifespan(app: FastAPI):
             except Exception:  # noqa: BLE001 - housekeeping must never stop Atlas
                 pass
     ttask = asyncio.get_running_loop().create_task(tidy_when_idle())
+    phone = getattr(app.state, "phone", None)
+    if phone is not None and getattr(app.state, "phone_wanted", lambda: False)():
+        try:
+            await phone.start()
+        except Exception as exc:  # noqa: BLE001 - the phone is a bonus: Atlas runs without it
+            print(f"Phone access did not start: {exc}", flush=True)
     yield
+    if phone is not None:
+        await phone.stop()
     btask.cancel()
     ttask.cancel()
     itask.cancel()
@@ -766,6 +785,86 @@ def create_app(port: int = 8765) -> FastAPI:
     app.state.versions = versions
     versions.snapshot("Atlas started")
     audit.listeners.append(lambda action, detail: versions.snapshot(action) if action.startswith(WATCHED) else None)
+
+    from .phone import PhoneAccess
+
+    def phone_shot() -> dict[str, Any]:
+        from .computer import screenshot
+
+        return screenshot()
+
+    phone = PhoneAccess(data_dir(), assistant, audit, phone_shot, lambda: int(settings().phone_port or 8766))
+    app.state.phone, app.state.phone_wanted = phone, lambda: bool(settings().phone_access)
+
+    @app.get("/api/phone")
+    async def phone_status() -> dict[str, Any]:
+        return phone.status()
+
+    @app.post("/api/phone")
+    async def phone_switch(body: PhoneBody) -> dict[str, Any]:
+        """Only from this computer's own window: turning phone access on, pairing and device rights are never AI tools."""
+        s = settings()
+        if body.port:
+            if phone.server and body.port != s.phone_port:
+                await phone.stop()
+            s.phone_port = body.port
+        s.phone_access = body.on
+        save(s)
+        try:
+            st = await (phone.start() if body.on else phone.stop())
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(500, f"Phone access did not start: {exc}")
+        audit("phone.settings", {"on": body.on, "port": s.phone_port})
+        return st
+
+    @app.post("/api/phone/pair")
+    async def phone_pair() -> dict[str, Any]:
+        if not phone.server:
+            raise HTTPException(400, "Turn phone access on first.")
+        code = phone.devices.new_code()
+        out = phone.status()
+        url = (phone.urls() or [{"url": ""}])[0]["url"]
+        if url:
+            import segno
+
+            out["qr"] = segno.make(f"{url}#pair={code['code']}", error="m").svg_inline(scale=5, dark="#0b1020", light="#ffffff")
+            out["pair_url"] = url
+        return out
+
+    @app.post("/api/phone/devices/{did}/{action}")
+    async def phone_device(did: str, action: str, body: DeviceBody) -> dict[str, Any]:
+        try:
+            if action == "remove":
+                phone.devices.remove(did)
+            elif action == "rights":
+                phone.devices.update(did, can_approve=body.can_approve, can_view_screen=body.can_view_screen)
+            else:
+                raise HTTPException(404, "Unknown action.")
+        except KeyError:
+            raise HTTPException(404, "No such device.")
+        audit("device." + action, {"id": did, **body.model_dump(exclude_none=True)})
+        return phone.status()
+
+    @app.get("/api/phone/ca.crt")
+    async def phone_ca() -> Response:
+        p = data_dir() / "tls" / "ca.crt"
+        if not p.exists():
+            raise HTTPException(404, "Turn phone access on first: that makes the certificate.")
+        return FileResponse(p, media_type="application/x-x509-ca-cert", filename="atlas-ca.crt")
+
+    async def to_phone(args: dict[str, Any]) -> ToolResult:
+        src = builtin.inside(str(args.get("path", "")))
+        if not src.is_file():
+            raise ToolError(f"There is no file {args.get('path')} in Atlas's folder.")
+        dest = builtin.inside("To phone") / src.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        return ToolResult(True, f"{src.name} is ready on your phone: open Atlas there and look under Files."
+                          + ("" if phone.server else " (Phone access is off: turn it on in Settings.)"))
+
+    tools["send_to_phone"] = Tool("send_to_phone", "Put a file from Atlas's folder where the user's paired phone can "
+                                  "download it.", _obj({"path": {"type": "string"}}, ["path"]),
+                                  lambda a: Risk.PERSONAL, to_phone)
 
     from . import prompts as prompt_store
     from .tuning import Tuner

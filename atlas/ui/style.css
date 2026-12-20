@@ -248,3 +248,15 @@ a:focus-visible, [role=button]:focus-visible, [tabindex]:focus-visible, summary:
 textarea.writing { width: 100%; min-height: 55vh; resize: vertical; font-family: Georgia, "Times New Roman", serif;
   font-size: 1.1em; line-height: 1.7; padding: 18px 22px; border-radius: 12px; border: 1px solid var(--border);
   background: var(--panel); color: inherit; box-sizing: border-box; }
+
+/* Atlas on the phone */
+body.phone { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.phone-main { max-width: 640px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.phone-main h1 { font-size: 1.3rem; margin: 0; }
+.phone-log { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.phone-msg { padding: 8px 10px; border-radius: 10px; background: var(--panel2); white-space: pre-wrap; }
+.phone-msg.me { align-self: flex-end; border: 1px solid var(--border); }
+.phone-msg.warn { border: 1px solid #c0392b; }
+.phone-screen { max-width: 100%; margin-top: 8px; border-radius: 8px; }
+#p-remote button { font-size: 1.4rem; min-width: 48px; min-height: 48px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

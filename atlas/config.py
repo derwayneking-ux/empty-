@@ -141,6 +141,8 @@ class Settings:
     active_project: str = ""      # the project being worked on (its notes first; new notes and to-dos filed under it)
     restore_points: bool = True   # a Windows restore point before Atlas installs a program (one a day at most)
     sync_folder: str = ""         # a folder two computers share (OneDrive...), for moving settings and memory between them
+    phone_access: bool = False    # Atlas on your phone: a separate HTTPS server for paired devices (off by default)
+    phone_port: int = 8766
     notes_folder: str = ""        # the user's notes app folder (an Obsidian vault or any folder of Markdown notes)
     daily_token_cap: int = 0      # tokens a day the paid brains may use (Claude, OpenAI, OpenRouter); 0 = no cap
     daily_limits: dict[str, int] = field(default_factory=dict)  # requests a day per brain, e.g. {"groq": 1000}
@@ -225,7 +227,7 @@ class Settings:
             "home_place": self.home_place, "guest": self.guest, "proactivity": self.proactivity,
             "trusted_lookups": self.trusted_lookups, "clipboard_history": self.clipboard_history, "offline": self.offline,
             "speed": self.speed, "private_chat": self.private_chat, "mission_budget": self.mission_budget,
-            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "role_brains": self.role_brains, "active_project": self.active_project, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token), "github_set": bool(self.github_token),
+            "reply_language": self.reply_language, "languages": LANGUAGES, "home_url": self.home_url, "notes_folder": self.notes_folder, "sync_folder": self.sync_folder, "phone_access": self.phone_access, "phone_port": self.phone_port, "role_brains": self.role_brains, "active_project": self.active_project, "restore_points": self.restore_points, "home_token_set": bool(self.home_token), "telegram_set": bool(self.telegram_token), "github_set": bool(self.github_token),
             "daily_token_cap": self.daily_token_cap,
             "daily_limits": self.daily_limits, "prices": self.prices,
             "mail": {k: v for k, v in self.mail.items() if k != "password"}, "mail_password_set": bool(self.mail_password),

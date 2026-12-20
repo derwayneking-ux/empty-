@@ -590,6 +590,23 @@
         <p class="muted small" id="backup-msg"></p>
       </div>
       <div class="card">
+        <h3>Phone and devices</h3>
+        <p class="muted small">Use Atlas from your phone on your home network (or anywhere with Tailscale). Off until
+          you turn it on; only devices you pair can use it, each with its own login you can remove. Anything risky
+          still asks. Atlas never opens a port on your router.</p>
+        <div class="row"><label class="check"><input type="checkbox" id="ph-on"> Let my paired devices use Atlas</label>
+          <label class="field small">Port <input id="ph-port" type="number" min="1024" max="65535" value="8766"></label></div>
+        <div id="ph-detail" hidden>
+          <p class="small" id="ph-urls"></p>
+          <div class="row"><button id="ph-pair">Pair a device</button>
+            <a class="button" href="/api/phone/ca.crt" download>Save the certificate for your phone</a></div>
+          <div id="ph-code" class="row"></div>
+          <p class="muted small" id="ph-fp"></p>
+          <ul class="plain" id="ph-devices"></ul>
+        </div>
+        <p class="small" id="ph-msg" role="status"></p>
+      </div>
+      <div class="card">
         <h3>Tune Atlas's instructions</h3>
         <p class="muted small">Atlas scores its own instructions on a small test set, asks your strongest brain for
           better versions and scores those too. A better one waits here for you: nothing changes until you approve it.

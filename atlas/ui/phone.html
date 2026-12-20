@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050b16">
+  <title>Atlas</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="phone">
+  <main class="phone-main">
+    <header class="row"><img src="/icon.png" alt="" width="32" height="32"><h1>Atlas</h1>
+      <span class="muted small" id="p-status" role="status"></span></header>
+
+    <section id="p-pair" class="card" hidden>
+      <h2>Pair this phone</h2>
+      <p class="muted small">On your computer, open Atlas → Settings → Phone and devices → Pair a device, then type the
+        6-digit code shown there (or scan its QR code).</p>
+      <label class="field">Code <input id="p-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+      <label class="field">Name for this device <input id="p-name" maxlength="60" value="My phone"></label>
+      <div class="row"><button id="p-pair-go">Pair</button><span class="small" id="p-pair-msg" role="status"></span></div>
+      <p class="muted small">First time? <a href="/ca.crt">Install Atlas's certificate</a> once so your phone trusts
+        this connection without a warning (steps in Atlas's device checklist).</p>
+    </section>
+
+    <section id="p-app" hidden>
+      <div class="card">
+        <div id="p-log" class="phone-log" aria-live="polite"></div>
+        <div class="row"><label class="sr-only" for="p-text">Message</label>
+          <input id="p-text" class="grow" placeholder="Ask Atlas…" maxlength="8000">
+          <button id="p-send">Send</button></div>
+        <p class="muted small" id="p-queue"></p>
+      </div>
+      <div class="card" id="p-approvals" hidden><h2>Atlas asks</h2><ul class="plain" id="p-approval-list"></ul></div>
+      <div class="card">
+        <h2>Remote</h2>
+        <div class="row" id="p-remote">
+          <button data-act="previous" aria-label="Previous track">⏮</button>
+          <button data-act="play_pause" aria-label="Play or pause">⏯</button>
+          <button data-act="next" aria-label="Next track">⏭</button>
+          <button data-act="volume_down" aria-label="Volume down">🔉</button>
+          <button data-act="volume_up" aria-label="Volume up">🔊</button>
+          <button data-act="mute" aria-label="Mute">🔇</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Send to Atlas</h2>
+        <label class="field">A file <input type="file" id="p-file"></label>
+        <label class="field">Or a note or link <input id="p-note" maxlength="2000"></label>
+        <div class="row"><button id="p-share">Send</button><span class="small" id="p-share-msg" role="status"></span></div>
+      </div>
+      <div class="card"><h2>Files from Atlas</h2><ul class="plain" id="p-files"></ul></div>
+      <div class="card" id="p-screen-card" hidden>
+        <h2>Your screen</h2>
+        <button id="p-screen">Show the screen now</button>
+        <img id="p-screen-img" alt="Your computer's screen" class="phone-screen">
+      </div>
+      <p class="muted small">Paired as <span id="p-me"></span>. <button class="small-btn" id="p-forget">Forget this phone</button></p>
+    </section>
+  </main>
+  <script src="/phone.js"></script>
+</body>
+</html>

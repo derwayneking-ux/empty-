@@ -23,6 +23,8 @@ dependencies = [
   "comtypes>=1.4; sys_platform == 'win32'",  # Windows UI Automation (buttons, fields, browser tabs)
   "pystray>=0.19; sys_platform == 'win32'",   # the icon in the Windows notification area
   "websockets>=13",     # driving Atlas's own browser over its DevTools connection
+  "cryptography>=42",   # Atlas's own certificate authority, so your phone connects over HTTPS without a warning
+  "segno>=1.6",         # the QR code for pairing a phone
 ]
 
 [project.optional-dependencies]

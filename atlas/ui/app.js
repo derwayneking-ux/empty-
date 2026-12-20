@@ -1126,6 +1126,7 @@ function loadSettings() {
   $("sync-folder").value = settings.sync_folder || "";
   loadPlugins();
   loadPrompts();
+  loadPhone();
   $("s-gh-state").textContent = settings.github_set ? "A token is saved." : "No token yet.";
   api("/api/versions").then((vs) => $("versions-list").replaceChildren(...vs.slice(0, 30).map((v) => el("option", {
     value: String(v.n), text: `${v.good ? "✓ " : ""}${v.n}: ${new Date(v.at * 1000).toLocaleString()} (${v.reason})` })))).catch(() => {});
@@ -1300,6 +1301,37 @@ async function goBack(body) {
 }
 $("versions-good").addEventListener("click", () => goBack({}));
 $("versions-go").addEventListener("click", () => goBack({ n: Number($("versions-list").value) }));
+function renderPhone(r) {
+  $("ph-on").checked = r.on; $("ph-port").value = r.port; $("ph-detail").hidden = !r.on;
+  $("ph-msg").textContent = r.error || "";
+  $("ph-urls").textContent = r.on ? (r.urls.length ? "On your phone, open: " + r.urls.map((u) => `${u.url} (${u.kind})`).join(" or ")
+    : "No home-network address found: connect this computer to Wi-Fi or install Tailscale.") : "";
+  $("ph-fp").textContent = r.certificate ? `Certificate fingerprint (check it on the phone when installing): ${r.certificate.fingerprint}` : "";
+  $("ph-devices").replaceChildren(...r.devices.map((d) => el("li", {},
+    el("strong", { text: d.name }), ` (${d.kind}, last seen ${new Date(d.last_seen * 1000).toLocaleString()}) `,
+    el("label", { class: "check small" }, el("input", { type: "checkbox", checked: d.can_approve, onchange: (e) => phoneDevice(d.id, "rights", { can_approve: e.target.checked }) }), " may approve Atlas's requests"),
+    el("label", { class: "check small" }, el("input", { type: "checkbox", checked: d.can_view_screen, onchange: (e) => phoneDevice(d.id, "rights", { can_view_screen: e.target.checked }) }), " may see the screen"),
+    el("button", { class: "small-btn danger", text: "Remove", onclick: () => { if (confirm(`Remove ${d.name}? It will need a new code to come back.`)) phoneDevice(d.id, "remove", {}); } }))));
+}
+async function phoneDevice(id, action, body) {
+  try { renderPhone(await api(`/api/phone/devices/${id}/${action}`, { method: "POST", body })); } catch (e) { $("ph-msg").textContent = e.message; }
+}
+async function loadPhone() { try { renderPhone(await api("/api/phone")); } catch { /* offline */ } }
+$("ph-on").addEventListener("change", async () => {
+  $("ph-msg").textContent = $("ph-on").checked ? "Starting…" : "";
+  try { renderPhone(await api("/api/phone", { method: "POST", body: { on: $("ph-on").checked, port: Number($("ph-port").value) || 8766 } })); }
+  catch (e) { $("ph-msg").textContent = e.message; $("ph-on").checked = false; }
+});
+$("ph-pair").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/phone/pair", { method: "POST" });
+    renderPhone(r);
+    const box = el("div", {});
+    if (r.qr) { const img = el("img", { alt: "QR code to pair your phone", width: 180, height: 180 }); img.src = "data:image/svg+xml;utf8," + encodeURIComponent(r.qr.replace(/^data:image\/svg\+xml[^,]*,/, "")); box.append(img); }
+    $("ph-code").replaceChildren(box, el("div", {}, el("div", { class: "big", text: r.code }),
+      el("div", { class: "muted small", text: "Type this code on your phone within 5 minutes, or scan the QR code. It works once." })));
+  } catch (e) { $("ph-msg").textContent = e.message; }
+});
 async function promptAct(name, action) {
   try { renderPrompts(await api(`/api/prompts/${name}/${action}`, { method: "POST" })); }
   catch (e) { $("prompts-msg").textContent = e.message; }
