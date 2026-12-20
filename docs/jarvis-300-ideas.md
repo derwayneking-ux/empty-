@@ -5,9 +5,9 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 175 |
+| 🆕 New this session | 177 |
 | ◐ Partly | 0 |
-| ⏳ Not yet (free to build) | 2 |
+| ⏳ Not yet (free to build) | 0 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
 | ✗ Not for Atlas | 8 |
@@ -132,7 +132,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A10 | Calculate, don't guess. | ✅ In Atlas, tested |  |
 | A11 | Build a test set before anything else here. | ✅ In Atlas, tested | the real-AI check with a real model |
 | A12 | Skill library. | ✅ In Atlas, tested | workflows |
-| A13 | Tune its instructions against the test set. | ⏳ Not yet (free to build) |  |
+| A13 | Tune its instructions against the test set. | 🆕 New this session | Settings: Tune Atlas's instructions (guidance, mission planner); A/B on a test set, you approve |
 | A14 | Proposes fixes to its own code; you decide. | ✅ In Atlas, tested | improvement proposals |
 | A15 | Failure log. | ✅ In Atlas, tested | tool record |
 | A16 | Learn your preferences in the open. | ✅ In Atlas, tested |  |
@@ -266,7 +266,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A144 | Speed tracking. | ✅ In Atlas, tested |  |
 | A145 | Cost per task. | 🆕 New this session | per task: chats and each mission, in Settings |
 | A146 | No release that scores worse. | 🆕 New this session | every capability must name a real test; floors on capabilities and ideas |
-| A147 | Compare against public benchmarks. | ⏳ Not yet (free to build) |  |
+| A147 | Compare against public benchmarks. | 🆕 New this session | GSM8K and BFCL samples, run with the real local brain in CI (benchmark_check.py) |
 | A148 | Thumbs up or down on answers. | 🆕 New this session |  |
 | A149 | Why things fail. | ✅ In Atlas, tested |  |
 | A150 | Test a new brain before switching. | 🆕 New this session | Settings, Test this brain: 3 checks, switches nothing |

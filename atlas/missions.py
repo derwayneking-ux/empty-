@@ -31,7 +31,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import builtin
+from . import builtin, prompts
 from .config import write_private
 
 PLAN_PROMPT = (
@@ -51,6 +51,7 @@ PLAN_PROMPT = (
     "that does not need the step before it (they then run at the same time), and \"sub\": true to a large part that "
     "is a whole task of its own (it becomes a smaller mission with its own plan).")
 
+prompts.register("mission_plan", PLAN_PROMPT, "How Atlas breaks a mission into steps.", must=("JSON", "steps", "title", "check"))
 ROLES = {"researcher", "writer", "operator", "analyst", "editor"}
 
 JUDGE_PROMPT = (
@@ -387,7 +388,7 @@ class Missions:
         missing = "\n".join(f"- {x}" for x in v.get("missing") or []) or f"- {v['verdict']}"
         self._log(m, f"The check found the objective not met; planning the missing work (new plan {m['replans']}).")
         done = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] == "done") or "(nothing yet)"
-        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}\n\nSteps that ran:\n{done}\n\nA check of the "
+        raw = await self.ask_ai(prompts.get("mission_plan"), f"Objective: {m['objective']}\n\nSteps that ran:\n{done}\n\nA check of the "
                                 f"real result found this missing or wrong, so plan only the work that fixes it:\n{missing}")
         steps = self._parse_steps(raw)
         if not steps:
@@ -403,7 +404,7 @@ class Missions:
     async def _plan(self, m: dict[str, Any]) -> None:
         self._log(m, "Planning.")
         hint = self.hints()
-        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else ""))
+        raw = await self.ask_ai(prompts.get("mission_plan"), f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else ""))
         steps = self._parse_steps(raw)
         if not steps:
             steps = [{"title": m["objective"], "check": "The objective is achieved."}]
@@ -420,7 +421,7 @@ class Missions:
             return "\n".join(f"{i}. {st['title']}" for i, st in enumerate(steps, 1))
 
         try:
-            raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else "")
+            raw = await self.ask_ai(prompts.get("mission_plan"), f"Objective: {m['objective']}" + (f"\n\n{hint}" if hint else "")
                                     + f"\n\nAnother planner proposed:\n{listing(first)}\n\nPropose a different plan "
                                     "that is simpler or more reliable, as JSON.")
         except Exception:  # noqa: BLE001 - a second opinion is a bonus; the first plan stands
@@ -464,7 +465,7 @@ class Missions:
         self._log(m, f"Step {failed['n']} failed; making a new plan for the rest (new plan {m['replans']}).")
         done = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] == "done") or "(nothing yet)"
         tried = "\n".join(f"- {x['title']}: {x['result']}" for x in m["steps"] if x["status"] in ("failed", "replaced"))
-        raw = await self.ask_ai(PLAN_PROMPT, f"Objective: {m['objective']}\n\nAlready done:\n{done}\n\nThese steps failed, "
+        raw = await self.ask_ai(prompts.get("mission_plan"), f"Objective: {m['objective']}\n\nAlready done:\n{done}\n\nThese steps failed, "
                                 f"so do not plan them again; reach the objective another way:\n{tried}")
         steps = self._parse_steps(raw)
         if not steps:

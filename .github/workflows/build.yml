@@ -73,6 +73,12 @@ jobs:
           OLLAMA_MODELS=$HOME/ollama-models ollama pull gemma3:4b  # for Atlas Vision, about 3.3 GB (moondream misread colours)
       - name: Real AI checks (answer, tool use, memory, permissions, a mission)
         run: python tests/real_ai_check.py llama3.2
+      - name: Public benchmark samples (GSM8K maths, BFCL function calling)
+        if: always()
+        run: python tests/benchmark_check.py llama3.2 --gsm 10 --bfcl 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: benchmark-results, path: benchmark-results.json, if-no-files-found: ignore }
       - name: Memory by meaning with a real local embedding model
         if: always()
         run: |

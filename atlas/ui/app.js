@@ -1125,6 +1125,7 @@ function loadSettings() {
   $("s-notes").value = settings.notes_folder || "";
   $("sync-folder").value = settings.sync_folder || "";
   loadPlugins();
+  loadPrompts();
   $("s-gh-state").textContent = settings.github_set ? "A token is saved." : "No token yet.";
   api("/api/versions").then((vs) => $("versions-list").replaceChildren(...vs.slice(0, 30).map((v) => el("option", {
     value: String(v.n), text: `${v.good ? "✓ " : ""}${v.n}: ${new Date(v.at * 1000).toLocaleString()} (${v.reason})` })))).catch(() => {});
@@ -1299,6 +1300,32 @@ async function goBack(body) {
 }
 $("versions-good").addEventListener("click", () => goBack({}));
 $("versions-go").addEventListener("click", () => goBack({ n: Number($("versions-list").value) }));
+async function promptAct(name, action) {
+  try { renderPrompts(await api(`/api/prompts/${name}/${action}`, { method: "POST" })); }
+  catch (e) { $("prompts-msg").textContent = e.message; }
+}
+function renderPrompts(r) {
+  $("prompts-msg").textContent = r.running ? `Tuning "${r.running}"… (a local brain can take a while)` : (r.last ? r.last.outcome : "");
+  $("prompts-list").replaceChildren(...r.prompts.map((p) => {
+    const w = p.proposal;
+    return el("li", {},
+      el("strong", { text: p.name }), ` — ${p.about} `, p.tuned ? el("span", { class: "tag tested", text: "tuned" }) : null,
+      el("div", { class: "row" },
+        el("button", { class: "small-btn", text: "Tune now", disabled: !!r.running, onclick: () => promptAct(p.name, "tune") }),
+        p.tuned ? el("button", { class: "small-btn", text: "Back to the built-in one", onclick: () => promptAct(p.name, "reset") }) : null),
+      w ? el("div", { class: "card" },
+        el("div", { text: `A better version: ${w.score.score} of ${w.score.of} tests (the one in use: ${w.baseline.score} of ${w.baseline.of}).` }),
+        el("ul", {}, ...w.score.results.map((t) => el("li", { class: t.ok ? "ok" : "warn", text: (t.ok ? "✓ " : "✗ ") + t.test + ": " + t.why }))),
+        el("pre", { class: "small", text: w.text }),
+        el("div", { class: "row" },
+          el("button", { text: "Approve this version", onclick: () => promptAct(p.name, "approve") }),
+          el("button", { class: "small-btn", text: "Reject", onclick: () => promptAct(p.name, "reject") }))) : null);
+  }));
+  if (r.running) setTimeout(loadPrompts, 4000);
+}
+async function loadPrompts() {
+  try { renderPrompts(await api("/api/prompts")); } catch { /* offline */ }
+}
 async function loadPlugins() {
   try {
     const r = await api("/api/plugins");

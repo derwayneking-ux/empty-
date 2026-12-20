@@ -767,6 +767,42 @@ def create_app(port: int = 8765) -> FastAPI:
     versions.snapshot("Atlas started")
     audit.listeners.append(lambda action, detail: versions.snapshot(action) if action.startswith(WATCHED) else None)
 
+    from . import prompts as prompt_store
+    from .tuning import Tuner
+
+    prompt_store.STATE["folder"] = data_dir() / "prompts"
+    tuner = Tuner(lambda: settings(), tools, assistant.ask_ai, audit)
+
+    @app.get("/api/prompts")
+    async def prompts_list() -> dict[str, Any]:
+        """Atlas's tunable instructions, any version waiting for approval, and the last tuning run. Window only: the AI
+        has no tool to change its own instructions."""
+        return {"prompts": prompt_store.listing(), "running": tuner.state["running"], "last": tuner.state["last"]}
+
+    @app.post("/api/prompts/{name}/{action}")
+    async def prompts_act(name: str, action: str) -> dict[str, Any]:
+        if name not in prompt_store.REGISTRY:
+            raise HTTPException(404, "No instruction with that name.")
+        try:
+            if action == "tune":
+                tuner.start(name)
+            elif action == "approve":
+                waiting = prompt_store.proposals().get(name)
+                if not waiting:
+                    raise HTTPException(400, "Nothing is waiting for approval.")
+                prompt_store.approve(name, waiting["text"])
+                prompt_store.drop_proposal(name)
+            elif action == "reject":
+                prompt_store.drop_proposal(name)
+            elif action == "reset":
+                prompt_store.reset(name)
+            else:
+                raise HTTPException(404, "Unknown action.")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        audit("prompts." + action, {"name": name})
+        return await prompts_list()
+
     @app.get("/api/versions")
     async def versions_list() -> list[dict[str, Any]]:
         return [{k: v[k] for k in ("n", "at", "reason", "good")} for v in versions.all()]

@@ -45,6 +45,11 @@ anything not built yet says so.
   can be resumed; several can run at once. Steps that do not depend on each other run at the same time, and a big
   part of a big objective runs as its own child mission (stopping the parent stops it). Small local models fail missions often: use Claude or OpenAI for missions
   that matter.
+- **Measuring and tuning.** Settings → Tune Atlas's instructions scores Atlas's own instructions on a small test
+  set, asks your strongest brain for better versions and scores them; a better one waits for your approval (trial
+  runs change nothing, and the safety rules are not tunable). Small fixed samples of two public benchmarks (GSM8K
+  maths word problems and the Berkeley Function-Calling Leaderboard) compare brains on the same questions:
+  `python tests/benchmark_check.py [model]`, run in CI with the local brain.
 - **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
   keys and click; screenshots stay on your computer and can be compared to verify an action changed the screen, or
   shown to a vision-capable AI to read text and find buttons. **Buttons, menus, fields and checkboxes** are read and
