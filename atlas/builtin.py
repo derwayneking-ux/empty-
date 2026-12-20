@@ -675,13 +675,14 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
 
     async def now(a):
         t = datetime.now().astimezone()
-        return ToolResult(True, t.strftime("%A %d %B %Y, %H:%M:%S") + f" ({t.tzname()}, UTC{t.strftime('%z')})")
+        return ToolResult(True, t.strftime("%A %d %B %Y, %H:%M:%S") + f" ({t.tzname()}, UTC{t.strftime('%z')})",
+                          {"iso": t.isoformat(timespec="seconds"), "zone": t.tzname() or "", "weekday": t.strftime("%A")})
 
     async def calc(a):
         v = calculate(str(a.get("expression", "")))
         if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
             v = int(v)
-        return ToolResult(True, f"{a.get('expression')} = {v}")
+        return ToolResult(True, f"{a.get('expression')} = {v}", {"expression": str(a.get("expression")), "value": v})
 
     async def remember(a):
         until, note = None, ""
@@ -718,11 +719,13 @@ def build_builtin_tools(memory: Memory) -> dict[str, Tool]:
         p = inside(str(a.get("path") or ""))
         if not p.is_dir():
             raise ToolError("That folder does not exist.")
-        rows = []
+        rows, items = [], []
         for c in sorted(p.iterdir(), key=lambda c: (c.is_file(), c.name.lower()))[:500]:
             rows.append(f"{c.name}/" if c.is_dir() else f"{c.name} ({c.stat().st_size} bytes)")
+            items.append({"name": c.name, "folder": c.is_dir(), "bytes": 0 if c.is_dir() else c.stat().st_size})
         rel = p.relative_to(workspace())
-        return ToolResult(True, f"In {rel if str(rel) != '.' else 'Atlas folder'}:\n" + ("\n".join(rows) or "(empty)"))
+        return ToolResult(True, f"In {rel if str(rel) != '.' else 'Atlas folder'}:\n" + ("\n".join(rows) or "(empty)"),
+                          {"folder": rel.as_posix(), "items": items})
 
     async def read(a):
         p = inside(str(a.get("path", "")))

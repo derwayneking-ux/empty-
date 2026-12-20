@@ -817,8 +817,10 @@ async function loadMissions() {
     const ms = await api("/api/missions");
     $("mission-list").replaceChildren(el("h3", { text: "All missions" }), ...(ms.length ? ms.map((m) => el("div", {
       class: "mission-item" + (m.id === selectedMission ? " sel" : ""), onclick: () => { selectedMission = m.id; loadMissions(); } },
-      el("div", { text: m.objective }),
-      el("div", { class: "muted small" }, el("span", { class: "status", text: m.status }), ` · ${m.done} of ${m.total} steps`)))
+      el("div", { text: (m.parent ? "↳ " : "") + m.objective }),
+      el("div", { class: "muted small" }, el("span", { class: "status", text: m.status }), ` · ${m.done} of ${m.total} steps`
+        + (m.children.length ? ` · ${m.children.length} part mission${m.children.length > 1 ? "s" : ""}` : "")
+        + (m.parent ? " · part of a bigger mission" : ""))))
       : [el("p", { class: "muted", text: "No missions yet." })]));
     if (selectedMission) await showMission(selectedMission);
   } catch (e) { $("mission-msg").textContent = e.message; }
@@ -831,11 +833,13 @@ async function showMission(id) {
     el("h3", {}, el("span", { text: m.objective }), el("span", { class: "status muted", text: m.status })),
     el("div", { class: "row" },
       live ? el("button", { class: "danger", text: "Stop", onclick: async () => { await api(`/api/missions/${id}/stop`, { method: "POST" }); loadMissions(); } }) : null,
-      ["interrupted", "stopped", "failed"].includes(m.status) ? el("button", { text: "Resume", onclick: async () => {
+      ["interrupted", "stopped", "failed"].includes(m.status) && !m.parent ? el("button", { text: "Resume", onclick: async () => {
         try { await api(`/api/missions/${id}/resume`, { method: "POST" }); } catch (e) { toast(e.message); } loadMissions(); } }) : null),
     el("ul", { class: "steps" }, ...m.steps.map((s) => el("li", {},
       el("strong", { text: `${icon[s.status] || "?"} ${s.n}. ${s.title}` }),
       s.role ? el("span", { class: "tag tested", text: s.role }) : null,
+      s.parallel ? el("span", { class: "tag", text: "at the same time" }) : null,
+      s.child ? el("button", { class: "small", text: "Open its mission", onclick: () => { selectedMission = s.child; loadMissions(); } }) : null,
       el("div", { class: "muted small", text: `${s.status}${s.attempts ? `, attempt ${s.attempts}` : ""}${s.result ? " — " + s.result : ""}` }),
       s.tools.length ? el("div", { class: "muted small", text: "Tools: " + s.tools.map((t) => t.tool + (t.ok ? "" : " (failed)")).join(", ") }) : null))),
     m.status === "done" ? el("div", { class: "row" }, el("button", { text: "Save as workflow", onclick: async () => {
@@ -1088,7 +1092,8 @@ $("event-form").addEventListener("submit", async (e) => {
 });
 $("m-save").addEventListener("click", async () => {
   const body = { host: $("m-host").value.trim(), port: Number($("m-port").value) || 587, security: $("m-security").value,
-    user: $("m-user").value.trim(), from_addr: $("m-from").value.trim() };
+    user: $("m-user").value.trim(), from_addr: $("m-from").value.trim(),
+    imap_host: $("m-imap").value.trim(), imap_port: Number($("m-imap-port").value) || 993 };
   if ($("m-pass").value) body.password = $("m-pass").value;
   try {
     settings = await api("/api/mail", { method: "POST", body });
@@ -1113,6 +1118,7 @@ function loadSettings() {
   const m = settings.mail || {};
   $("m-host").value = m.host || ""; $("m-port").value = m.port || 587; $("m-security").value = m.security || "starttls";
   $("m-user").value = m.user || ""; $("m-from").value = m.from_addr || "";
+  $("m-imap").value = m.imap_host || ""; $("m-imap-port").value = m.imap_port || 993;
   $("m-pass").placeholder = settings.mail_password_set ? "saved (leave empty to keep)" : "";
   $("s-name").value = settings.assistant_name;
   $("s-callme").value = settings.call_me;

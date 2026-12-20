@@ -835,3 +835,82 @@ def test_the_second_look_cannot_overrule_atlas_own_facts(dirs):
 
     m = asyncio.run(go())
     assert not m["verdict"]["complete"] and not any("second check" in x["text"] for x in m["log"])
+
+
+def test_independent_steps_run_at_the_same_time(dirs):
+    plan = json.dumps({"steps": [{"title": "Look up flights", "check": "found"},
+                                 {"title": "Look up hotels", "check": "found", "parallel": True},
+                                 {"title": "Look up car hire", "check": "found", "parallel": True},
+                                 {"title": "Compare all three", "check": "compared"}]})
+    live, most = [0], [0]
+
+    async def go():
+        async def work(prompt, role="generalist"):
+            live[0] += 1
+            most[0] = max(most[0], live[0])
+            await asyncio.sleep(0.05)
+            live[0] -= 1
+            return "RESULT: done", [{"tool": "web_search", "ok": True}]
+
+        d = Missions(dirs / "missions", lambda s, p: asyncio.sleep(0, plan if "plan missions" in s else COMPLETE), work)
+        return await finish(d, d.start("Plan a trip"))
+
+    m = asyncio.run(go())
+    assert m["status"] == "done" and most[0] == 3  # the three look-ups together, then the comparison alone
+    assert [s.get("parallel", False) for s in m["steps"]] == [False, True, True, False]
+    assert any("Steps 1, 2, 3 run at the same time" in x["text"] for x in m["log"])
+
+
+def test_a_big_part_runs_as_its_own_mission(dirs):
+    parent_plan = json.dumps({"steps": [{"title": "Research the market", "check": "done", "sub": True},
+                                        {"title": "Write the report", "check": "saved"}]})
+    child_plan = json.dumps({"steps": [{"title": "Find competitors", "check": "listed", "sub": True},
+                                       {"title": "Find prices", "check": "listed"}]})
+    asked = []
+
+    async def go():
+        async def ask_ai(system, prompt):
+            if "plan missions" in system:
+                asked.append(prompt)
+                return child_plan if "Research the market" in prompt else parent_plan
+            return COMPLETE
+
+        async def work(prompt, role="generalist"):
+            await asyncio.sleep(0)
+            return "RESULT: ok", [{"tool": "web_search", "ok": True}]
+
+        d = Missions(dirs / "missions", ask_ai, work)
+        m = await finish(d, d.start("Write a market report"))
+        return d, m
+
+    d, m = asyncio.run(go())
+    assert m["status"] == "done" and len(m["children"]) == 1
+    child = d.get(m["children"][0])
+    assert child["parent"] == m["id"] and child["status"] == "done" and child["objective"] == "Research the market"
+    assert not child.get("children")  # one level deep: the child's own "sub" step ran as a plain step
+    assert m["steps"][0]["child"] == child["id"] and m["steps"][0]["result"].startswith(f"Child mission {child['id']} done")
+    assert "Part of the mission: Write a market report" in json.dumps(child["log"])
+    with pytest.raises(ValueError, match="part of a bigger one"):
+        child["status"] = "failed"
+        d.save(child)
+        d.resume(child["id"])
+
+
+def test_stopping_a_mission_stops_its_child(dirs):
+    plan = json.dumps({"steps": [{"title": "Big part", "check": "done", "sub": True}]})
+
+    async def go():
+        async def slow(prompt, role="generalist"):
+            await asyncio.sleep(10)
+            return "RESULT: x", []
+
+        d = Missions(dirs / "missions", lambda s, p: asyncio.sleep(0, plan if "Objective: Big part" not in p else PLAN), slow)
+        m = d.start("Objective")
+        await asyncio.sleep(0.05)
+        m = d.get(m["id"])
+        d.stop(m["id"])
+        await asyncio.sleep(0)
+        return d.get(m["id"]), d.get(m["children"][0])
+
+    parent, child = asyncio.run(go())
+    assert parent["status"] == "stopped" and child["status"] == "stopped"

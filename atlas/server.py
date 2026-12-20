@@ -146,6 +146,8 @@ class MailBody(BaseModel):
     security: str = Field("starttls", pattern="^(starttls|ssl|none)$")
     user: str = Field("", max_length=200)
     from_addr: str = Field("", max_length=200)
+    imap_host: str = Field("", max_length=200, pattern=r"^[A-Za-z0-9.-]*$")  # incoming, for reading and drafts
+    imap_port: int = Field(993, ge=1, le=65535)
     password: str | None = Field(None, max_length=400)  # None keeps the saved one; "" removes it
 
 
@@ -590,6 +592,7 @@ def create_app(port: int = 8765) -> FastAPI:
     from .hops import build_hop_tools
     from .scan import build_scan_tools
     from .plugins import Plugins, register as register_plugins
+    from .shapes import apply as apply_shapes
 
     plugins = Plugins(data_dir())
     for problem in register_plugins(plugins, tools):
@@ -668,6 +671,9 @@ def create_app(port: int = 8765) -> FastAPI:
 
     tools.update(build_episode_tools(data_dir, lambda: audit.tail(20000), lambda: assistant.transcript))
 
+    from .inbox import build_inbox_tools
+
+    tools.update(build_inbox_tools(lambda: settings(), assistant.ask_ai))
     tools.update(build_skill_tools(workflows, assistant.ask_ai, lambda: list(reversed(audit.tail(2000)))))
     triggers = Triggers(data_dir() / "triggers.json")
     tools.update(build_trigger_tools(triggers, lambda: [w["name"] for w in workflows.all()]))
@@ -1234,7 +1240,8 @@ def create_app(port: int = 8765) -> FastAPI:
     @app.get("/api/missions")
     async def missions_list() -> list[dict[str, Any]]:
         return [{k: m[k] for k in ("id", "objective", "status", "created", "updated")} | {
-            "done": sum(1 for s in m["steps"] if s["status"] == "done"), "total": len(m["steps"])} for m in missions().all()]
+            "done": sum(1 for s in m["steps"] if s["status"] == "done"), "total": len(m["steps"]),
+            "parent": m.get("parent", ""), "children": m.get("children", [])} for m in missions().all()]
 
     @app.get("/api/agents")
     async def agents_now() -> list[dict[str, Any]]:
@@ -1605,7 +1612,7 @@ def create_app(port: int = 8765) -> FastAPI:
         if body.from_addr and not daily_recipients_ok(body.from_addr):
             raise HTTPException(400, "The sender address does not look like an email address.")
         s.mail = {"host": body.host, "port": body.port, "security": body.security, "user": body.user.strip(),
-                  "from_addr": body.from_addr.strip()}
+                  "from_addr": body.from_addr.strip(), "imap_host": body.imap_host, "imap_port": body.imap_port}
         if body.password is not None:
             s.mail_password = body.password
         s.save()
@@ -1829,6 +1836,7 @@ def create_app(port: int = 8765) -> FastAPI:
         p = UI_DIR / ("icon.png" if name == "favicon.ico" else name)
         return FileResponse(p)
 
+    apply_shapes(tools)  # every tool is registered by now
     return app
 
 

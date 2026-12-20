@@ -121,6 +121,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Missions", "name": "See who is doing what: each mission at work with its step, specialist, brain and budget left, and its own Stop", "status": "tested", "note": "On Home, under Current mission.", "test": "test_agents_panel.py::test_who_is_doing_what"},
     {"group": "Missions", "name": "Share and back up skills: a workflow as a file to keep, send or copy to another computer, and back in", "status": "tested", "note": "An imported skill is checked and its text shown to you as written by someone else; running it still asks before anything sensitive.", "test": "test_skills.py::test_export_and_import_on_another_computer"},
     {"group": "Missions", "name": "Teach by doing: what Atlas just did becomes a reusable skill with blanks to fill in each time", "status": "tested", "note": "From the steps Atlas really took (its activity log), generalised by the AI; saving it asks first.", "test": "test_skills.py::test_a_skill_from_what_atlas_really_did"},
+    {"group": "Missions", "name": "Mission tree: independent steps run at the same time, and a big part runs as its own child mission", "status": "tested", "note": "Up to 3 steps at once; one level of child missions; stopping a mission stops its children.", "test": "tests/test_missions.py::test_a_big_part_runs_as_its_own_mission"},
     {"group": "Missions", "name": "Specialist agents: researcher, writer, operator, analyst, each with only its tools", "status": "tested",
      "note": "The planner picks the specialist for each step.", "test": "test_more.py::test_specialists_only_get_their_tools"},
     # 3. Computer control
@@ -524,6 +525,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "Daily", "name": "Send email through your own account", "status": "needs",
      "note": "Needs your provider's SMTP server and an app password (Settings → Email). Every message asks first.",
      "test": "test_daily.py sends real mail to a real SMTP server and refuses an unverified certificate; robot: email settings"},
+    {"group": "Daily", "name": "Email triage: sorts unread mail (it stays unread), summarises it and saves replies as drafts, never sends", "status": "tested", "note": "Reads your inbox over IMAP; mail text reaches the AI marked as untrusted.", "test": "tests/test_inbox.py::test_triage_sorts_marks_untrusted_and_drafts_without_sending"},
     {"group": "Daily", "name": "Start phone calls to a number or a contact", "status": "needs",
      "note": "Needs Phone Link with your phone (or Teams or Skype). Every call asks first; Atlas cannot speak on the call.",
      "test": "test_daily.py"},
@@ -577,6 +579,7 @@ CAPABILITIES: list[dict[str, str]] = [
     {"group": "System", "name": "Accessibility: every control named for screen readers, full keyboard use with a visible focus, Skip to content, reduced motion respected", "status": "tested", "note": "New answers and alerts are announced. The robot audits every page on every run (also in Edge on Windows).", "test": "e2e robot: accessibility (tests/e2e/a11y_audit.mjs)"},
     {"group": "System", "name": "Update now, with an automatic way back: if the new version fails its install or self-test, the previous one is put back", "status": "tested", "note": "Only from GitHub and only the published file (its SHA-256 must match); checked on a real Windows runner with a working update and a broken one that is rolled back.", "test": "test_updater.py; build.yml windows-installer (a real update and a real rollback)"},
     {"group": "System", "name": "A plugin folder for your own tools: off until you approve each one, and off again if its file changes", "status": "tested", "note": "A plugin is code, treated like installing a program; Atlas's AI can never add, change or approve one; a tool that does not say its risk asks every time.", "test": "test_plugins.py"},
+    {"group": "System", "name": "Predictable tool output: tools that promise a data shape are checked every time they run", "status": "tested", "note": "A mismatch is noted in the activity log; the answer is never lost.", "test": "tests/test_shapes.py::test_a_mismatch_is_noted_not_fatal"},
     {"group": "System", "name": "Self-improvement proposals", "status": "tested",
      "note": "Proposes fixes from its own record (failing tools, self-test, missions, health), each with evidence. "
              "Atlas never changes its own code or settings.",

@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 172 |
-| ◐ Partly | 3 |
+| 🆕 New this session | 175 |
+| ◐ Partly | 0 |
 | ⏳ Not yet (free to build) | 2 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -70,7 +70,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | 52 | "Brief me." | 🆕 New this session | with the weather for your home place |
 | 53 | To-do list by voice. | 🆕 New this session |  |
 | 54 | Calendar. | ✅ In Atlas, tested |  |
-| 55 | Email triage. | ◐ Partly |  |
+| 55 | Email triage. | 🆕 New this session | email_triage sorts unread mail (left unread), email_draft saves replies in Drafts; never sends |
 | 56 | Study helper. | 🆕 New this session |  |
 | 57 | Spending tracker. | 🆕 New this session |  |
 | 58 | Habit tracker. | 🆕 New this session |  |
@@ -126,7 +126,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A4 | Learn from mistakes. | ✅ In Atlas, tested |  |
 | A5 | Say how sure it is. | 🆕 New this session |  |
 | A6 | Ask itself several times for important answers. | ✅ In Atlas, tested |  |
-| A7 | Break big goals into a mission tree. | ◐ Partly |  |
+| A7 | Break big goals into a mission tree. | 🆕 New this session | Mission tree: parallel steps (up to 3) and child missions one level deep |
 | A8 | A budget for every mission. | 🆕 New this session | each mission stops when its token budget is spent |
 | A9 | Rehearse before acting. | ✅ In Atlas, tested | simulation mode |
 | A10 | Calculate, don't guess. | ✅ In Atlas, tested |  |
@@ -218,7 +218,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A96 | Tool report card. | ✅ In Atlas, tested |  |
 | A97 | Combined tools. | 🆕 New this session | Combined tools: screen_text (screenshot + OCR) and receipt_scan (OCR + shop, date, total), offline |
 | A98 | Tool contracts. | 🆕 New this session | saved files, events, memories and contacts are looked for after each tool |
-| A99 | Predictable tool output. | ◐ Partly |  |
+| A99 | Predictable tool output. | 🆕 New this session | Tools declare an output shape; checked on every run (shapes.py) |
 | A100 | Safety tiers for tools. | ✅ In Atlas, tested |  |
 | A101 | Deep research mode. | ✅ In Atlas, tested |  |
 | A102 | Rank sources by quality. | 🆕 New this session |  |

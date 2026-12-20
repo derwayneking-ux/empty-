@@ -339,7 +339,9 @@
       <div class="card">
         <h3>Email</h3>
         <p class="muted small">Atlas sends email only through your own account, and asks you before every message.
-          Use your provider's outgoing (SMTP) server and an app password.</p>
+          Use your provider's outgoing (SMTP) server and an app password.
+          With the incoming (IMAP) server too, Atlas can sort your unread mail and save replies as drafts; it never
+          sends a draft.</p>
         <div class="grid2">
           <label class="field">Outgoing server <input id="m-host" placeholder="smtp.gmail.com" maxlength="200"></label>
           <label class="field">Port <input id="m-port" type="number" min="1" max="65535" value="587"></label>
@@ -347,6 +349,8 @@
             <option value="ssl">SSL/TLS (port 465)</option><option value="none">None (local servers only)</option></select></label>
           <label class="field">Your address <input id="m-from" placeholder="you@example.com" maxlength="200"></label>
           <label class="field">User name <input id="m-user" maxlength="200" autocomplete="off"></label>
+          <label class="field">Incoming server (for reading and drafts) <input id="m-imap" placeholder="imap.gmail.com" maxlength="200"></label>
+          <label class="field">Incoming port <input id="m-imap-port" type="number" min="1" max="65535" value="993"></label>
           <label class="field">App password <input id="m-pass" type="password" maxlength="400" autocomplete="new-password"></label>
         </div>
         <div class="row"><button id="m-save">Save email settings</button><span class="small muted" id="m-msg"></span></div>

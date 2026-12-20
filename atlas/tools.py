@@ -27,9 +27,42 @@ class Tool:
     risk: Callable[[dict[str, Any]], Risk]
     run: Callable[[dict[str, Any]], Awaitable[ToolResult]]
     category: str = "general"
+    output: dict[str, Any] | None = None  # the shape of ToolResult.data, when the tool promises one
 
     def spec(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description, "parameters": self.parameters}
+
+
+_TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+
+
+def check_shape(schema: dict[str, Any], value: Any, where: str = "data") -> list[str]:
+    """Where a value does not have the promised shape (a small part of JSON Schema: type, properties, required,
+    items), one line each; an empty list when it fits."""
+    kinds = schema.get("type")
+    kinds = kinds if isinstance(kinds, list) else [kinds] if kinds else []
+    if kinds:
+        def fits(k: str) -> bool:
+            if k == "integer":
+                return isinstance(value, int) and not isinstance(value, bool)
+            if k == "number":
+                return isinstance(value, (int, float)) and not isinstance(value, bool)
+            return isinstance(value, _TYPES.get(k, object))
+        if not any(fits(k) for k in kinds):
+            return [f"{where} should be {' or '.join(kinds)}, not {type(value).__name__}"]
+    problems = []
+    if isinstance(value, dict):
+        for k in schema.get("required", []):
+            if k not in value:
+                problems.append(f"{where}.{k} is missing")
+        for k, sub in (schema.get("properties") or {}).items():
+            if k in value:
+                problems += check_shape(sub, value[k], f"{where}.{k}")
+    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for i, item in enumerate(value[:200]):
+            problems += check_shape(schema["items"], item, f"{where}[{i}]")
+    return problems
+
 
 
 def _obj(props: dict[str, Any], required: list[str]) -> dict[str, Any]:

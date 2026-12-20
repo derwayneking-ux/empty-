@@ -42,6 +42,7 @@ INTENTS = [
      ["windows_list", "app_open", "ui_elements", "ui_press", "ui_fill", "keyboard_type"]),
     ({"tab", "tabs", "brows", "edge", "chrom"}, ["browser_tabs", "browser_tab_switch", "browser_tab_close"]),
     ({"email", "mail", "send"}, ["email_send", "contact_find", "message_draft"]),
+    ({"inbox", "unrea", "triag", "email", "mail", "draft"}, ["email_triage", "email_unread", "email_draft"]),
     ({"call", "phone", "ring", "dial"}, ["call_start", "contact_find"]),
     ({"word", "docum", "pdf", "sheet", "excel", "sprea", "slide", "power", "prese"},
      ["doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read"]),

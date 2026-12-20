@@ -42,7 +42,8 @@ anything not built yet says so.
   facts Atlas checks itself (the files the objective names exist, are not empty and are not garbled), not on the AI's
   word; when the check finds something missing, Atlas plans that work and checks again. A mission of three or
   more steps compares two plans before starting and keeps the better one, saying why. Missions survive restarts and
-  can be resumed; several can run at once. Small local models fail missions often: use Claude or OpenAI for missions
+  can be resumed; several can run at once. Steps that do not depend on each other run at the same time, and a big
+  part of a big objective runs as its own child mission (stopping the parent stops it). Small local models fail missions often: use Claude or OpenAI for missions
   that matter.
 - **Operating the computer (Windows).** Open apps (any Start-menu app), list, focus and close windows, type, press
   keys and click; screenshots stay on your computer and can be compared to verify an action changed the screen, or
@@ -69,7 +70,9 @@ anything not built yet says so.
   up and can be spoken when due; the daily briefing covers the day, calendar, reminders, missions and computer health.
 - **Calendar, email and calls.** Atlas's own calendar, with .ics import and export for Outlook, Google and Apple
   Calendar. **Email** through your own account (Settings → Email: your provider's SMTP server and an app password,
-  stored protected); every message asks first and a copy is kept. **Calls** open in your calling app (Phone Link)
+  stored protected); every message asks first and a copy is kept. With the incoming (IMAP) server too, **email
+  triage** sorts your unread mail (it stays unread) into needs you / reply when you can / for your information /
+  can wait, and saves suggested replies as drafts in your Drafts folder; Atlas never sends a draft. **Calls** open in your calling app (Phone Link)
   after you approve; Atlas cannot speak on the call.
 - **Voice.** Speak (🎤), hear answers in the Windows voice and speed you choose, and **hands-free** mode listens again
   after each answer; speaking interrupts Atlas. Uses the speech support built into Edge.

@@ -13,6 +13,10 @@
 
 Missions are saved after every change, so after a restart an interrupted mission can be resumed from its next step.
 Several missions can run at once.
+
+A mission is a tree: steps that do not need the step before them run at the same time (up to MAX_PARALLEL), and a
+big part of a big objective can run as a child mission of its own (one level deep) with its own plan, checks and
+report; the parent step waits for it and is done when the child is. Stopping a mission stops its children.
 """
 
 from __future__ import annotations
@@ -43,7 +47,9 @@ PLAN_PROMPT = (
     "Example: the objective 'Save a packing list for a beach day to packing.md' is one step: {\"steps\": [{\"title\": "
     "\"Write packing.md with a short packing list for a beach day, one item per line, using the file tool\", "
     "\"check\": \"packing.md exists and lists the items\", \"role\": \"writer\"}]}. Do not add steps that only open, "
-    "show or re-check what a step already did.")
+    "show or re-check what a step already did. Optional, for big objectives only: add \"parallel\": true to a step "
+    "that does not need the step before it (they then run at the same time), and \"sub\": true to a large part that "
+    "is a whole task of its own (it becomes a smaller mission with its own plan).")
 
 ROLES = {"researcher", "writer", "operator", "analyst", "editor"}
 
@@ -79,6 +85,7 @@ VERIFY_PROMPT = (
 
 MAX_RETRIES = 2
 MAX_REPLANS = 2  # new plans after a step fails every attempt, or after the check finds work missing
+MAX_PARALLEL = 3  # steps of one mission running at the same time
 NAMED_FILE = re.compile(r"\b[\w-]+\.(?:txt|md|csv|json|docx|xlsx|pptx|pdf|ics|html)\b", re.I)
 TEXT_FILES = {".txt", ".md", ".csv", ".json", ".ics", ".html"}
 # A request that asks for another language or alphabet may rightly get text Atlas cannot compare with the request.
@@ -214,18 +221,22 @@ class Missions:
         write_private(self._path(m["id"]), json.dumps(m, indent=1))
 
     # ------------------------------------------------------------------ control
-    def start(self, objective: str, note: str = "", budget: int | None = None) -> dict[str, Any]:
+    def start(self, objective: str, note: str = "", budget: int | None = None, parent: str = "",
+              launch: bool = True) -> dict[str, Any]:
         objective = " ".join(objective.split())[:2000]
         if not objective:
             raise ValueError("What should the mission achieve?")
         m = {"id": uuid.uuid4().hex[:12], "objective": objective, "status": "planning", "steps": [], "log": [],
              "verdict": None, "report": None, "created": time.time(), "updated": time.time(),
              "budget": int(budget if budget is not None else self.default_budget() or 0)}
+        if parent:
+            m["parent"] = parent
         if note:
             self._log(m, note)
         self.save(m)
-        self.audit("mission.started", {"id": m["id"], "objective": objective})
-        self._launch(m["id"])
+        self.audit("mission.started", {"id": m["id"], "objective": objective, **({"parent": parent} if parent else {})})
+        if launch:
+            self._launch(m["id"])
         return m
 
     def _launch(self, mid: str) -> None:
@@ -237,12 +248,9 @@ class Missions:
             return m
         if m["status"] not in ("interrupted", "stopped", "failed"):
             raise ValueError(f"A {m['status']} mission cannot be resumed.")
-        for st in m["steps"]:
-            if st["status"] in ("running", "failed"):
-                st["status"], st["attempts"] = "pending", 0
-        m["status"] = "running" if m["steps"] else "planning"
-        self._log(m, "Resumed.")
-        self.save(m)
+        if m.get("parent"):
+            raise ValueError("This mission is part of a bigger one: resume that mission instead.")
+        self.resume_record(m)
         self._launch(mid)
         return m
 
@@ -251,6 +259,11 @@ class Missions:
         if t and not t.done():
             t.cancel()
         m = self.get(mid)
+        for cid in m.get("children", []):  # the child missions are part of this one
+            try:
+                self.stop(cid)
+            except KeyError:
+                pass
         if m["status"] not in ("done", "failed"):
             m["status"] = "stopped"
             self._log(m, "Stopped by the user.")
@@ -308,18 +321,39 @@ class Missions:
             self._report(m)
             self.save(m)
 
+    def _group(self, m: dict[str, Any], i: int) -> list[dict[str, Any]]:
+        """The step at i and the pending steps right after it that said they do not need the step before them."""
+        group = [m["steps"][i]]
+        for st in m["steps"][i + 1:]:
+            if len(group) >= MAX_PARALLEL or st["status"] != "pending" or not st.get("parallel"):
+                break
+            group.append(st)
+        return group
+
     async def _work_through(self, m: dict[str, Any]) -> dict[str, Any] | None:
         """Do every step not yet done. Returns the step that could not be done, even after new plans, if any."""
         i = 0
         while i < len(m["steps"]):
             st = m["steps"][i]
-            i += 1
             if st["status"] in ("done", "replaced", "skipped"):
+                i += 1
                 continue
             used = self.spent(m)
             if m.get("budget") and used >= m["budget"]:  # the mission's budget is spent: stop before the next step
                 raise OverBudget(used, m["budget"])
-            if await self._do_step(m, st):
+            group = self._group(m, i)
+            i += len(group)
+            if len(group) > 1:
+                self._log(m, f"Steps {', '.join(str(x['n']) for x in group)} run at the same time.")
+                oks = await asyncio.gather(*(self._do_step(m, x) for x in group))
+                failed = [x for x, ok in zip(group, oks) if not ok]
+                if not failed:
+                    if await self._met_early(m, group[-1]):
+                        return None
+                    continue
+                st = failed[0]
+                i = m["steps"].index(st) + 1
+            elif await self._do_step(m, st):
                 if await self._met_early(m, st):
                     return None
                 continue
@@ -419,7 +453,9 @@ class Missions:
     def _new_steps(self, steps: list[dict[str, Any]], first: int) -> list[dict[str, Any]]:
         return [{"n": i, "title": str(s["title"])[:300], "check": str(s.get("check", ""))[:300],
                  "role": s.get("role") if s.get("role") in ROLES else "generalist",
-                 "status": "pending", "attempts": 0, "result": None, "tools": []}
+                 "status": "pending", "attempts": 0, "result": None, "tools": [],
+                 **({"parallel": True} if s.get("parallel") is True and i > first else {}),
+                 **({"sub": True} if s.get("sub") is True else {})}
                 for i, s in enumerate(steps, first)]
 
     async def _replan(self, m: dict[str, Any], failed: dict[str, Any]) -> bool:
@@ -443,7 +479,49 @@ class Missions:
         self.save(m)
         return True
 
+    async def _child(self, m: dict[str, Any], st: dict[str, Any]) -> bool:
+        """A big step runs as a mission of its own (with its own plan, retries, checks and report); one level deep."""
+        st["status"], st["attempts"] = "running", st["attempts"] + 1
+        cid = st.get("child")
+        child = None
+        if cid:
+            try:
+                child = self.get(cid)
+            except KeyError:
+                child = None
+        if child is None:
+            done = "; ".join(f"{x['title']}: {(x['result'] or '')[:200]}" for x in m["steps"] if x["status"] == "done")
+            child = self.start(st["title"], note=f"Part of the mission: {m['objective'][:300]}"
+                               + (f". Already done: {done[:1500]}" if done else ""), parent=m["id"], launch=False)
+            st["child"] = child["id"]
+            m.setdefault("children", []).append(child["id"])
+        elif child["status"] in ("interrupted", "stopped", "failed"):
+            self.resume_record(child)
+        self._log(m, f"Step {st['n']} runs as its own mission ({child['id']}): {st['title']}")
+        self.save(m)
+        if child["status"] != "done":
+            await self._run(child["id"])
+            child = self.get(child["id"])
+        ok = child["status"] == "done"
+        verdict = (child.get("verdict") or {}).get("verdict") or child["status"]
+        st["status"], st["result"] = ("done" if ok else "failed"), f"Child mission {child['id']} {child['status']}: {verdict}"[:2000]
+        for x in child["steps"]:
+            st["tools"] += x["tools"]
+        self._log(m, f"Step {st['n']} {'done' if ok else 'failed'} (its mission {child['status']}).")
+        self.save(m)
+        return ok
+
+    def resume_record(self, m: dict[str, Any]) -> None:
+        for st in m["steps"]:
+            if st["status"] in ("running", "failed"):
+                st["status"], st["attempts"] = "pending", 0
+        m["status"] = "running" if m["steps"] else "planning"
+        self._log(m, "Resumed.")
+        self.save(m)
+
     async def _do_step(self, m: dict[str, Any], st: dict[str, Any]) -> bool:
+        if st.get("sub") and not m.get("parent"):
+            return await self._child(m, st)
         problem = ""
         while st["attempts"] <= MAX_RETRIES:
             st["attempts"] += 1
