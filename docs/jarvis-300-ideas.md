@@ -5,8 +5,8 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | Status | Ideas |
 |---|---|
 | ✅ In Atlas, tested | 86 |
-| 🆕 New this session | 168 |
-| ◐ Partly | 7 |
+| 🆕 New this session | 171 |
+| ◐ Partly | 4 |
 | ⏳ Not yet (free to build) | 2 |
 | 💻 Needs your laptop or hardware | 24 |
 | 💲 Paid: not without your OK | 5 |
@@ -143,7 +143,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A21 | Knowledge graph. | ✅ In Atlas, tested |  |
 | A22 | Memory of events, not just facts. | 🆕 New this session | episode_day: a day's conversations, tools, file changes and missions pulled together (yesterday, last Tuesday, 8 Dec) |
 | A23 | Overnight tidy-up. | 🆕 New this session | once a day, only Atlas's own data folder |
-| A24 | Look things up in several hops. | ◐ Partly |  |
+| A24 | Look things up in several hops. | 🆕 New this session | lookup_deep: up to 5 hops (search, read a page found), the AI choosing each; only pages found are read; real sources only |
 | A25 | Facts with dates. | 🆕 New this session |  |
 | A26 | Every memory knows its source. | 🆕 New this session |  |
 | A27 | Importance scores. | 🆕 New this session | pinned facts always reach the AI |
@@ -177,7 +177,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A55 | Hand gestures. | ✗ Not for Atlas |  |
 | A56 | Only your voice can approve. | 💻 Needs your laptop or hardware | voice biometrics need your own voice recorded on your PC |
 | A57 | Hears household sounds you care about. | ✗ Not for Atlas |  |
-| A58 | Reads receipts, forms and handwriting. | ◐ Partly |  |
+| A58 | Reads receipts, forms and handwriting. | 🆕 New this session | form_read: fields from a receipt, form or handwriting via the vision AI; saved only on request, which asks |
 | A59 | Understands video clips. | 🆕 New this session | video_understand: six frames across the clip on one sheet for the vision AI, plus offline speech on Windows |
 | A60 | Clean audio in noisy rooms. | 💻 Needs your laptop or hardware | noise cleanup needs your microphone and room to test |
 | A61 | Full two-way voice, like a phone call. | 🆕 New this session | Two-way voice: streamed answers spoken sentence by sentence, barge-in, hands-free turns (the browser's speech recognition; offline Whisper with the speech pillar) |
@@ -216,7 +216,7 @@ Each idea from "JARVIS: 300 Upgrade Ideas and How to Build Them", and where it s
 | A94 | Plug in existing MCP tools. | ✅ In Atlas, tested |  |
 | A95 | Tools that document themselves. | ✅ In Atlas, tested |  |
 | A96 | Tool report card. | ✅ In Atlas, tested |  |
-| A97 | Combined tools. | ◐ Partly |  |
+| A97 | Combined tools. | 🆕 New this session | Combined tools: screen_text (screenshot + OCR) and receipt_scan (OCR + shop, date, total), offline |
 | A98 | Tool contracts. | 🆕 New this session | saved files, events, memories and contacts are looked for after each tool |
 | A99 | Predictable tool output. | ◐ Partly |  |
 | A100 | Safety tiers for tools. | ✅ In Atlas, tested |  |

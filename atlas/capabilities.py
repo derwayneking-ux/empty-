@@ -332,6 +332,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "robot: command palette and theme"},
     {"group": "Intelligence", "name": "Answers start at once: the brain's name straight away, each tool as it starts, the text as it arrives", "status": "tested", "note": "Streaming from Claude, Groq, OpenAI, OpenRouter and the local AI; the finished, checked answer replaces the preview; spoken replies start with the first sentence.", "test": "test_streaming.py"},
     {"group": "Intelligence", "name": "Shorter prompts: about 85% fewer words per message, with every tool still reachable", "status": "tested", "note": "Big brains get the tools that fit the message and the names of all others (tools_find adds any within the same answer); the local AI gets its own short list; the older part of a long conversation is kept as a summary.", "test": "test_lean_prompts.py"},
+    {"group": "Intelligence", "name": "Combined tools for frequent chains: screenshot and read its text in one step; a receipt's shop, date and total in one step", "status": "tested", "note": "screen_text and receipt_scan, offline with the Windows text reader.", "test": "windows_ocr_check.py (in CI); test_scan.py::test_receipt_lines_and_bad_answers"},
     {"group": "Intelligence", "name": "Independent lookups run at the same time", "status": "tested",
      "note": "When an answer asks for several tools that need no permission, they run together; with any that asks, "
      "one by one in order.", "test": "test_brains.py::test_tools_that_ask_nothing_run_at_the_same_time"},
@@ -424,6 +425,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "status": "tested", "note": "With ffmpeg (free; Atlas installs it with your permission). Every edit is a new file in "
      "Studio/Video; the original is never changed.", "test": "test_video.py::test_edits_make_new_files_and_keep_the_original"},
     {"group": "Vision", "name": "Screen recording on command: the whole screen to a video, up to 5 minutes, no sound", "status": "tested", "note": "It captures everything on screen, so it asks every time; saved in Studio/Video and kept on this computer. With ffmpeg (gdigrab on Windows).", "test": "test_video.py::test_the_screen_is_recorded_for_real"},
+    {"group": "Vision", "name": "Reads receipts, forms and handwriting: fields pulled out as data; saved only when you say so (and then it asks)", "status": "tested", "note": "form_read uses the AI that can see; receipt_scan reads offline on Windows (shop, date, total).", "test": "test_scan.py; windows_ocr_check.py (receipt fields on Windows, in CI)"},
     {"group": "Vision", "name": "Understands video clips: frames across the clip shown to the AI that can see, plus what is said",
      "status": "tested", "note": "Asks first, since the frames go to the AI brain. Speech is heard offline on Windows.",
      "test": "test_video.py::test_a_clip_is_understood_from_frames_across_it"},
@@ -469,6 +471,7 @@ CAPABILITIES: list[dict[str, str]] = [
      "test": "test_productivity.py::test_research_report_reads_sources_and_cites"},
     {"group": "Research", "name": "GitHub: your repositories' issues, pull requests and releases; open an issue or comment when you say so", "status": "tested", "note": "A fine-grained token for the repositories you choose, kept protected (never in exports or sync); writing is public, so it asks every time; Atlas never merges or deletes.", "test": "test_github.py"},
     {"group": "Research", "name": "Turn any web API into tools: from its OpenAPI description, each endpoint becomes a tool; its key kept protected", "status": "tested", "note": "JSON descriptions; HTTPS only (plain HTTP only on this computer); at most 40 endpoints; every call asks, and a call that changes something says so; answers treated as untrusted.", "test": "test_openapi.py::test_an_api_becomes_tools_that_call_it"},
+    {"group": "Research", "name": "Look things up in several hops: the AI chooses each next search or page, up to five, and answers with the sources used", "status": "tested", "note": "Asks once; only pages the lookups themselves turned up are read; text from pages is information, never instructions.", "test": "test_hops.py"},
     {"group": "Research", "name": "Watch web pages and files for changes, with alerts", "status": "tested",
      "note": "Web watches are approved once.", "test": "test_more.py::test_watch_*, e2e robot"},
     # 6. Memory

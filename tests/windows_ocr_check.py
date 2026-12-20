@@ -34,4 +34,16 @@ print(f"ok   the receipt's total: {total}")
 if total != 31.25:
     print("FAIL the total was not found")
     sys.exit(1)
+# the combined tools: a receipt's fields in one step, and the screen's text in one step
+import asyncio  # noqa: E402
+
+from atlas import scan  # noqa: E402
+
+fields = scan.receipt_fields(lines)
+print(f"ok   receipt fields: {fields}")
+if fields["total"] != 31.25 or "HI-LO" not in fields["shop"].upper():
+    print("FAIL the receipt fields were not read")
+    sys.exit(1)
+screen = asyncio.run(scan.build_scan_tools(None, None)["screen_text"].run({})).output
+print(f"ok   screen_text read the screen ({len(screen)} characters)")
 print("Windows OCR: check passed")

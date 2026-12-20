@@ -20,7 +20,7 @@ MAX_STEPS = 12
 
 # Specialists for mission steps: each sees only the tools its job needs (a researcher cannot type into your apps).
 ROLE_TOOLS = {
-    "researcher": {"web_search", "web_read", "research_report", "memory_list", "memory_save", "calculate", "time_now",
+    "researcher": {"lookup_deep", "web_search", "web_read", "research_report", "memory_list", "memory_save", "calculate", "time_now",
                    "files_read", "files_list", "doc_read", "files_find", "conversations_search", "files_write", "doc_word"},
     "writer": {"files_write", "files_read", "files_list", "doc_word", "doc_pdf", "doc_sheet", "doc_slides", "doc_read",
                "files_find", "files_move", "files_versions", "files_restore", "files_compare", "memory_list", "time_now",
@@ -260,6 +260,10 @@ def explain(tool: str, args: dict[str, Any]) -> str:
         "github_releases": lambda: f"Read the releases of {args.get('repo', '?')} on GitHub.",
         "github_issue_create": lambda: f"Open a public issue in {args.get('repo', '?')}: \"{str(args.get('title', ''))[:100]}\"",
         "github_comment": lambda: f"Post a public comment on #{args.get('number', '?')} in {args.get('repo', '?')}: \"{str(args.get('body', ''))[:120]}\"",
+        "form_read": lambda: (f"Show {args.get('source', '?')} to the AI that can see to read its fields"
+                              + (", and note its total as spending." if args.get('save_to') else ".")),
+        "receipt_scan": lambda: f"Read the receipt {args.get('source', '?')} offline and note its total as spending.",
+        "lookup_deep": lambda: f"Look this up on the web in up to 5 steps: {str(args.get('question', '?'))[:150]}",
         "api_add": lambda: f"Add the {args.get('name', '?')} web API as tools, from {args.get('source', '?')}.",
         "api_remove": lambda: f"Remove the {args.get('name', '?')} web API, its tools and its key.",
         "music_under": lambda: f"Mix {args.get('music', '?')} under {args.get('narration', '?')} as a new WAV (the original is kept).",

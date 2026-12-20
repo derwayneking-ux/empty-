@@ -587,6 +587,12 @@ def create_app(port: int = 8765) -> FastAPI:
     tools.update(build_appskill_tools())
     from .github import GitHub, build_github_tools
     from .openapi import Apis, build_openapi_tools
+    from .hops import build_hop_tools
+    from .scan import build_scan_tools
+
+    tools.update(build_scan_tools(assistant.look, lambda args: tools["spend_add"].run(args)))
+
+    tools.update(build_hop_tools(assistant.ask_ai))
 
     def set_api_key(name: str, key: str) -> None:
         s = settings()

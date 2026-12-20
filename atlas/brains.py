@@ -89,6 +89,7 @@ INTENTS = [
     ({"folde", "explo", "downl", "deskt", "docum", "open"}, ["explorer_open", "document_open"]),
     ({"spoti", "song", "artis", "album", "podca", "playl"}, ["spotify_search", "media_control"]),
     ({"go", "visit", "addre", "url", "edge", "chrom", "tab"}, ["browser_go", "browser_open"]),
+    ({"recei", "form", "handw", "card", "invoi", "bill", "scan"}, ["receipt_scan", "form_read", "ocr_read"]),
     ({"githu", "issue", "pull", "relea", "repo", "bug", "pr"}, ["github_issues", "github_pulls", "github_releases",
                                                                  "github_issue_read", "github_issue_create", "github_comment", "github_repos"]),
     ({"proje", "worki", "switc", "client", "campa"}, ["project_switch", "project_leave", "project_list"]),
